@@ -21,9 +21,9 @@ function setMeasure(on){measuring=on;if(!on)MDIM=false;document.querySelector('[
 updHook=()=>updLabels();
 function updLabels(){if(!mLabels.length)return;const r=canvas.getBoundingClientRect();for(const l of mLabels){const q=l.p.clone().project(camera);if(q.z>1){l.el.style.display='none';continue}l.el.style.display='';l.el.style.left=((q.x+1)/2*r.width)+'px';l.el.style.top=((1-q.y)/2*r.height)+'px'}}
 if(THREE){let down=null;canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
- canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(DRAW)return drawClick(e);if(measuring)return measureClick(e);const {ray}=rayAt(e);
+ canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(XF)return xfClick(e);if(DRAW)return drawClick(e);if(measuring)return measureClick(e);const {ray}=rayAt(e);
   const ent=entAt(e);if(ent){selectEnt(ent);return}const hit=ray.intersectObjects(pickables(),false).find(h=>h.object.userData.id&&!(h.object.parent&&h.object.parent.userData.keep));SELE=null;setEntHL('sel',null);pick(hit?hit.object.userData.id:null,e.shiftKey||e.ctrlKey||e.metaKey)});
- let hvT=0;canvas.addEventListener('pointermove',e=>{if(e.buttons||measuring||DRAW||e.pointerType==='touch')return;const now=performance.now();if(now-hvT<70)return;hvT=now;const ent=entAt(e);
+ let hvT=0;canvas.addEventListener('pointermove',e=>{if(e.buttons||measuring||DRAW||XF||e.pointerType==='touch')return;const now=performance.now();if(now-hvT<70)return;hvT=now;const ent=entAt(e);
   const tip=$('htip');if(ent){const g=ent.g,en=g.ents[ent.eid];tip.textContent=entName(g,en);tip.style.left=(e.offsetX+14)+'px';tip.style.top=(e.offsetY+14)+'px';tip.hidden=false;canvas.style.cursor='pointer'}else{tip.hidden=true;canvas.style.cursor=measuring?'crosshair':''}
   if(!ent||!HOV||HOV.o!==ent.o||HOV.eid!==ent.eid){HOV=ent;setEntHL('hov',ent)}});
  canvas.addEventListener('pointerleave',()=>{$('htip').hidden=true;HOV=null;setEntHL('hov',null)})}

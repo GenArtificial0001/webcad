@@ -16,7 +16,7 @@
 @@INCLUDE css/cabecera-menu.css@@
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v24</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v25</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -40,7 +40,8 @@
    <div class="spf"><select id="qt" aria-label="Tipo"><option value="">Todo</option><option value="Texto">Textos</option><option value="Bloque">Bloques</option><option value="Modelo">Objetos del modelo</option></select><select id="ql" aria-label="Capa"></select><select id="qg" aria-label="Etiqueta"></select></div>
    <div class="spn" id="qn"></div><div class="spr" id="qr"></div></div>
   <div id="htip" class="mlab" hidden style="transform:none;background:rgba(15,20,32,.9);color:#e6e9f2;pointer-events:none;font-weight:500"></div>
-  <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
+  <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" id="dOk" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
+  <svg class="xbox" id="xbox" hidden aria-label="Caja de transformación"></svg>
   <div class="dsnap" id="dsnap" hidden></div><div class="dtip" id="dtip" hidden></div>
   <div class="drop" id="drop">Soltá un DXF, DWG o proyecto .json</div>
  </div>
@@ -93,7 +94,8 @@
 @@INCLUDE js/app/19-modelo-ejemplo.js@@
 @@INCLUDE js/app/20-menu.js@@
 @@INCLUDE js/app/21-dibujo.js@@
-@@INCLUDE js/app/22-inicio.js@@
+@@INCLUDE js/app/22-transformar.js@@
+@@INCLUDE js/app/23-inicio.js@@
 </script>
 </body>
 </html>

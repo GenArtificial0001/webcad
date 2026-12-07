@@ -34,17 +34,18 @@ function dxfSegs(o,r,x,y,tol,out){const g=r.dxf,I=pickIndex(g);if(!I)return;cons
   if(segD(lx,ly,p[i],p[i+1],p[i+3],p[i+4])>lt)return;const en=g.ents[b.ei[k]],straight=!!en&&/^(LINE|LWPOLYLINE|POLYLINE|SOLID|TRACE|3DFACE)$/.test(en.t);
   w.set(p[i],p[i+1],p[i+2]).applyMatrix4(r.M);const x1=w.x,y1=w.y;w.set(p[i+3],p[i+4],p[i+5]).applyMatrix4(r.M);out.push([x1,y1,w.x,w.y,straight])};
  const [a0,a1]=I.cell(lx-lt,ly-lt),[c0,c1]=I.cell(lx+lt,ly+lt);for(let yy=a1;yy<=c1;yy++)for(let xx=a0;xx<=c0;xx++){const c=yy*I.nx+xx;for(let j=I.cnt[c];j<I.cnt[c+1];j++)test(I.refs[j])}for(const rf of I.longs)test(rf)}
-function segsNear(x,y,tol,segs,pts){for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;
+function segsNear(x,y,tol,segs,pts,skip){for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error||(skip&&skip.has(o.id)))continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;
   if(r.dxf){dxfSegs(o,r,x,y,tol,segs);continue}const w=objSegs(r),L=w.L,V=w.V;
   for(let i=0;i<L.length;i+=4)if(segD(x,y,L[i],L[i+1],L[i+2],L[i+3])<=tol)segs.push([L[i],L[i+1],L[i+2],L[i+3],true]);
   for(let i=0;i<V.length;i+=2)if(Math.abs(V[i]-x)<=tol&&Math.abs(V[i+1]-y)<=tol)pts.push([V[i],V[i+1],'end'])}}
 
 /* --- punto bajo el cursor, con referencias y orto --- */
-function drawResolve(e){const {ray,px}=rayAt(e),hit=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),hit))return null;
- const D=DRAW,last=D.pts[D.pts.length-1],tol=px*10;let p=[hit.x,hit.y],snap=null;
- if(OSNAP){const segs=[],pts=[];segsNear(hit.x,hit.y,tol,segs,pts);for(let i=0;i<D.pts.length;i++){const q=D.pts[i];pts.push([q[0],q[1],'own']);if(i)segs.push([D.pts[i-1][0],D.pts[i-1][1],q[0],q[1],true])}
-  const s=snapPick(hit.x,hit.y,tol,segs,pts,D.kind==='line'?last:null);if(s){p=s.p;snap=s.t}}
- if(!snap&&last&&D.kind==='line'&&ORTHO!==!!e.shiftKey)p=orthoPt(last,p);return {p,snap}}
+function pickPt(e,o={}){const {ray,px}=rayAt(e),hit=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),hit))return null;
+ const tol=px*10,last=o.last||null;let p=[hit.x,hit.y],snap=null;
+ if(OSNAP){const segs=[],pts=[];segsNear(hit.x,hit.y,tol,segs,pts,o.skip);const own=o.own||[];for(let i=0;i<own.length;i++){const q=own[i];pts.push([q[0],q[1],'own']);if(i)segs.push([own[i-1][0],own[i-1][1],q[0],q[1],true])}
+  const s=snapPick(hit.x,hit.y,tol,segs,pts,o.perp?last:null);if(s){p=s.p;snap=s.t}}
+ if(!snap&&last&&o.ortho)p=orthoPt(last,p);return {p,snap,px}}
+function drawResolve(e){const D=DRAW,last=D.pts[D.pts.length-1];return pickPt(e,{last,own:D.pts,perp:D.kind==='line',ortho:D.kind==='line'&&ORTHO!==!!e.shiftKey})}
 
 /* --- vista previa, marca de referencia y medida junto al cursor --- */
 function drawPreview(){if(!DG)return;for(const c of [...DG.children]){DG.remove(c);dispose(c)}const D=DRAW;if(!D)return;let P=D.pts.slice();if(D.cur)P.push(D.cur);
@@ -56,16 +57,16 @@ function drawMarks(){const D=DRAW,sn=$('dsnap'),tp=$('dtip');if(!D||!D.cur){sn.h
  const last=D.pts[D.pts.length-1];let t;if(!last)t=`X ${fmt(D.cur[0],0)} · Y ${fmt(D.cur[1],0)}`;else if(D.kind==='rect')t=`${fmt(Math.abs(D.cur[0]-last[0]),0)} × ${fmt(Math.abs(D.cur[1]-last[1]),0)} mm`;
  else{const dx=D.cur[0]-last[0],dy=D.cur[1]-last[1];t=`${fmt(Math.hypot(dx,dy),0)} mm · ${fmt(angDeg(dx,dy),1)}°`}
  tp.textContent=t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false}
-{const prev=updHook;updHook=()=>{prev();if(DRAW&&DRAW.cur)drawMarks()}}
+{const prev=updHook;updHook=()=>{prev();if(DRAW&&DRAW.cur)drawMarks();if(XF&&XF.cur)xfMarks();xfBoxUpd()}}
 
 /* --- ciclo de la herramienta --- */
 function drawHint(){const D=DRAW;if(!D)return;const n=D.pts.length;
  say(D.kind==='rect'?(n?'Tocá la esquina opuesta o escribí ancho,alto (por ejemplo 6000,4000) y Enter. Esc cancela.':'Rectángulo: tocá la primera esquina o escribí x,y y Enter.')
   :(n?'Siguiente punto: tocá, o escribí un largo (6000), @dx,dy o largo<ángulo y Enter. Enter vacío termina · C cierra · Esc sale.':'Línea: tocá el punto inicial o escribí x,y y Enter.'));drawBtns()}
-function drawBtns(){$('dOrto').classList.toggle('on',ORTHO);$('dSnap').classList.toggle('on',OSNAP);const D=DRAW;$('dClose').hidden=!D||D.kind!=='line';$('dClose').disabled=!D||D.pts.length<3;$('dUndo').disabled=!D||!D.pts.length}
-function drawStart(kind){if(!THREE)return say('El motor 3D no está disponible');if(DRAW)drawFinish(false);if(measuring)setMeasure(false);if(!is2D)setMode(true);
+function drawBtns(){$('dOrto').classList.toggle('on',ORTHO);$('dSnap').classList.toggle('on',OSNAP);if(XF){$('dClose').hidden=true;$('dUndo').hidden=true;$('dLay').hidden=true;return}$('dUndo').hidden=false;$('dLay').hidden=false;const D=DRAW;$('dClose').hidden=!D||D.kind!=='line';$('dClose').disabled=!D||D.pts.length<3;$('dUndo').disabled=!D||!D.pts.length}
+function drawStart(kind){if(!THREE)return say('El motor 3D no está disponible');if(XF)xfEnd();xfBoxClose();if(DRAW)drawFinish(false);if(measuring)setMeasure(false);if(!is2D)setMode(true);
  const L=layers();if(!LAY(CURLAY))CURLAY=L[0]?L[0].n:'0';DRAW={kind,pts:[],cur:null,snap:null};DLAST=kind;
- $('dbar').hidden=false;$('dTit').textContent=kind==='rect'?'Rectángulo':'Línea';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
+ $('dbar').hidden=false;$('dTit').textContent=kind==='rect'?'Rectángulo':'Línea';$('dOk').textContent='Terminar';$('dOk').hidden=false;$('dIn').placeholder='Largo, @dx,dy o x,y';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
  canvas.style.cursor='crosshair';$('htip').hidden=true;HOV=null;setEntHL('hov',null);drawHint()}
 function drawStop(){DRAW=null;drawPreview();$('dbar').hidden=true;$('dsnap').hidden=true;$('dtip').hidden=true;canvas.style.cursor=''}
 function drawAdd(p){const D=DRAW;if(!D)return;p=[r1(p[0]),r1(p[1])];const last=D.pts[D.pts.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<1e-6)return;D.pts.push(p);
@@ -78,27 +79,31 @@ function drawFinish(close){const D=DRAW;if(!D)return null;const P=D.pts;drawStop
  if(P.length<2){say('Línea cancelada');return null}return drawMake(P,!!close&&P.length>=3,close&&P.length>=3?'Contorno cerrado':'Línea')}
 function drawMake(P,closed,what,label){const o=add('Linea',{pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY},label);say(`${what} creada en la capa ${CURLAY} · Enter para dibujar otra`);return o}
 // entrada por teclado: 6000 (largo hacia el cursor) · @dx,dy (relativo) · #x,y (absoluto) · x,y (absoluto el primero, relativo los siguientes) · largo<ángulo
+// coordenada escrita: devuelve un punto o un texto de error. last = punto anterior, cur = cursor (dirección para un largo solo)
+function parsePt(s,last,cur,lenOk=true){const N='(-?\\d+(?:\\.\\d+)?)';let m;
+ if((m=s.match(new RegExp('^([@#]?)'+N+'<'+N+'$')))){const d=+m[2],a=+m[3]*Math.PI/180,base=(m[1]==='#'||!last)?[0,0]:last;return [base[0]+d*Math.cos(a),base[1]+d*Math.sin(a)]}
+ if((m=s.match(new RegExp('^([@#]?)'+N+'[,;]'+N+'$')))){const x=+m[2],y=+m[3],rel=m[1]==='@'||(m[1]!=='#'&&!!last);if(rel&&!last)return 'Primero marcá el punto inicial';return rel?[last[0]+x,last[1]+y]:[x,y]}
+ if((m=s.match(new RegExp('^'+N+'$')))){if(!last)return 'Primero marcá el punto inicial; después escribí el largo';if(!lenOk)return null;let dir=cur?[cur[0]-last[0],cur[1]-last[1]]:[1,0];const L=Math.hypot(dir[0],dir[1]);dir=L<1e-9?[1,0]:[dir[0]/L,dir[1]/L];return [last[0]+dir[0]*+m[1],last[1]+dir[1]*+m[1]]}
+ return `No entendí "${s}". Ejemplos: 6000 · @6000,0 · 6000<90 · #0,0 (decimales con punto)`}
 function drawInput(s){const D=DRAW;if(!D)return false;s=String(s||'').trim().replace(/\s+/g,'');if(!s)return false;
  if(/^c$/i.test(s)){drawFinish(true);return true}if(/^u$/i.test(s)){drawUndo();return true}
- const last=D.pts[D.pts.length-1],N='(-?\\d+(?:\\.\\d+)?)';let m,p=null;
- if((m=s.match(new RegExp('^([@#]?)'+N+'<'+N+'$')))){const d=+m[2],a=+m[3]*Math.PI/180,base=(m[1]==='#'||!last)?[0,0]:last;p=[base[0]+d*Math.cos(a),base[1]+d*Math.sin(a)]}
- else if((m=s.match(new RegExp('^([@#]?)'+N+'[,;]'+N+'$')))){const x=+m[2],y=+m[3],rel=m[1]==='@'||(m[1]!=='#'&&!!last);if(rel&&!last){say('Primero marcá el punto inicial');return false}p=rel?[last[0]+x,last[1]+y]:[x,y]}
- else if((m=s.match(new RegExp('^'+N+'$')))){if(!last){say('Primero marcá el punto inicial; después escribí el largo');return false}if(D.kind==='rect'){say('En el rectángulo escribí ancho,alto (por ejemplo 6000,4000)');return false}
-  let dir=D.cur?[D.cur[0]-last[0],D.cur[1]-last[1]]:[1,0];const L=Math.hypot(dir[0],dir[1]);dir=L<1e-9?[1,0]:[dir[0]/L,dir[1]/L];p=[last[0]+dir[0]*+m[1],last[1]+dir[1]*+m[1]]}
- else{say(`No entendí "${s}". Ejemplos: 6000 · @6000,0 · 6000<90 · #0,0 (decimales con punto)`);return false}
+ const last=D.pts[D.pts.length-1];let p=null;
+ if(D.kind==='rect'&&last&&/^-?\d+(\.\d+)?$/.test(s)){say('En el rectángulo escribí ancho,alto (por ejemplo 6000,4000)');return false}
+ p=parsePt(s,last,D.cur);if(typeof p==='string'){say(p);return false}
  drawAdd(p);return true}
 function drawToggle(k){if(k==='orto'){ORTHO=!ORTHO;say(ORTHO?'Orto activado: solo horizontal y vertical (F8)':'Orto desactivado')}else{OSNAP=!OSNAP;say(OSNAP?'Referencias activadas: extremo, punto medio, intersección y perpendicular (F3)':'Referencias desactivadas')}drawBtns()}
 
 /* --- eventos --- */
-if(THREE){canvas.addEventListener('pointermove',e=>{if(!DRAW||e.buttons)return;DMOVE=e;if(DRAW.raf)return;DRAW.raf=requestAnimationFrame(()=>{if(!DRAW)return;DRAW.raf=0;const r=drawResolve(DMOVE);if(!r)return;DRAW.cur=r.p;DRAW.snap=r.snap;drawPreview();drawMarks()})});
- canvas.addEventListener('pointerleave',()=>{if(DRAW){$('dsnap').hidden=true;$('dtip').hidden=true}});
+if(THREE){canvas.addEventListener('pointermove',e=>{if(XF&&!e.buttons)return xfMoveQ(e);if(!DRAW||e.buttons)return;DMOVE=e;if(DRAW.raf)return;DRAW.raf=requestAnimationFrame(()=>{if(!DRAW)return;DRAW.raf=0;const r=drawResolve(DMOVE);if(!r)return;DRAW.cur=r.p;DRAW.snap=r.snap;drawPreview();drawMarks()})});
+ canvas.addEventListener('pointerleave',()=>{if(DRAW||XF){$('dsnap').hidden=true;$('dtip').hidden=true}});
  canvas.addEventListener('dblclick',()=>{if(DRAW&&DRAW.kind==='line'&&DRAW.pts.length>=2)drawFinish(false)})}
-$('dbar').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b||!DRAW)return;const k=b.dataset.d;
+$('dbar').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const k=b.dataset.d;if(XF)return xfBar(k);if(!DRAW)return;
  if(k==='orto'||k==='snap')drawToggle(k);else if(k==='undo')drawUndo();else if(k==='close')drawFinish(true);else if(k==='ok')drawFinish(false);else if(k==='x'){drawStop();say('Dibujo cancelado')}});
 $('dLay').addEventListener('change',e=>{CURLAY=e.target.value;say('Capa actual: '+CURLAY)});
-$('dIn').addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(t.value.trim()){if(drawInput(t.value))t.value=''}else drawFinish(false);if(!DRAW)t.blur()}
+$('dIn').addEventListener('keydown',e=>{const t=e.target;if(XF)return xfInKey(e);if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(t.value.trim()){if(drawInput(t.value))t.value=''}else drawFinish(false);if(!DRAW)t.blur()}
  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(t.value)t.value='';else{t.blur();drawFinish(false)}}else if(e.key==='Backspace'&&!t.value){e.preventDefault();drawUndo()}});
 document.addEventListener('keydown',e=>{const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,button,[contenteditable]');
+ if(XF||XDRAG)return xfKey(e,tg);
  if(!DRAW){if(e.key==='Enter'&&!tg&&DLAST&&!SK.o&&!$('modal').classList.contains('on')){e.preventDefault();drawStart(DLAST)}return}
  if(tg)return;const k=e.key,lk=String(k).toLowerCase(),mod=e.ctrlKey||e.metaKey;let done=true;
  if(/^[0-9.,@#<\-]$/.test(k)&&!mod){const i=$('dIn');i.value+=k;i.focus()}
@@ -107,8 +112,8 @@ document.addEventListener('keydown',e=>{const tg=e.target&&e.target.closest&&e.t
  else if(lk==='c'&&!mod)drawFinish(true);
  else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else done=false;
  if(done){e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation&&e.stopPropagation()}},true);
-Object.assign(App,{dibujar:k=>{drawStart(k==='rect'||k==='rectangulo'?'rect':'line');return !!DRAW},punto:(x,y)=>{if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y]);return true},
- entrada:s=>drawInput(s),terminar:(cerrar)=>{const o=drawFinish(!!cerrar);return o?o.id:null},cancelar:()=>{if(DRAW)drawStop()},orto:on=>{ORTHO=on==null?!ORTHO:!!on;drawBtns();return ORTHO},
+Object.assign(App,{dibujar:k=>{drawStart(k==='rect'||k==='rectangulo'?'rect':'line');return !!DRAW},punto:(x,y)=>{if(XF){XF.cur=null;xfPoint([+x,+y],{});return true}if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y]);return true},
+ entrada:s=>XF?xfInput(s):drawInput(s),terminar:(cerrar)=>{const o=drawFinish(!!cerrar);return o?o.id:null},cancelar:()=>{if(DRAW)drawStop()},orto:on=>{ORTHO=on==null?!ORTHO:!!on;drawBtns();return ORTHO},
  _referencia:(x,y,tol,segs,pts,last)=>snapPick(x,y,tol,segs,pts||[],last||null)});
 
 /* ===== Convertir en 3D: Muro o Volumen unidos a la línea (como Arch Wall / Part Extrude de FreeCAD sobre un Wire) ===== */

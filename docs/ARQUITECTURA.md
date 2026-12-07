@@ -55,7 +55,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `19-modelo-ejemplo.js` | Modelo de ejemplo | — |
 | `20-menu.js` | Menú por categorías | Workbenches y barras |
 | `21-dibujo.js` | Dibujo con el mouse: línea, rectángulo, referencias, orto y entrada por teclado; Convertir en 3D (muro o volumen unidos a la línea) | `Mod/Draft` (Wire, Rectangle, Snapper), `Arch Wall` y `Part Extrude` sobre un Wire |
-| `22-inicio.js` | Inicio de la aplicación | — |
+| `22-transformar.js` | Mover, copiar, girar y escalar: comandos con punto base, arrastre, caja con manijas, portapapeles y flechas | `Mod/Draft` (Move, Rotate, Scale, Clone) |
+| `23-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

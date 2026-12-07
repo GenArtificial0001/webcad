@@ -34,11 +34,11 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
- for(const k of ['+','-','2','3','p','v','f','escape','m','escape','/']){await run('tecla '+k,()=>fire('document:keydown',{key:k,target:{closest:()=>null},preventDefault(){},stopImmediatePropagation(){}}));frames(2)}
+ for(const k of ['+','-','2','3','p','v','f','escape','m','escape','d','escape','c','escape','g','escape','e','escape','t','escape','ArrowUp','/']){await run('tecla '+k,()=>fire('document:keydown',{key:k,target:{closest:()=>null},preventDefault(){},stopImmediatePropagation(){}}));frames(2)}
  await run('búsqueda',async()=>{el('q').value='bloque';fire('#q:input',{});await new Promise(r=>setTimeout(r,250));fire('#q:keydown',{key:'Enter',preventDefault(){}});fire('#qr:click',{target:{closest:s=>s==='.qrw'?{dataset:{i:'0'}}:null}});frames(40)});
  await run('etiqueta',()=>{fire('#qr:click',{target:{closest:s=>s==='[data-tag]'?{dataset:{tag:'0'}}:null}})});
  await run('elementos del plano',()=>{const ev={clientX:400,clientY:300,offsetX:400,offsetY:300,buttons:0,pointerType:'mouse',shiftKey:false,ctrlKey:false,metaKey:false};fire('#c:pointermove',ev);fire('#c:pointerdown',ev);fire('#c:pointerup',ev);frames(3)});
@@ -88,6 +88,39 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.set(R.id,'pts','0,0; 10000,0; 10000,3000; 0,3000; 0,0');ok(v);
   // una línea de 2 puntos no sirve para volumen; si la línea queda con 2 puntos el volumen avisa el error
   eq(A.convertir3D(L.id,{k:'vol'}).length,0,'volumen con 2 puntos');A.set(R.id,'pts','0,0; 100,0');if(!rt(v).error)throw new Error('el volumen no avisó el contorno inválido');A.undo();ok(v);
+  frames(2)});
+ await run('transformar',()=>{const A=globalThis.App,J=JSON.stringify,eq=(a,b,m)=>{if(J(a)!==J(b))throw new Error(m+': se esperaba '+J(b)+' y hubo '+J(a))},P=id=>A.get(id).p;
+  // función pura: p → b + s·R(a)·(p − b) + d
+  eq(A._xf.xfPt(A._xf.xfOf([10,10],90,2,[5,0]),[11,10]).map(Math.round),[15,12],'transformación del plano');
+  // un sólido con ubicación propia: mover, girar y escalar
+  const b=A.add('Box',{length:1000,width:500,height:300,px:1000,py:0});
+  A.transformar(b,{op:'move',d:[500,200]});eq([P(b).px,P(b).py],[1500,200],'mover cubo');
+  A.transformar(b,{op:'rotate',base:[0,0],angle:90});eq([P(b).px,P(b).py,P(b).rz],[-200,1500,90],'girar cubo');
+  A.transformar(b,{op:'scale',base:[0,0],factor:2});eq([P(b).px,P(b).py,P(b).length,P(b).width,P(b).height],[-400,3000,2000,1000,600],'escalar cubo');
+  // muro unido a una línea: se mueve la línea y el muro la sigue (su ubicación no cambia)
+  const l=A.add('Linea',{pts:'0,0; 4000,0'}),[w]=A.convertir3D(l,{k:'wall',h:3000});
+  A.transformar(w,{op:'move',d:[1000,0]});eq(P(l).pts,'1000,0; 5000,0','la línea del muro se movió');eq(P(w).px,0,'el muro no se corre de su línea');
+  // copiar el muro copia también su línea y deja la copia unida a la línea nueva
+  let n0=A.list().length;const c=A.transformar(w,{op:'copy',d:[0,3000]});eq(A.list().length,n0+2,'copia del muro y su línea');const w2=A.get(c.ids[0]);
+  eq(w2.type,'Wall','tipo de la copia');if(w2.p.lin===l)throw new Error('la copia quedó unida a la línea original');eq(P(w2.p.lin).pts,'1000,3000; 5000,3000','línea de la copia');eq(P(l).pts,'1000,0; 5000,0','el original no cambió');
+  A.transformar(w,{op:'scale',base:[1000,0],factor:2});eq([P(w).t,P(w).h,P(l).pts],[400,6000,'1000,0; 9000,0'],'escalar muro');
+  // texto, cota y ejes
+  const t=A.add('Texto',{s:'A',x:100,y:0,rot:0});A.transformar(t,{op:'rotate',base:[0,0],angle:90});eq([P(t).x,P(t).y,P(t).rot],[0,100,90],'girar texto');
+  const d=A.add('Dim',{x1:0,y1:0,x2:1000,y2:0,off:500,h:250});A.transformar(d,{op:'scale',base:[0,0],factor:3});eq([P(d).x2,P(d).off,P(d).h],[3000,1500,750],'escalar cota');
+  const g=A.add('Grid',{sx:'6000*4',sy:'8000, 7000'});A.transformar(g,{op:'scale',factor:.5});eq([P(g).sx,P(g).sy,P(g).bub],['3000*4','4000, 3500',450],'escalar ejes');
+  // simetría y matriz acompañan
+  const m=A.add('Mirror',{src:b,plane:'YZ',off:1000});A.transformar(m,{op:'rotate',base:[0,0],angle:90});eq([P(m).plane,P(m).off],['XZ',1000],'simetría girada 90°');
+  const ar=A.add('Array',{src:b,count:2,dx:100,dy:0});A.transformar(ar,{op:'rotate',base:[0,0],angle:90});eq([P(ar).dx,P(ar).dy],[0,100],'paso de la matriz girado');
+  // una fórmula no se pisa y queda el aviso
+  const f=A.add('Box',{length:'=500*2',width:10});const rf=A.transformar(f,{op:'scale',factor:2});eq([P(f).length,P(f).width],['=500*2',20],'fórmula intacta');if(!rf.avisos.length)throw new Error('faltó el aviso de la fórmula');
+  // comandos con punto base y medidas por teclado
+  A._sel(t);if(!A.comando('mover'))throw new Error('no arrancó Mover');A.punto(0,0);A.entrada('@500,0');eq([P(t).x,P(t).y],[500,100],'Mover con @dx,dy');
+  A._sel(t);A.comando('girar');A.punto(500,100);A.entrada('-90');eq(P(t).rot,0,'Girar escribiendo el ángulo');
+  A._sel(t);A.comando('escalar');A.punto(500,100);A.entrada('200%');eq(P(t).h,700,'Escalar con porcentaje');
+  n0=A.list().length;A._sel(t);A.comando('copiar');A.punto(0,0);A.entrada('@1000,0');A.entrada('@2000,0');A.terminar();eq(A.list().length,n0+2,'dos copias seguidas');
+  const cp=A.list().slice(-2).map(x=>x.split(' ')[0]),xs=cp.map(id=>P(id).x);eq(xs,[1500,2500],'copias medidas desde el mismo punto base');
+  n0=A.list().length;A._sel(t);A.copiarSel();if(!A.pegar())throw new Error('no arrancó Pegar');A.entrada('#5000,5000');eq(A.list().length,n0+1,'Ctrl+C / Ctrl+V');
+  const mine=new Set([b,l,w,w2.id,w2.p.lin,t,d,g,m,ar,f,...cp]),bad=A.list().filter(x=>x.includes('ERROR')&&mine.has(x.split(' ')[0]));if(bad.length)throw new Error('objetos con error: '+bad.join(' | '));
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);

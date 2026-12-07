@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| v25 | Transformar como AutoCAD y Photoshop: Mover (D), Copiar (C, varias seguidas), Girar (G) y Escalar (E) con punto base, referencias, Orto y medidas por teclado; arrastrar lo seleccionado (Alt o Ctrl copia, Shift recto); caja de transformación (T) con manijas para ampliar y girar; Ctrl+C / Ctrl+V; flechas para empujar. Lo que depende de un objeto lo acompaña y las copias quedan unidas entre sí. |
 | v24 | Convertir en 3D: las líneas seleccionadas se vuelven Muro (espesor, altura y lado) o Volumen (rellena el contorno). El 3D queda unido a la línea y se actualiza al editarla. Muro acepta una Línea como trazado; tipo nuevo Volumen. |
 | v23 | Dibujo con el mouse: Línea (polilínea) y Rectángulo con clic en cada punto, referencias a extremo, punto medio, intersección y perpendicular, modo Orto (F8 o Shift) y entrada exacta por teclado (`6000`, `@dx,dy`, `#x,y`, `largo<ángulo`). Capa "0" continua por defecto (antes las líneas salían a trazos). Atajos L y R. |
 | v22 | Exportar DXF con capas y textos; ofrece excluir los planos importados. Aviso claro para archivos demasiado grandes. Prueba de ida y vuelta del DXF. |
