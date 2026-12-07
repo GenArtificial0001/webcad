@@ -18,6 +18,8 @@ function mk(name,init){const store=Object.assign({},init||{});const f=function()
 const els={};const el=id=>els[id]||(els[id]=mk('#'+id));
 globalThis.__THREE=mk('THREE');
 const raf=[];
+// navigator: existe en el navegador y en Node 22+, no en Node 20; se fija igual para todas las versiones
+Object.defineProperty(globalThis,'navigator',{value:{userAgent:'node',deviceMemory:8,hardwareConcurrency:4,platform:'test'},configurable:true,writable:true});
 Object.assign(globalThis,{window:globalThis,devicePixelRatio:1,innerWidth:1280,innerHeight:800,matchMedia:()=>({matches:true}),location:{protocol:'file:'},
  document:mk('document',{getElementById:el,querySelector:s=>el(s),querySelectorAll:()=>[],createElement:t=>mk('<'+t+'>'),body:mk('body')}),
  localStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},requestAnimationFrame:f=>raf.push(f),
