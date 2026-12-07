@@ -1,0 +1,10 @@
+.modal{position:fixed;inset:0;background:rgba(5,8,18,.55);display:none;place-items:center;padding:16px;z-index:20}
+.modal.on{display:grid}
+.mbox{background:var(--panel);border-radius:10px;max-width:640px;width:100%;max-height:88dvh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.mbox h2{font-size:20px;margin-bottom:8px}
+.mbox p,.mbox li{font-size:14.5px}
+.mbox table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+.mbox td{border-bottom:1px solid var(--line);padding:5px 6px;vertical-align:top}
+.mbox code{font-size:12.5px;background:var(--cobs);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.mbox textarea{width:100%;height:220px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.mact{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}

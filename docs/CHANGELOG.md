@@ -1,0 +1,21 @@
+# Historial de versiones
+
+| Versión | Cambios |
+| --- | --- |
+| v22 | Exportar DXF con capas y textos; ofrece excluir los planos importados. Aviso claro para archivos demasiado grandes. Prueba de ida y vuelta del DXF. |
+| v21 | Menú por categorías desplegables con descripciones; accesos rápidos; botón Asistente IA destacado. |
+| v20 | Detección de zonas de dibujo separadas: Ajustar y las vistas encuadran la zona principal (corrige el plano "chiquitito"). |
+| v19 | Número de versión visible; diagnóstico del plano; descarte de coordenadas inválidas; rayados debajo de las líneas. |
+| v18 | Las capas marcadas como apagadas no ocultan la mayor parte del plano. |
+| v17 | Colores ACI fuera de rango (0, 256) corregidos; colores oscuros se muestran claros. |
+| v16 | El ciclo de dibujo arranca después de cargar el programa (error "SCN"). El arnés prueba con tres juegos de valores. |
+| v15 | Color verdadero 0 de LibreDWG ignorado; índice de selección armado en segundo plano. |
+| v14 | Planta: ejes, columnas, aberturas, equipos, locales, cotas, textos, líneas y capas. Asistente de IA. |
+| v12 | Elementos individuales del plano; biblioteca de elementos; pantalla completa. |
+| v11 | Vista 2D con la cámara 3D; modo papel; arnés de pruebas. |
+| v8 | Búsqueda con filtros y etiquetas; zoom gradual; vista 2D. |
+| v7 | Sketcher con restricciones; STEP/IGES; muros; CNC; lista de materiales. |
+| v6 | Planos grandes por capas; textos, rayados, medición, parámetros, materiales, Loft, mallas, plano 2D. |
+| v5 | Lectura del DXF por partes en segundo plano; conversor DWG en un paso aparte. |
+| v3 | Conversor DWG integrado (LibreDWG). |
+| v1 | Primera versión: CAD paramétrico con lectura de DXF. |

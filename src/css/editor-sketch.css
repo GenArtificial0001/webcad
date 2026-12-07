@@ -1,0 +1,12 @@
+.ske{position:fixed;inset:0;z-index:25;background:#0f141d;color:#e6e9f2;display:none;grid-template-rows:auto minmax(0,1fr) auto}
+.ske.on{display:grid}
+.sket{display:flex;gap:4px;overflow-x:auto;padding:6px 8px;background:#151c2a;border-bottom:1px solid #26304a}
+.sket .g{display:flex;gap:2px;padding-right:6px;border-right:1px solid #26304a;flex:none;align-items:center}
+.sket .g:last-child{border-right:0}
+.sket button{flex:none;background:none;border:1px solid transparent;color:#e6e9f2;border-radius:6px;min-height:40px;min-width:44px;padding:4px 8px;font-size:12.5px;cursor:pointer}
+.sket button:hover{background:#1f2940}.sket button.act{background:#1240e0;border-color:#5f84ff}
+.sket .ok{background:#178a4c}
+.skc{position:relative;min-height:0}.skc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.skin{position:absolute;display:none;left:50%;top:14px;transform:translateX(-50%);background:#fff;color:#14161a;border-radius:8px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.4);gap:8px;align-items:center;font-size:14px}
+.skin.on{display:flex}.skin input{width:120px;font-size:16px;padding:5px 7px;border:1px solid #c9cfdd;border-radius:5px}
+.skst{padding:6px 12px;font-size:13px;background:#151c2a;border-top:1px solid #26304a;display:flex;gap:14px;flex-wrap:wrap}

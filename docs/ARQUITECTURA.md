@@ -1,0 +1,63 @@
+# Arquitectura de WebCAD
+
+WebCAD sigue la separación de FreeCAD entre el **documento** (`App`: objetos con propiedades que se recalculan cuando cambian sus dependencias) y la **interfaz** (`Gui`: árbol, editor de propiedades, visor y comandos).
+
+## Cómo se arma
+
+El código vive en `src/`, separado por tema. `scripts/build.mjs` lo junta en `dist/index.html`, un único archivo que se abre con doble clic. Un solo archivo es necesario porque el navegador no deja que una página abierta desde el disco cargue otros archivos de script.
+
+```
+src/
+├── index.html            Plantilla de la página: @@INCLUDE marca dónde entra cada archivo
+├── css/                  Estilos, en el orden en que aparecen en la página
+└── js/
+    ├── core/             Núcleo sin dependencias (también corre en el Worker y en las pruebas)
+    └── app/              Aplicación: un solo módulo dividido en partes, en orden numérico
+scripts/build.mjs         Genera dist/index.html
+dist/index.html           Archivo listo para usar (se sube al repositorio)
+tests/                    Arnés de pruebas
+docs/                     Documentación
+```
+
+Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: comparten variables, así que el número del nombre fija el orden en que se juntan. Un archivo nuevo se agrega a la plantilla `src/index.html` con su línea `@@INCLUDE`.
+
+## Núcleo (`src/js/core/`)
+
+| Archivo | Contenido | Equivalente en FreeCAD |
+| --- | --- | --- |
+| `01-geometria-csg.js` | Polígonos, booleanas por árbol BSP, primitivas | `Mod/Part` (con mallas en lugar de B-rep) |
+| `02-lector-dxf.js` | Lector DXF por partes, bloques, textos, rayados, capas, zonas, colores, escritor DXF | `Mod/Draft/importDXF.py` |
+| `03-sketcher-cam-zip.js` | Solver de restricciones, contornos, redondeos, muros, G-code, ZIP | `Mod/Sketcher`, `Mod/CAM` |
+
+## Aplicación (`src/js/app/`)
+
+| Archivo | Contenido | Equivalente en FreeCAD |
+| --- | --- | --- |
+| `00-arranque.js` | Carga de three.js, versión, registro de errores | — |
+| `01-documento.js` | Documento, propiedades, expresiones, recálculo | `App/Document`, `PropertyContainer` |
+| `02-tipos-de-objetos.js` | Todos los tipos de objeto (piezas, sketches, planta, planos) | `Mod/Part`, `PartDesign`, `BIM`, `Draft` |
+| `03-visor.js` | Visor 3D/2D, cámara, zoom, modo papel, pantalla completa | `Gui/View3DInventor` |
+| `04-busqueda.js` | Búsqueda con filtros y etiquetas | — |
+| `05-medicion.js` | Medición con ajuste a vértices | `Mod/Measure` |
+| `06-elementos-del-plano.js` | Índice espacial, resaltado y selección de elementos | `Gui/Selection` |
+| `07-arbol-y-propiedades.js` | Árbol del modelo y editor de propiedades | `Gui/TreeView`, `PropertyEditor` |
+| `08-comandos.js` | Comandos de la barra | `Gui/Command` |
+| `09-importar-exportar.js` | Apertura de archivos, conversor DWG (LibreDWG), exportación | `Mod/Import` |
+| `10-plano-2d.js` | Lámina con vistas, cotas y rótulo | `Mod/TechDraw` |
+| `11-dialogos-consola.js` | Ventanas, consola, guardado | Consola Python |
+| `12-editor-sketch.js` | Editor de Sketch con restricciones | `Mod/Sketcher` (Gui) |
+| `13-step-iges.js` | STEP, IGES y BREP con OpenCASCADE | `Mod/Import` |
+| `14-lista-materiales.js` | Lista de materiales | `Mod/Assembly` (BOM) |
+| `15-cnc.js` | Contorneado CNC | `Mod/CAM` |
+| `16-capas.js` | Capas propias | `Draft` / `BIM` layers |
+| `17-asistente-ia.js` | Asistente que traduce pedidos a comandos | — |
+| `18-biblioteca.js` | Biblioteca de bloques y piezas | Parts Library, `BIM_Library` |
+| `19-modelo-ejemplo.js` | Modelo de ejemplo | — |
+| `20-menu.js` | Menú por categorías | Workbenches y barras |
+| `21-inicio.js` | Inicio de la aplicación | — |
+
+## Flujo de trabajo
+
+1. Editar los archivos de `src/`.
+2. `npm test`: genera `dist/index.html` y corre el arnés.
+3. Subir `src/` y `dist/` juntos. La verificación de GitHub (`.github/workflows/ci.yml`) falla si `dist/` no coincide con `src/` o si alguna prueba no pasa.

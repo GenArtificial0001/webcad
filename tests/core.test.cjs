@@ -1,6 +1,6 @@
 // Pruebas del núcleo de WebCAD (sin navegador). Uso: node tests/core.test.cjs
 const fs=require('fs'),path=require('path');
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'..','dist','index.html'),'utf8');
 const core=html.split('<script id="core">')[1].split('</script>')[0];
 new Function(core)();const C=globalThis.Core;
 let ok=0,bad=0;const t=(name,cond,info)=>{if(cond){ok++}else{bad++;console.log('FALLA',name,info===undefined?'':info)}};

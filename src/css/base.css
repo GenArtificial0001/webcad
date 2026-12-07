@@ -1,0 +1,14 @@
+/* VOICE: herramienta de ingeniería, exacta y sobria, como un CAD de escritorio.
+   IDEA: la ventana de FreeCAD — barra de herramientas, vista combinada (árbol + propiedades), visor 3D.
+   PICTURE: el visor 3D con el modelo de ejemplo ocupa la mayor parte de la pantalla.
+   COLOUR and TYPE: franja cobalto #1240e0, paneles blancos, visor pizarra; Space Grotesk + Inter.
+   LAYOUT: barra arriba, panel izquierdo 300px, visor a la derecha; en teléfono se apila visor → árbol → propiedades. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0a0d18);--panel:light-dark(#ffffff,#121729);--ink:light-dark(#14161a,#e6e9f2);--mute:light-dark(#5a6275,#9aa3b8);--line:light-dark(#dde2ee,#262d45);--cob:#1240e0;--cobs:light-dark(#eef2ff,#18214a);--sel:#1cad1c;--err:#d23b3b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cob);outline-offset:1px}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

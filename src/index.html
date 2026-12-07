@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebCAD paramétrico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+@@INCLUDE css/base.css@@
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<style>
+@@INCLUDE css/cabecera-menu.css@@
+</style>
+<div class="app">
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v22</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<nav class="tb" id="tb" aria-label="Herramientas"></nav>
+
+<style>
+@@INCLUDE css/paneles.css@@
+</style>
+<div class="main">
+<aside class="side">
+ <section class="sec"><div class="sech"><h2>Modelo</h2><label><input type="checkbox" id="multi"> Selección múltiple</label></div><div class="scr"><ul class="tree" id="tree"></ul></div></section>
+ <section class="sec" style="border-bottom:0"><div class="sech"><h2>Propiedades</h2><span id="ptype" style="font-size:12px;color:var(--mute)"></span></div><div class="scr"><div class="props" id="props"></div></div></section>
+</aside>
+
+<style>
+@@INCLUDE css/visor.css@@
+</style>
+<section class="view">
+ <div class="cv" id="cv"><canvas id="c"></canvas>
+  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
+  <button type="button" id="bExitFull" class="xfull">Salir de pantalla completa</button>
+  <div class="axes"><span style="color:#ff6b6b">X</span><span style="color:#6be37a">Y</span><span style="color:#6ba6ff">Z</span><span style="font-weight:400;opacity:.8">mm</span></div>
+  <div class="sp" id="sp"><div class="sph"><input id="q" type="search" placeholder="Buscar texto, bloque, capa u objeto" autocomplete="off" aria-label="Buscar"><button type="button" id="qx" aria-label="Cerrar búsqueda">×</button></div>
+   <div class="spf"><select id="qt" aria-label="Tipo"><option value="">Todo</option><option value="Texto">Textos</option><option value="Bloque">Bloques</option><option value="Modelo">Objetos del modelo</option></select><select id="ql" aria-label="Capa"></select><select id="qg" aria-label="Etiqueta"></select></div>
+   <div class="spn" id="qn"></div><div class="spr" id="qr"></div></div>
+  <div id="htip" class="mlab" hidden style="transform:none;background:rgba(15,20,32,.9);color:#e6e9f2;pointer-events:none;font-weight:500"></div>
+  <div class="drop" id="drop">Soltá un DXF, DWG o proyecto .json</div>
+ </div>
+ <div class="status"><span id="st">Cargando motor 3D…</span><button type="button" id="errb" hidden style="border:0;background:var(--err);color:#fff;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:12px">0 errores</button><span id="ssel"></span></div>
+ <details class="con" id="con"><summary>Consola (como la consola Python de FreeCAD, en JavaScript)</summary><pre id="log"></pre><form id="cf"><input id="ci" autocomplete="off" spellcheck="false" placeholder='App.add("Box",{length:20})'><button class="btn" type="submit">Ejecutar</button></form></details>
+</section>
+</div>
+</div>
+
+<style>
+@@INCLUDE css/dialogos.css@@
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox"><div id="mbody"></div><div class="mact" id="mact"></div></div></div>
+<style>
+@@INCLUDE css/editor-sketch.css@@
+</style>
+<div class="ske" id="ske" role="dialog" aria-label="Editor de Sketch">
+ <div class="sket" id="sket"></div>
+ <div class="skc" id="skc"><canvas id="skcv"></canvas><form class="skin" id="skin"><label id="skinl" for="skinv">Valor</label><input id="skinv" inputmode="decimal" autocomplete="off"><button class="btn" type="submit">Aplicar</button><button class="btn g" type="button" id="skinx">Cancelar</button></form></div>
+ <div class="skst"><span id="skst">Listo</span><span id="skdof"></span></div>
+</div>
+<input type="file" id="file" accept=".dxf,.dwg,.json,.stl,.obj,.step,.stp,.iges,.igs,.brep,.DXF,.DWG,.STL,.OBJ,.STEP,.STP,.IGES,.IGS" hidden>
+
+<script id="core">
+@@INCLUDE js/core/01-geometria-csg.js@@
+@@INCLUDE js/core/02-lector-dxf.js@@
+@@INCLUDE js/core/03-sketcher-cam-zip.js@@
+</script>
+
+<script type="module">
+@@INCLUDE js/app/00-arranque.js@@
+@@INCLUDE js/app/01-documento.js@@
+@@INCLUDE js/app/02-tipos-de-objetos.js@@
+@@INCLUDE js/app/03-visor.js@@
+@@INCLUDE js/app/04-busqueda.js@@
+@@INCLUDE js/app/05-medicion.js@@
+@@INCLUDE js/app/06-elementos-del-plano.js@@
+@@INCLUDE js/app/07-arbol-y-propiedades.js@@
+@@INCLUDE js/app/08-comandos.js@@
+@@INCLUDE js/app/09-importar-exportar.js@@
+@@INCLUDE js/app/10-plano-2d.js@@
+@@INCLUDE js/app/11-dialogos-consola.js@@
+@@INCLUDE js/app/12-editor-sketch.js@@
+@@INCLUDE js/app/13-step-iges.js@@
+@@INCLUDE js/app/14-lista-materiales.js@@
+@@INCLUDE js/app/15-cnc.js@@
+@@INCLUDE js/app/16-capas.js@@
+@@INCLUDE js/app/17-asistente-ia.js@@
+@@INCLUDE js/app/18-biblioteca.js@@
+@@INCLUDE js/app/19-modelo-ejemplo.js@@
+@@INCLUDE js/app/20-menu.js@@
+@@INCLUDE js/app/21-inicio.js@@
+</script>
+</body>
+</html>

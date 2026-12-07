@@ -2,7 +2,9 @@
 
 CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](https://github.com/FreeCAD/FreeCAD): documento con objetos y propiedades, recálculo por dependencias, árbol de operaciones y editor de propiedades.
 
-Es un solo archivo, `index.html`. Se abre con doble clic en Edge o Chrome, sin instalar nada.
+## Usarlo
+
+Descargá [`dist/index.html`](dist/index.html) y abrilo con doble clic en Edge o Chrome. Es un solo archivo y no hace falta instalar nada.
 
 ## Qué hace
 
@@ -13,13 +15,31 @@ Es un solo archivo, `index.html`. Se abre con doble clic en Edge o Chrome, sin i
 - **Herramientas:** búsqueda con filtros y etiquetas, medición, elementos individuales del plano, biblioteca de bloques y piezas, parámetros y expresiones, materiales y masa, lista de materiales, G-code de contorneado, STEP/IGES (OpenCASCADE).
 - **Exportación:** proyecto `.webcad.json`, STL, DXF con capas y textos, plano 2D en SVG.
 
+## Estructura del proyecto
+
+```
+src/            Código fuente: index.html (plantilla), css/ y js/ (core/ y app/)
+scripts/        build.mjs: arma dist/index.html
+dist/           Archivo listo para usar
+tests/          Arnés de pruebas
+docs/           Arquitectura e historial de versiones
+```
+
+El detalle de cada archivo y su equivalente en FreeCAD está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Los cambios de cada versión, en [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+## Desarrollo
+
+Necesita Node.js 18 o superior. No usa dependencias externas.
+
+```
+npm run build   # arma dist/index.html desde src/
+npm test        # arma y corre todas las pruebas
+npm run check   # verifica que dist/ coincida con src/
+```
+
+GitHub corre las pruebas en cada subida (`.github/workflows/ci.yml`).
+
 ## Pruebas
-
-Antes de publicar cada versión se corre el arnés de pruebas (necesita Node.js):
-
-```
-sh tests/run.sh
-```
 
 - `tests/core.test.cjs`: núcleo geométrico, lector DXF, colores, zonas, Sketcher, muros, G-code y exportación DXF.
 - `tests/smoke.test.cjs`: arranca la interfaz completa con un navegador simulado y ejecuta todos los comandos del menú, vistas, teclas, búsqueda, biblioteca y el asistente.

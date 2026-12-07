@@ -1,0 +1,29 @@
+.main{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);display:grid;grid-template-rows:minmax(120px,40%) 1fr;min-height:0}
+.sec{display:flex;flex-direction:column;min-height:0;border-bottom:1px solid var(--line)}
+.sech{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--cobs)}
+.sech h2{font-size:13px}
+.sech label{font-size:12px;color:var(--mute);display:flex;gap:4px;align-items:center}
+.scr{overflow:auto;flex:1}
+.tree{list-style:none;margin:0;padding:4px 0}
+.tree li{display:flex;align-items:center;gap:6px;padding:0 8px 0 4px;min-height:34px;cursor:pointer;user-select:none}
+.tree li:hover{background:var(--cobs)}
+.tree li.on{background:color-mix(in srgb,var(--sel) 22%,transparent)}
+.tree .eye{border:0;background:none;width:30px;height:30px;border-radius:5px;cursor:pointer;color:var(--mute);display:grid;place-items:center}
+.tree .eye svg{width:16px;height:16px}
+.tree .bd{font:600 10px "Space Grotesk",sans-serif;width:24px;height:20px;border-radius:4px;display:grid;place-items:center;color:#fff;flex:none}
+.tree .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .off .nm{color:var(--mute)}
+.tree .er{color:var(--err);font-weight:600;font-size:12px}
+.props{padding:6px 12px 16px}
+.props .row{display:grid;grid-template-columns:42% 58%;align-items:center;gap:6px;padding:3px 0}
+.props .row label{font-size:12.5px;color:var(--mute)}
+.props input,.props select,.props textarea{width:100%;font-size:16px;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);min-height:34px}
+.props textarea{min-height:70px;font:13px/1.4 ui-monospace,Menlo,monospace}
+.props .chk{width:20px;min-height:20px;height:20px}
+.props h3{font:600 12px "Space Grotesk",sans-serif;margin:12px 0 4px;color:var(--cob);text-transform:none}
+.props .ro{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.props .msg{font-size:13px;color:var(--mute);margin:8px 0}
+.props .errb{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err);border-radius:6px;padding:8px;font-size:13px;margin:6px 0}
+.btn{border:1px solid var(--cob);background:var(--cob);color:#fff;border-radius:6px;padding:7px 12px;min-height:38px;cursor:pointer}
+.btn.g{background:none;color:var(--cob)}

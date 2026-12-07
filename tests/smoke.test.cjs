@@ -2,7 +2,7 @@
 // y three.js simulado, ejecuta los comandos principales y falla si aparece cualquier error de código.
 // Uso: node tests/smoke.test.cjs
 const fs=require('fs'),path=require('path');
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'..','dist','index.html'),'utf8');
 const core=html.split('<script id="core">')[1].split('</script>')[0];
 let mod=html.split('<script type="module">')[1].split('</script>')[0];
 mod="'use strict';"+mod.replace("try{THREE=await import('three');({OrbitControls}=await import('three/addons/controls/OrbitControls.js'))}","try{THREE=globalThis.__THREE;OrbitControls=globalThis.__THREE.OrbitControls}");
