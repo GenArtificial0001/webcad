@@ -1,0 +1,60 @@
+// Pruebas del núcleo de WebCAD (sin navegador). Uso: node tests/core.test.cjs
+const fs=require('fs'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const core=html.split('<script id="core">')[1].split('</script>')[0];
+new Function(core)();const C=globalThis.Core;
+let ok=0,bad=0;const t=(name,cond,info)=>{if(cond){ok++}else{bad++;console.log('FALLA',name,info===undefined?'':info)}};
+const near=(a,b,tol)=>Math.abs(a-b)<=tol;
+// CSG
+const A=C.box(10,10,10),B=C.xform(C.box(10,10,10),[1,0,0,0,0,1,0,0,0,0,1,0,5,5,5,1]);
+t('volumen cubo',near(C.volume(A),1000,1e-6));t('unión',near(C.volume(C.union(A,B)),1875,1e-3));t('corte',near(C.volume(C.subtract(A,B)),875,1e-3));t('intersección',near(C.volume(C.intersect(A,B)),125,1e-3));
+t('cilindro',near(C.volume(C.cone(5,5,10)),Math.PI*250,3));t('esfera',near(C.volume(C.sphere(5)),4/3*Math.PI*125,12));
+// DXF de ejemplo
+const L=['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','0','LAYER','2','CONTORNO','70','0','62','7','0','LAYER','2','APAGADA','70','0','62','-3','0','ENDTAB','0','ENDSEC','0','SECTION','2','BLOCKS','0','BLOCK','2','SQ','10','0','20','0','0','LWPOLYLINE','8','0','70','1','10','0','20','0','10','1','20','0','10','1','20','1','10','0','20','1','0','ENDBLK','0','ENDSEC','0','SECTION','2','ENTITIES'];
+const b=0.41421356;L.push('0','LWPOLYLINE','8','CONTORNO','70','1');[[5,0,0],[75,0,b],[80,5,0],[80,45,b],[75,50,0],[5,50,b],[0,45,0],[0,5,b]].forEach(([x,y,g])=>L.push('10',x,'20',y,'42',g));
+for(const [x,y] of [[10,10],[70,10]])L.push('0','CIRCLE','8','CONTORNO','10',x,'20',y,'40','3.5');
+L.push('0','LINE','8','CONTORNO','10','30','20','30','11','50','21','30','0','ARC','8','CONTORNO','10','50','20','25','40','5','50','270','51','90','0','LINE','8','CONTORNO','10','50','20','20','11','30','21','20','0','ARC','8','CONTORNO','10','30','20','25','40','5','50','90','51','270');
+L.push('0','INSERT','8','BLOQUES','2','SQ','10','100','20','0','41','10','42','10','50','90');
+L.push('0','TEXT','8','TEXTOS','10','1','20','2','40','2.5','1','BOMBA 1');
+L.push('0','MTEXT','8','TEXTOS','10','1','20','8','40','2','1','{\\fArial|b0;Motor}\\Plínea 3');
+L.push('0','LINE','8','APAGADA','10','0','20','0','11','1','21','1');
+L.push('0','HATCH','8','RAYADO','70','1','91','1','92','2','72','0','73','1','93','4','10','0','20','0','10','10','20','0','10','10','20','10','10','0','20','10','97','0');
+L.push('0','ENDSEC','0','EOF');const txt=L.join('\n');
+for(const src of [txt,new TextEncoder().encode(txt)]){const g=C.buildGeom(src);
+ t('dxf entidades',g.stats.LWPOLYLINE===2&&g.stats.CIRCLE===2&&g.stats.INSERT===1,g.stats);
+ t('dxf contornos',g.loops.length===5,g.loops.length);const ar=g.loops.map(l=>Math.abs(C.sarea(l)));t('dxf área placa',near(ar[0],3978.5,1),ar[0]);t('dxf ranura unida',ar.some(a=>near(a,278.5,1)),ar);
+ t('dxf bloque rotado',ar.some(a=>near(a,100,0.01)));t('dxf textos',g.texts.length===2&&g.texts[0].s==='BOMBA 1'&&g.texts[1].s==='Motor\nlínea 3',g.texts);
+ t('dxf capa apagada marcada',g.lnames.find(x=>x.n==='APAGADA').off===true);t('dxf rayado',g.hatches.length===1&&g.hatches[0].solid);t('dxf inserts',g.inserts.length===1&&g.inserts[0].n==='SQ');
+ t('dxf entidades individuales',g.ents.length===12&&g.lb.every(x=>x.ei.length*6===x.pos.length),g.ents.length);
+ t('dxf bloque es un elemento',(()=>{const ins=g.ents.findIndex(x=>x.t==='INSERT');return g.lb.some(b=>[...b.ei].includes(ins))})());
+ t('dxf buckets por capa',g.lb.every(x=>x.pos instanceof Float32Array&&x.pos.length%6===0));t('dxf unidades',g.units===4)}
+// rendimiento / memoria
+{const P=['0','SECTION','2','BLOCKS','0','BLOCK','2','EQ','10','0','20','0'];for(let i=0;i<100;i++)P.push('0','LINE','8','0','10',String(i),'20','0','11',String(i),'21','50');for(let i=0;i<10;i++)P.push('0','CIRCLE','8','0','10',String(i*10),'20','25','40','3');
+ P.push('0','ENDBLK','0','ENDSEC','0','SECTION','2','ENTITIES');for(let i=0;i<10000;i++)P.push('0','INSERT','8','EQ','2','EQ','10',String((i%100)*500),'20',String(Math.floor(i/100)*500));P.push('0','ENDSEC','0','EOF');
+ const t0=Date.now(),g=C.buildGeom(new TextEncoder().encode(P.join('\n'))),ms=Date.now()-t0;t('plano grande sin recorte',!g.trunc&&g.nseg>1e6,g.nseg);t('plano grande rápido (<6 s)',ms<6000,ms)}
+// Sketcher
+{const S=C.skNew();S.P[2]=[43,22];S.K.push({t:'dist',e:[0],v:50},{t:'dist',e:[1],v:30});const r=C.skSolve(S);t('sketch resuelve',r.ok&&r.dof===0,r);t('sketch medidas',near(S.P[2][0],50,1e-6)&&near(S.P[2][1],30,1e-6),S.P);
+ S.K.push({t:'dist',e:[0],v:60});t('sketch conflicto detectado',!C.skSolve(S).ok)}
+{const T={P:[[0,0],[20,0],[20,10],[0,10],[20,5],[0,5]],E:[{t:'L',p:[0,1]},{t:'A',c:4,p:[1,2]},{t:'L',p:[2,3]},{t:'A',c:5,p:[3,0]}],K:[]};t('sketch ranura con arcos',near(Math.abs(C.sarea(C.skLoops(T)[0])),200+Math.PI*25,0.2))}
+// Redondeos, desplazamientos, muros, G-code
+{const R=[[0,0],[50,0],[50,30],[0,30]];t('redondeo',near(C.sarea(C.roundLoop(R,5)),1478.54,0.5));t('chaflán',near(C.sarea(C.roundLoop(R,5,'cha')),1450,1e-6));t('offset',near(C.sarea(C.offsetLoop(R,2)),1836,1e-6));
+ const W=C.wallShapes([[0,0],[1000,0],[1000,500],[0,500]],true,200,'center');t('muro cerrado',near(Math.abs(C.sarea(W[0].outer))-Math.abs(C.sarea(W[0].holes[0])),1200*700-800*300,1));
+ const G=C.gcode([{outer:R,holes:[]}],{tool:6,depth:6,step:2,feed:800,plunge:200,safe:5,rpm:12000,side:'out'});t('gcode pasadas',G.paths.length===3&&/M30/.test(G.code))}
+{const D=['0','SECTION','2','TABLES','0','TABLE','2','LAYER','0','LAYER','2','L1','62','5','420','0','0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES','0','LINE','8','L1','62','3','420','0','10','0','20','0','11','1','21','1','0','LINE','8','L1','10','0','20','0','11','2','21','2','0','LINE','8','L1','420','16711680','10','0','20','0','11','3','21','3','0','ENDSEC','0','EOF'].join('\n');
+ const g=C.buildGeom(D),cs=g.lb.map(b=>b.c).sort((a,b)=>a-b);t('color verdadero 0 se ignora (LibreDWG)',cs.includes(3)&&cs.includes(5)&&!cs.includes(0x1000000),cs);t('color verdadero rojo',cs.includes(0x1000000|16711680),cs)}
+{const D=['0','SECTION','2','TABLES','0','TABLE','2','LAYER','0','LAYER','2','RARA','62','256','0','LAYER','2','CERO','62','0','0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES','0','LINE','8','RARA','10','0','20','0','11','1','21','1','0','LINE','8','CERO','10','0','20','0','11','2','21','2','0','LINE','8','SINTABLA','62','0','10','0','20','0','11','3','21','3','0','ENDSEC','0','EOF'].join('\n');
+ const g=C.buildGeom(D),bad=g.lb.map(b=>C.colorRGB(b.c)).filter(v=>v.some(x=>!Number.isFinite(x)));t('colores inválidos de capa se corrigen',bad.length===0,g.lb.map(b=>b.c))}
+for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).every(x=>Number.isFinite(x)&&x>=0&&x<=255));
+{const mk=(offAll)=>['0','SECTION','2','TABLES','0','TABLE','2','LAYER','0','LAYER','2','A','62',offAll?'-7':'7','0','LAYER','2','B','62','-3','0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES',
+  ...Array.from({length:10},(_,i)=>['0','LINE','8','A','10',String(i),'20','0','11',String(i),'21','1']).flat(),'0','LINE','8','B','10','0','20','5','11','1','21','5','0','ENDSEC','0','EOF'].join('\n');
+ let h=C.defaultHidden(C.buildGeom(mk(false)));t('capa apagada chica se oculta',h.hidden.length===1&&h.hidden[0]==='B'&&!h.ignored,h);
+ h=C.defaultHidden(C.buildGeom(mk(true)));t('si casi todo figura apagado se muestra todo',h.hidden.length===0&&h.ignored,h)}
+{const P=['0','SECTION','2','ENTITIES'];for(let i=0;i<500;i++)P.push('0','LINE','8','A','10',String(i),'20','0','11',String(i),'21','10');P.push('0','LINE','8','A','10','900000000','20','900000000','11','900000001','21','900000000','0','ENDSEC','0','EOF');
+ const g=C.buildGeom(P.join('\n'));t('extensión ignora elementos lejanos',g.bbr[3]-g.bbr[0]<2000&&g.bb[3]>1e8,g.bbr)}
+{const P=['0','SECTION','2','ENTITIES'];for(let i=0;i<20;i++)P.push('0','LINE','8','A','10',String(i),'20','0','11',String(i),'21','10');
+ for(let i=0;i<3000;i++){const x=6000000+(i%60)*500,y=4000000+Math.floor(i/60)*400;P.push('0','LINE','8','B','10',String(x),'20',String(y),'11',String(x+300),'21',String(y+200))}P.push('0','ENDSEC','0','EOF');
+ const g=C.buildGeom(P.join('\n'));t('zonas separadas detectadas',g.zones.length===2&&g.zones[0].frac>0.9,g.zones.length);t('encuadre en la zona principal',g.bbr[0]>5.9e6&&g.bbr[3]<6.1e6,g.bbr)}
+{const out=C.writeDXF([[0,0,0,1000,0,0,'A-MUROS',7],[1000,0,0,1000,500,0,'COTAS',5]],[[500,250,0,100,0,'NAVE 1\nlínea 2','TEXTOS',2]]);const g=C.buildGeom(out);
+ t('DXF exportado se vuelve a leer',g.stats.LINE===2&&g.stats.TEXT===2&&g.texts[0].s==='NAVE 1',g.stats);t('DXF exportado conserva capas',g.lnames.some(x=>x.n==='A-MUROS')&&g.lnames.some(x=>x.n==='TEXTOS'))}
+t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
+console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);
