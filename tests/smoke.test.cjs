@@ -34,7 +34,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
@@ -78,6 +78,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   // referencias: extremo, punto medio, intersección y perpendicular
   const segs=[[0,0,1000,0,true],[700,-500,700,500,true]],ref=(x,y,last)=>{const r=A._referencia(x,y,30,segs,[],last);return r&&r.t+':'+r.p.map(v=>Math.round(v)).join(',')};
   eq(ref(990,8),'end:1000,0','extremo');eq(ref(505,10),'mid:500,0','punto medio');eq(ref(710,-12),'int:700,0','intersección');eq(ref(800,9,[800,300]),'per:800,0','perpendicular');eq(ref(300,200),null,'lejos de todo');
+  // convertir en 3D: muro sobre la línea abierta y volumen sobre el rectángulo (aquí three.js es simulado: se prueba el vínculo y el trazado, no el volumen)
+  const rt=A._rt,J=JSON.stringify,ok=id=>{const r=rt(id);if(!r||r.error)throw new Error('error en '+id+': '+(r&&r.error))};
+  const [w]=A.convertir3D(L.id,{k:'wall',t:200,h:3000,align:'left'});ok(w);const W=A.get(w);eq(W.type,'Wall','tipo muro');eq(W.p.lin,L.id,'muro unido a la línea');eq(W.p.t,200,'espesor');eq(W.p.h,3000,'altura');eq(W.p.align,'left','lado');eq(A.get(L.id).vis,false,'línea oculta');
+  eq(J(rt(w).wall.pts),J([[0,0],[6000,0],[6000,4000],[3000,4000]]),'trazado del muro');eq(rt(w).wall.closed,false,'muro abierto');
+  const [v]=A.convertir3D([R.id],{k:'vol',h:500,hide:false});ok(v);eq(A.get(v).type,'Volumen','tipo volumen');eq(A.get(v).p.lin,R.id,'volumen unido');eq(A.get(R.id).vis,true,'línea visible si se pide');
+  // asociativo: al cambiar la línea, el 3D se actualiza
+  A.set(L.id,'pts','0,0; 8000,0');ok(w);eq(J(rt(w).wall.pts),J([[0,0],[8000,0]]),'muro tras editar la línea');
+  A.set(R.id,'pts','0,0; 10000,0; 10000,3000; 0,3000; 0,0');ok(v);
+  // una línea de 2 puntos no sirve para volumen; si la línea queda con 2 puntos el volumen avisa el error
+  eq(A.convertir3D(L.id,{k:'vol'}).length,0,'volumen con 2 puntos');A.set(R.id,'pts','0,0; 100,0');if(!rt(v).error)throw new Error('el volumen no avisó el contorno inválido');A.undo();ok(v);
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);

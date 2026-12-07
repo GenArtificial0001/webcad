@@ -110,3 +110,28 @@ document.addEventListener('keydown',e=>{const tg=e.target&&e.target.closest&&e.t
 Object.assign(App,{dibujar:k=>{drawStart(k==='rect'||k==='rectangulo'?'rect':'line');return !!DRAW},punto:(x,y)=>{if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y]);return true},
  entrada:s=>drawInput(s),terminar:(cerrar)=>{const o=drawFinish(!!cerrar);return o?o.id:null},cancelar:()=>{if(DRAW)drawStop()},orto:on=>{ORTHO=on==null?!ORTHO:!!on;drawBtns();return ORTHO},
  _referencia:(x,y,tol,segs,pts,last)=>snapPick(x,y,tol,segs,pts||[],last||null)});
+
+/* ===== Convertir en 3D: Muro o Volumen unidos a la línea (como Arch Wall / Part Extrude de FreeCAD sobre un Wire) ===== */
+function make3D(ls,{k='wall',t=200,h=3000,align='center',hide=true}={}){const type=k==='vol'?'Volumen':'Wall',T=TYPES[type],made=[];
+ const use=ls.filter(o=>o&&o.type==='Linea'&&(type==='Wall'||String(o.p.pts||'').split(/[;\n]/).filter(x=>x.trim()).length>=3));if(!use.length)return made;
+ mut(()=>{for(const L of use){const p={};for(const d of T.P)p[d.k]=d.d;Object.assign(p,type==='Wall'?{lin:L.id,t:+t,h:+h,align}:{lin:L.id,h:+h,layer:L.p.layer||'0'});
+  const o={id:uniq(type),type,label:uniq(type==='Wall'?'Muro':'Volumen'),vis:true,p};doc.objects.push(o);made.push(o.id);if(hide)L.vis=false}sel=made.slice()});
+ log('App.convertir3D('+JSON.stringify(use.map(o=>o.id))+','+JSON.stringify({k,t:+t,h:+h,align,hide})+')');return made}
+function look3D(ids){if(!THREE)return;const b=new THREE.Box3(),v=new THREE.Vector3();for(const id of ids){const r=RT[id];if(r&&r.polys)for(const p of r.polys)for(const q of p.v)b.expandByPoint(v.set(q[0],q[1],q[2]))}if(b.isEmpty())return;
+ if(is2D)setMode(false);const c=b.getCenter(new THREE.Vector3()),s=Math.max(...b.getSize(new THREE.Vector3()).toArray(),1),dir=new THREE.Vector3(1,-1,.8).normalize(),d=s*.9/Math.tan(camera.fov*D2R/2);animTo({target:c,pos:c.clone().addScaledVector(dir,d),dur:800})}
+function to3D(){if(DRAW)drawFinish(false);const ls=sel.map(byId).filter(o=>o&&o.type==='Linea');
+ if(!ls.length)return say('Seleccioná una o más líneas (tocá la línea o elegila en el árbol) y volvé a elegir Convertir en 3D');
+ const n=ls.length,closed=ls.every(o=>o.p.closed);
+ modal(`<h2>Convertir en 3D</h2><p>${n===1?'1 línea seleccionada':n+' líneas seleccionadas'}. El 3D queda unido a la línea: si después cambiás sus puntos, se actualiza solo.</p>
+<div class="props" style="padding:0"><div class="row"><label for="c3k">Convertir en</label><select id="c3k"><option value="wall"${closed?'':' selected'}>Muro: sigue el trazo</option><option value="vol"${closed?' selected':''}>Volumen: rellena el contorno (losa, base, nave)</option></select></div>
+<div class="row" id="c3tr"><label for="c3t">Espesor (mm)</label><input id="c3t" type="number" inputmode="decimal" value="200" min="1"></div>
+<div class="row"><label for="c3h">Altura (mm)</label><input id="c3h" type="number" inputmode="decimal" value="3000" min="1"></div>
+<div class="row" id="c3ar"><label for="c3a">Lado del muro</label><select id="c3a"><option value="center">Centrado en la línea</option><option value="left">A la izquierda del trazo</option><option value="right">A la derecha del trazo</option></select></div>
+<div class="row"><label for="c3o">Ocultar la línea</label><input id="c3o" type="checkbox" checked></div></div>
+<p class="msg" id="c3m"></p>`,[['Cancelar'],['Convertir',()=>{const k=$('c3k').value,t=+$('c3t').value,h=+$('c3h').value,m=$('c3m');
+  if(!(h>0)){m.textContent='La altura tiene que ser mayor que cero';return false}if(k==='wall'&&!(t>0)){m.textContent='El espesor tiene que ser mayor que cero';return false}
+  const made=make3D(ls,{k,t,h,align:$('c3a').value,hide:$('c3o').checked});if(!made.length){m.textContent='Para un volumen la línea tiene que tener al menos 3 puntos';return false}
+  const bad=made.filter(id=>RT[id]&&RT[id].error),skip=n-made.length;
+  say(`${made.length===1?(k==='vol'?'Volumen creado':'Muro creado'):made.length+(k==='vol'?' volúmenes creados':' muros creados')}${skip?` · ${skip} línea(s) sin contorno omitida(s)`:''}${bad.length?' · revisá los marcados con error en el árbol':''} · cambiá la línea y el 3D la sigue`);look3D(made)}]]);
+ const upd=()=>{const w=$('c3k').value==='wall';$('c3tr').hidden=!w;$('c3ar').hidden=!w};$('c3k').onchange=upd;upd()}
+Object.assign(App,{_rt:id=>RT[id],convertir3D:(ids,o)=>make3D((Array.isArray(ids)?ids:[ids]).map(byId),o||{})});

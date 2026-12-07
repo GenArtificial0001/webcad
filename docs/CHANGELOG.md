@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| v24 | Convertir en 3D: las líneas seleccionadas se vuelven Muro (espesor, altura y lado) o Volumen (rellena el contorno). El 3D queda unido a la línea y se actualiza al editarla. Muro acepta una Línea como trazado; tipo nuevo Volumen. |
 | v23 | Dibujo con el mouse: Línea (polilínea) y Rectángulo con clic en cada punto, referencias a extremo, punto medio, intersección y perpendicular, modo Orto (F8 o Shift) y entrada exacta por teclado (`6000`, `@dx,dy`, `#x,y`, `largo<ángulo`). Capa "0" continua por defecto (antes las líneas salían a trazos). Atajos L y R. |
 | v22 | Exportar DXF con capas y textos; ofrece excluir los planos importados. Aviso claro para archivos demasiado grandes. Prueba de ida y vuelta del DXF. |
 | v21 | Menú por categorías desplegables con descripciones; accesos rápidos; botón Asistente IA destacado. |

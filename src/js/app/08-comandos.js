@@ -2,7 +2,7 @@
 const last=(kind,before)=>{const l=doc.objects.filter(o=>kindOf(o)===kind&&!RT[o.id]?.error&&(before==null||doc.objects.indexOf(o)<before));return l.length?l[l.length-1]:null};
 const selOf=kind=>sel.map(byId).filter(o=>o&&kindOf(o)===kind);
 function need(x,msg){if(!x){say(msg);throw 0}return x}
-function act(k){try{if(DRAW&&k!=='linep'&&k!=='rectp'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
+function act(k){try{if(DRAW&&k!=='linep'&&k!=='rectp'&&k!=='to3d'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
  case 'box':return add('Box',{length:20,width:20,height:20});
  case 'cyl':return add('Cylinder',{radius:8,height:20});
  case 'sph':return add('Sphere',{radius:10});
@@ -32,6 +32,7 @@ function act(k){try{if(DRAW&&k!=='linep'&&k!=='rectp'){if(k==='undo')return draw
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'to3d':return to3D();
  case 'lib':return libDialog();
  case 'skedit':{const o2=selOf('sketch')[0];if(o2)return openSketch(o2);const n=add('Sketch',{prof:'draw',geo:JSON.stringify(C.skNew())});return openSketch(byId(n.id))}
  case 'wall':{const s2=selOf('sketch')[0];return add('Wall',s2?{src:s2.id}:{},null,s2?[s2.id]:[])}

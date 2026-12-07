@@ -54,7 +54,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `18-biblioteca.js` | Biblioteca de bloques y piezas | Parts Library, `BIM_Library` |
 | `19-modelo-ejemplo.js` | Modelo de ejemplo | — |
 | `20-menu.js` | Menú por categorías | Workbenches y barras |
-| `21-dibujo.js` | Dibujo con el mouse: línea, rectángulo, referencias, orto y entrada por teclado | `Mod/Draft` (Wire, Rectangle, Snapper) |
+| `21-dibujo.js` | Dibujo con el mouse: línea, rectángulo, referencias, orto y entrada por teclado; Convertir en 3D (muro o volumen unidos a la línea) | `Mod/Draft` (Wire, Rectangle, Snapper), `Arch Wall` y `Part Extrude` sobre un Wire |
 | `22-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
