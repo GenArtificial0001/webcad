@@ -13,8 +13,8 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
  A.line(P1[0]-u[0]*h*.4,P1[1]-u[1]*h*.4,P2[0]+u[0]*h*.4,P2[1]+u[1]*h*.4);const tk=[(u[0]+n[0])*h*.35,(u[1]+n[1])*h*.35];for(const P of [P1,P2])A.line(P[0]-tk[0],P[1]-tk[1],P[0]+tk[0],P[1]+tk[1]);
  let ang=Math.atan2(u[1],u[0]);if(ang>Math.PI/2+1e-6||ang<=-Math.PI/2+1e-6)ang+=Math.PI;const val=txt||(unit==='m'?fmt(L/1000,2):unit==='cm'?fmt(L/10,1):fmt(L,0));
  const tn=[-Math.sin(ang),Math.cos(ang)];A.text(val,(P1[0]+P2[0])/2+tn[0]*h*.25,(P1[1]+P2[1])/2+tn[1]*h*.25,h,{r:ang,ha:1,va:0})}
-const DEF_LAYERS=[['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
-function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));return doc.layers}
+const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
+function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
 const TYPES={
  Box:{l:'Cubo',cat:'part',b:'Pr',kind:'solid',P:[{k:'length',l:'Largo (X)',t:'num',d:10},{k:'width',l:'Ancho (Y)',t:'num',d:10},{k:'height',l:'Alto (Z)',t:'num',d:10},...PL],build:p=>({polys:C.xform(C.box(pos(p.length,'Largo'),pos(p.width,'Ancho'),pos(p.height,'Alto')),placeM(p).elements)})},
@@ -82,7 +82,7 @@ const TYPES={
  Zona:{l:'Local / zona',cat:'sp',b:'Zo',kind:'draft',P:[{k:'name',l:'Nombre',t:'text',d:'Local'},{k:'pts',l:'Contorno x,y;…',t:'area',d:'0,0; 10000,0; 10000,6000; 0,6000'},{k:'area',l:'Mostrar superficie',t:'bool',d:true},{k:'h',l:'Altura de texto',t:'num',d:400},{k:'fill',l:'Color de relleno',t:'color',d:'#6ba6ff'},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'Z-LOCALES'}],
    build:p=>{const L=parsePts(p.pts);if(L.length<3)throw new Error('El contorno necesita al menos 3 puntos');const A=annNew(+p.h||300),ar=Math.abs(C.sarea(L));A.poly(L,true);A.fill(L,p.fill);
     let cx=0,cy=0;for(const q of L){cx+=q[0];cy+=q[1]}cx/=L.length;cy/=L.length;A.text(String(p.name||'')+(p.area?'\n'+fmt(ar/1e6,2)+' m²':''),cx,cy,pos(p.h,'Altura'),{va:1});return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0),area:ar}}},
- Linea:{l:'Línea / polilínea',cat:'sp',b:'Li',kind:'draft',P:[{k:'pts',l:'Puntos x,y;…',t:'area',d:'0,0; 5000,0'},{k:'closed',l:'Cerrada',t:'bool',d:false},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'C-CIRCULACION'}],
+ Linea:{l:'Línea / polilínea',cat:'sp',b:'Li',kind:'draft',P:[{k:'pts',l:'Puntos x,y;…',t:'area',d:'0,0; 5000,0'},{k:'closed',l:'Cerrada',t:'bool',d:false},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'0'}],
    build:p=>{const L=parsePts(p.pts);if(L.length<2)throw new Error('Hacen falta al menos 2 puntos');const A=annNew(300);A.poly(L,!!p.closed);return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0)}}},
  Lib:{l:'Elemento de biblioteca',cat:'sp',b:'Bi',kind:'lib',P:[{k:'item',l:'',t:'hid',d:''},{k:'name',l:'Nombre en la biblioteca',t:'ro',d:''},{k:'scale',l:'Escala',t:'num',d:1},...PL],
    build:p=>{const it=LIB.find(x=>x.id===p.item);if(!it)throw new Error('Ese elemento ya no está en la biblioteca de este navegador');const parts=libParts(it),s2=pos(p.scale,'Escala');return {lib:parts,M:placeM(p).multiply(new THREE.Matrix4().makeScale(s2,s2,s2))}}},

@@ -49,3 +49,17 @@ body.focus .vb{opacity:.25;transition:opacity .2s}body.focus .vb:hover{opacity:1
  .side .scr{max-height:none}
  .top p{display:none}
 }
+/* Dibujo con el mouse: barra, marca de referencia y medida junto al cursor */
+.dbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;max-width:calc(100% - 20px);padding:6px 8px;background:rgba(15,20,32,.9);border:1px solid rgba(255,255,255,.16);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);color:#e6e9f2;font-size:13px}
+.dbar[hidden],.dsnap[hidden],.dtip[hidden]{display:none}
+.dbar b{font-weight:600;padding:0 4px}
+.dbar input{width:150px;font-size:16px;padding:5px 8px;min-height:34px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:#0f1420;color:#fff}
+.dbar select{font-size:13px;min-height:34px;max-width:150px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:#0f1420;color:#e6e9f2;padding:0 6px}
+.dbar button{background:rgba(255,255,255,.08);color:#e6e9f2;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:4px 10px;min-height:34px;cursor:pointer;font-size:12px}
+.dbar button:hover:not(:disabled){background:rgba(18,64,224,.8)}.dbar button:disabled{opacity:.4;cursor:default}
+.dbar button.on{background:rgba(18,64,224,.85);border-color:#4d7cff}.dbar button.pri{background:#ffd23f;color:#14161a;border-color:#ffd23f;font-weight:600}
+.dsnap{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px}
+.dsnap svg{width:18px;height:18px;fill:none;stroke:#3ef08a;stroke-width:2.2}
+.dsnap span{position:absolute;left:22px;top:-20px;white-space:nowrap;background:#3ef08a;color:#0c1a10;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:4px}
+.dtip{position:absolute;z-index:4;pointer-events:none;white-space:nowrap;background:rgba(15,20,32,.9);color:#ffd23f;font:600 12px Inter,sans-serif;padding:2px 7px;border-radius:4px;border:1px solid rgba(255,210,63,.4)}
+@media (max-width:760px){.dbar{bottom:8px;gap:4px}.dbar input{width:120px}.dbar select{max-width:110px}}

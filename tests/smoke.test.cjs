@@ -34,7 +34,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
@@ -62,6 +62,23 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const errs=r.warn.filter(w=>!/Inventado/.test(w));
   if(errs.length!==1||!/ventana|Abertura|no entra/i.test(errs[0]))throw new Error('avisos inesperados: '+r.warn.join(' | '));
   if(!/Grid/.test(globalThis.App.promptIA('nave')))throw new Error('el pedido a la IA no describe los tipos')});
+ await run('dibujo con el mouse',()=>{const A=globalThis.App,eq=(a,b,m)=>{if(a!==b)throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  // línea: punto inicial, largo, relativo y polar
+  if(!A.dibujar('linea'))throw new Error('no arrancó la herramienta Línea');A.punto(0,0);A.entrada('6000');A.entrada('@0,4000');A.entrada('3000<180');
+  if(A.entrada('cualquier cosa'))throw new Error('aceptó una entrada inválida');let id=A.terminar();const L=A.get(id);
+  eq(L.type,'Linea','tipo');eq(L.p.pts,'0,0; 6000,0; 6000,4000; 3000,4000','puntos de la línea');eq(L.p.closed,false,'cerrada');eq(L.p.layer,'0','capa por defecto continua');
+  // contorno cerrado con coordenadas absolutas (#) y C
+  A.dibujar('linea');A.entrada('100,100');A.entrada('#900,100');A.entrada('#900,700');A.entrada('c');const Z=A.get(A.list().slice(-1)[0].split(' ')[0]);
+  eq(Z.p.pts,'100,100; 900,100; 900,700','contorno');eq(Z.p.closed,true,'contorno cerrado');
+  // rectángulo: esquina y ancho,alto (el segundo punto lo cierra solo)
+  A.dibujar('rect');A.punto(1000,1000);A.entrada('5000,-2000');const R=A.get(A.list().slice(-1)[0].split(' ')[0]);
+  eq(R.p.pts,'1000,-1000; 6000,-1000; 6000,1000; 1000,1000','rectángulo');eq(R.p.closed,true,'rectángulo cerrado');
+  // cancelar no crea nada; una línea de un solo punto tampoco
+  const n0=A.list().length;A.dibujar('linea');A.punto(0,0);A.cancelar();A.dibujar('linea');A.punto(5,5);eq(A.terminar(),null,'línea de un punto');eq(A.list().length,n0,'objetos tras cancelar');
+  // referencias: extremo, punto medio, intersección y perpendicular
+  const segs=[[0,0,1000,0,true],[700,-500,700,500,true]],ref=(x,y,last)=>{const r=A._referencia(x,y,30,segs,[],last);return r&&r.t+':'+r.p.map(v=>Math.round(v)).join(',')};
+  eq(ref(990,8),'end:1000,0','extremo');eq(ref(505,10),'mid:500,0','punto medio');eq(ref(710,-12),'int:700,0','intersección');eq(ref(800,9,[800,300]),'per:800,0','perpendicular');eq(ref(300,200),null,'lejos de todo');
+  frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

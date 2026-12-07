@@ -11,6 +11,7 @@ CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](
 ## Qué hace
 
 - **Planos de AutoCAD:** abre DXF directamente y DWG con el conversor LibreDWG integrado. Capas, colores, bloques, textos, cotas y rayados. Planos de millones de líneas, con detección de zonas separadas.
+- **Dibujo con el mouse:** línea y rectángulo con clic en cada punto, como en AutoCAD: se engancha a extremos, puntos medios, intersecciones y perpendiculares; modo Orto (F8); medidas exactas por teclado (`6000`, `@6000,0`, `6000<90`).
 - **Planta industrial:** ejes estructurales con cotas, columnas, muros, aberturas, equipos con zona de mantenimiento, locales con superficie, cotas, textos y capas propias.
 - **Asistente de IA:** traduce un pedido en palabras ("nave de 48 × 24 m con columnas cada 6 m…") a objetos de WebCAD. Funciona al abrirlo desde Claude; desde el archivo local se usa copiando y pegando.
 - **Modelado 3D:** primitivas, Sketcher con restricciones y cotas, Pad, Pocket, Revolución, Ranura, Loft, booleanas, matrices y simetría.
