@@ -4,7 +4,9 @@ CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](
 
 ## Usarlo
 
-Descargá [`dist/index.html`](dist/index.html) y abrilo con doble clic en Edge o Chrome. Es un solo archivo y no hace falta instalar nada.
+**En línea:** https://genartificial0001.github.io/webcad/
+
+**Sin conexión:** descargá [`dist/index.html`](dist/index.html) y abrilo con doble clic en Edge o Chrome. Es un solo archivo y no hace falta instalar nada.
 
 ## Qué hace
 
