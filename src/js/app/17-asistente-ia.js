@@ -203,7 +203,7 @@ function aiInspect(plan,visual=false){
    if(!g.polys){if(TYPES[o.type].kind==='solid')errors.push(o.label+': sin geometría');continue}
    if(!g.polys.length){errors.push(o.label+': sólido vacío');continue}
    const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite)){errors.push(o.label+': límites no finitos');continue}
-   const n=g.polys.reduce((a,p)=>a+Math.max(0,p.v.length-2),0);triangles+=n;
+   const n=C.triangleCount(g.polys);triangles+=n;
    for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3])}
    parts.push({id,tipo:o.type,zona:o.p.layer,nombre:o.label,limites:bb.map(x=>Math.round(x*100)/100),triangulos:n});
   }
@@ -221,7 +221,7 @@ function aiInspectViews(parts,rt){
   temp.background=new THREE.Color(0x303846);
   const hemi=new THREE.HemisphereLight(0xffffff,0x667788,1.65);temp.add(hemi);
   const light=new THREE.DirectionalLight(0xffffff,2.1);light.position.set(2,-3,5);temp.add(light);
-  for(const p of parts){const o=byId(p.id);temp.add(meshOf(rt[p.id].polys,p.id,false,o.p.color,o.p.acab));for(const q of rt[p.id].polys)for(const x of q.v)all.expandByPoint(v.set(...x))}
+  for(const p of parts){const o=byId(p.id);temp.add(meshOf(rt[p.id].polys,p.id,false,o.p.color,o.p.acab));const bb=C.bbox(rt[p.id].polys);all.expandByPoint(v.set(...bb.slice(0,3)));all.expandByPoint(v.set(...bb.slice(3,6)))}
   if(all.isEmpty())return [];
   const center=all.getCenter(new THREE.Vector3()),size=Math.max(...all.getSize(new THREE.Vector3()).toArray(),1);
   const cam=new THREE.PerspectiveCamera(40,1,Math.max(.01,size/10000),size*20);cam.up.set(0,0,1);
@@ -377,7 +377,7 @@ function aiPreflight(plan){
 function aiRequireBudget(plan){
  const r=aiPreflight(plan);if(!r.ok)throw new Error('Modelo complejo: '+r.risks.map(x=>x.ref+' ('+x.count+' copias)').join(', ')+'. El JSON queda intacto; se necesita un motor por etapas para importar estos detalles sin bloquear la interfaz.');return r;
 }
-function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);aiRequireBudget(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
+function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);if(!(opt.prepare&&opt.compact))aiRequireBudget(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
  if(!opt.noSnap){undo.push(snap());redo.length=0}const refs=Object.create(null),made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
@@ -422,18 +422,19 @@ function cadWorkerSource(){
    const started=performance.now();
    try{
     doc={objects:e.data.objects,blobs:{},layers:[]};
-    const rt=Object.create(null),E=engine(),stats=[];let polys=0;
+    const rt=Object.create(null),E=engine(),stats=[],storage=new Set();let polys=0,logicalPolys=0;
     const get=id=>{if(!id||!rt[id]||rt[id].error)throw new Error('Referencia de geometría no disponible: '+id);return rt[id]};
     for(const [i,o] of doc.objects.entries()){
      self.postMessage({kind:'progress',done:i,total:doc.objects.length,label:o.label});
      const t=performance.now(),rp=resolve(o,E),r=TYPES[o.type].build(rp,get,o,E);
      if(!r||r.error||r.polys&&!r.polys.length)throw new Error(o.label+': geometría vacía o inválida');
-     polys+=r.polys?.length||0;
+     const P=r.polys,stored=C.isCompact(P)?P.source:P;if(stored&&!storage.has(stored)){storage.add(stored);polys+=stored.length}logicalPolys+=P?.length||0;
+     if(logicalPolys>2500000)throw new Error('Presupuesto de 2.500.000 caras lógicas superado');
      if(polys>250000)throw new Error('Presupuesto total de 250.000 polígonos superado; no se redujo la resolución.');
-     r.rp=rp;rt[o.id]=r;stats.push({id:o.id,label:o.label,polygons:r.polys?.length||0,ms:Math.round(performance.now()-t)});
+     r.rp=rp;rt[o.id]=r;stats.push({id:o.id,label:o.label,polygons:r.polys?.length||0,compact:C.isCompact(r.polys),ms:Math.round(performance.now()-t)});
     }
     self.postMessage({kind:'progress',done:doc.objects.length,total:doc.objects.length,label:'Transfiriendo geometría'});
-    self.postMessage({kind:'result',rt,stats,polys,ms:Math.round(performance.now()-started)});
+    self.postMessage({kind:'result',rt,stats,polys,logicalPolys,ms:Math.round(performance.now()-started)});
    }catch(err){self.postMessage({kind:'error',message:String(err.message||err)})}
   };
  }.toString()+')();';
@@ -465,14 +466,22 @@ function cadBuildInWorker(objects,onProgress){
 }
 async function aiApplyAsync(plan,opt={}){
  if(CAD_JOB)throw new Error('Ya hay una construcción en curso');
- const expanded=aiExpandAssets(plan);aiValidate3D(expanded);aiRequireBudget(expanded);
+ let expanded=aiExpandAssets(plan);aiValidate3D(expanded);
+ if(!opt.compact)aiRequireBudget(expanded);
+ else{
+  // No tocar el JSON original. Sólo habilitar compactación en las matrices
+  // identificadas como costosas; el Worker exige prueba exacta de separación.
+  const risks=new Set(aiPreflight(expanded).risks.map(x=>x.ref));
+  expanded=JSON.parse(JSON.stringify(expanded));
+  for(const c of expanded.comandos||expanded.commands||[]){const tp=aiType(c.tipo||c.type||c.tipo_objeto);if((tp==='Array'||tp==='Polar')&&risks.has(c.ref||c.etiqueta||tp)){const p=c.props||c.properties||c.propiedades||c.params||c.parametros||(c.props={});p.compacto=true}}
+ }
  if(!aiWorkerEligible(expanded))throw new Error('El Worker admite modelos 3D nuevos, autónomos y sin expresiones; no se modificó el proyecto.');
  const original=doc,signature=JSON.stringify([doc.objects,doc.layers]);
  const remove=new Set(opt.replaceIds||[]);
  for(const o of doc.objects)if(!remove.has(o.id)&&TYPES[o.type].P.some(d=>d.t==='ref'&&remove.has(o.p[d.k])))throw new Error('El modelo tiene referencias externas; no se puede reemplazar de forma aislada.');
  const draft={...doc,objects:JSON.parse(JSON.stringify(doc.objects)).filter(o=>!remove.has(o.id)),layers:doc.layers?JSON.parse(JSON.stringify(doc.layers)):undefined};
  let staged;
- try{doc=draft;staged=aiApply(expanded,{noSnap:true,prepare:true,prefix:opt.prefix||''})}finally{doc=original}
+ try{doc=draft;staged=aiApply(expanded,{noSnap:true,prepare:true,compact:!!opt.compact,prefix:opt.prefix||''})}finally{doc=original}
  if(staged.warn.length)throw new Error(staged.warn.join(' · '));
  const ids=new Set(staged.made),objects=draft.objects.filter(o=>ids.has(o.id));
  if(!objects.length)throw new Error('El modelo no contiene objetos nuevos');
@@ -482,7 +491,7 @@ async function aiApplyAsync(plan,opt={}){
  const rt={};for(const o of draft.objects){
   if(ids.has(o.id)){
    const g=built.rt[o.id];if(!g||g.error)throw new Error('Resultado incompleto del Worker: '+o.label);
-   if(g.M)g.M=new THREE.Matrix4().fromArray(g.M.elements);
+   if(g.M)g.M=new THREE.Matrix4().fromArray(g.M.elements);if(C.isCompact(g.polys))C.reviveCompact(g.polys);
    CAD_WORKER_CACHE.set(g,{type:o.type,key:JSON.stringify(g.rp)});rt[o.id]=g;
   }else if(RT[o.id])rt[o.id]=RT[o.id];
  }
@@ -491,9 +500,19 @@ async function aiApplyAsync(plan,opt={}){
   undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;doc=draft;RT=rt;sel=[];
   render();renderTree();renderProps();save();
  }catch(err){doc=original;RT=priorRT;sel=oldSel;undo.splice(0,undo.length,...priorUndo);redo.splice(0,redo.length,...priorRedo);try{render();renderTree();renderProps()}catch{}throw err}
- return {...staged,stats:built.stats,polys:built.polys,ms:built.ms};
+ return {...staged,stats:built.stats,polys:built.polys,logicalPolys:built.logicalPolys,ms:built.ms};
 }
 
+function aiCompactOffer(el,plan,photo,replace,error){
+ if(!el)return;el.textContent='No se inició la construcción: '+error.message;
+ let eligible=false;try{eligible=aiWorkerEligible(aiExpandAssets(plan))}catch{}
+ if(!eligible)return;
+ const p=document.createElement('p');p.textContent='Podés intentar la construcción con matrices compactas. Conserva todas las copias, medidas y resolución. Sólo se aplica si el motor certifica que los componentes son sólidos cerrados separados; si no, se cancela sin cambiar el proyecto.';
+ const b=document.createElement('button');b.type='button';b.className='btn';b.id=photo?'phcompact':'aicompact';b.textContent='Crear con matrices compactas (sin reducir detalle)';
+ b.onclick=async()=>{try{$('modal').classList.remove('on');if(photo)await phApplyAsync(plan,replace,null,true);else{const r=await aiApplyAsync(plan,{compact:true});look3D(r.made.filter(id=>RT[id]?.polys&&byId(id)?.vis));say('Asistente: '+r.made.length+' objetos creados con matrices compactas')}}catch(e){say('No se pudo aplicar: '+e.message);el.textContent='No se pudo aplicar: '+e.message}};
+ el.append(p,b);
+}
+function aiCompactStats(id){const P=RT[id]?.polys;if(!P)return null;return {compact:C.isCompact(P),polygons:P.length,sourcePolygons:C.isCompact(P)?P.source.length:P.length,triangles:C.triangleCount(P),bounds:C.bbox(P),volume:C.volume(P),proof:C.isCompact(P)?{...P.proof}:null}}
 let AIPLAN=null,AICTL=null;
 function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, escena 3D detallada','Nave industrial de 48 × 24 m con ejes cada 6 m en X y 8 m en Y, columnas de 400 × 400 y muro perimetral de 200 mm','Agregá 2 portones de 4 m en el muro sur y una puerta peatonal cerca de la esquina','Ubicá 6 equipos de 3 × 2 m en dos filas con pasillo central de 4 m y acotalos','Dividí la planta en zona de producción, depósito y oficinas, con nombres y superficies'];
  modal(`<h2>Asistente de IA</h2><p class="msg">Describí lo que querés dibujar. El asistente arma planos técnicos o modelos 3D detallados y editables. Revisá la propuesta antes de aplicarla. Todo queda editable y se puede deshacer.</p>
@@ -503,7 +522,7 @@ function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, es
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 // ¿el resultado es un modelo 3D (objeto, animal, escena) y no un plano de planta?
 function aiIs3D(plan,r){const rep=aiRepresentation(plan);if(rep)return rep!=='2D';const PL=new Set(['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto']);const ts=(r?r.made:[]).map(id=>byId(id)&&byId(id).type);return ts.length>0&&!ts.some(t=>PL.has(t))}
-function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;try{aiRequireBudget(plan)}catch(e){$('aio').textContent='No se inició la construcción: '+e.message;return}const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
+function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;try{aiRequireBudget(plan)}catch(e){aiCompactOffer($('aio'),plan,false,false,e);return}const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
  $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p>${notes.length?'<p>'+esc(notes.join(' · '))+'</p>':''}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${aiIs3D(plan)?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
  $('aiok').onclick=async()=>{let r,asyncBuild=false;const plan=AIPLAN;try{asyncBuild=aiWorkerEligible(plan);if(asyncBuild){$('modal').classList.remove('on');r=await aiApplyAsync(plan)}else r=aiApply(plan)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;say('No se pudo aplicar: '+e.message);return}$('modal').classList.remove('on');if(aiIs3D(plan,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);if(!asyncBuild){sel=[];render();renderTree();renderProps()}look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
 async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent='Escribí qué querés dibujar.';return}if(!SAMPLE){$('aio').textContent='El asistente automático funciona abriendo WebCAD desde el link de Claude. Desde acá usá “Copiar pedido para Claude”.';return}
@@ -594,14 +613,14 @@ async function phCall(input,images,out){AICTL&&AICTL.abort();AICTL=new AbortCont
  try{return await SAMPLE.json(input,{images,signal:AICTL.signal,cache:false,modelTier:PH.fine?'complex':'default'})}finally{clearInterval(tick)}}
 async function phRun(){phRead();const o=$('pho');if(!PH.files.length){o.textContent='Elegí al menos una foto del objeto.';return}if(!SAMPLE){o.textContent='Desde esta vista usá “Compartir con una IA” o “Copiar pedido”.';return}
  try{const plan=await phCall(photoPrompt(PH.info,PH.known),PH.files,'pho');phShow(plan,false)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
-function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;try{aiRequireBudget(aiExpandAssets(plan))}catch(e){phMsg('No se inició la construcción: '+e.message);return}const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
+function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;try{aiRequireBudget(aiExpandAssets(plan))}catch(e){aiCompactOffer($('pho'),plan,true,refine,e);return}const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
  o.innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>${refine?'Corrección propuesta':'Propuesta'}</b><p style="margin:6px 0"></p><p style="margin:0" class="phm"></p><p style="margin:6px 0 0"><b>${cmds.length}</b> piezas y operaciones${Array.isArray(plan.zonas)?` · <b>${plan.zonas.length}</b> zonas (una capa cada una)`:''}${Array.isArray(plan.textos)&&plan.textos.length?` · <b>${plan.textos.length}</b> textos`:''}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="phok">${refine?'Reemplazar el modelo':'Crear en 3D'}</button><button type="button" class="btn g" id="phno">Descartar</button></div></div>`;
  o.querySelector('p').textContent=String(plan.explicacion||'');{const m=plan.medidas;o.querySelector('.phm').textContent=!m?'':typeof m==='string'?'Medidas: '+m:`Medidas: ${m.alto||'?'} alto × ${m.ancho||'?'} ancho × ${m.profundidad||'?'} prof. mm${m.referencia?' ('+m.referencia+')':''}`}
  $('phok').onclick=async()=>{try{$('modal').classList.remove('on');await phApplyAsync(plan,refine)}catch(e){phMsg('No se pudo aplicar: '+e.message);say('No se pudo aplicar: '+e.message)}};$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
 function phApply(plan,replace){let r;try{const expanded=aiExpandAssets(plan);aiValidate3D(expanded);aiRequireBudget(expanded);const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
  return phComplete(plan,r,false)}
-async function phApplyAsync(plan,replace,onProgress){const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);const r=await aiApplyAsync(plan,{prefix,replaceIds:replace?PH.made.slice():[],onProgress});return phComplete(plan,r,true)}
+async function phApplyAsync(plan,replace,onProgress,compact=false){const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);const r=await aiApplyAsync(plan,{prefix,replaceIds:replace?PH.made.slice():[],onProgress,compact});return phComplete(plan,r,true)}
 function phComplete(plan,r,alreadyRendered){
  PH.made=r.made;const parts=[],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of r.made){const o=byId(id),g=RT[id];if(!o?.vis||!g?.polys?.length||g.error)continue;const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite))continue;parts.push({nombre:o.label,limites:bb});for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3]);}}
  PH.report=aiGeometrySummary(parts,parts.length?bounds:null,plan.medidas);if(PH.report.medidasReales){log('Informe de foto a 3D: '+JSON.stringify(PH.report),1);}
@@ -637,4 +656,4 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch(e){$('pho').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{applyAsync:aiApplyAsync,cancel:cadCancelJob,workerEligible:aiWorkerEligible,preflight:aiPreflight,schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{aplicarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,false,onProgress)).made,reemplazarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,true,onProgress)).made,cancelar:cadCancelJob,prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
+Object.assign(App,{_ia:{compactStats:aiCompactStats,applyAsync:aiApplyAsync,cancel:cadCancelJob,workerEligible:aiWorkerEligible,preflight:aiPreflight,schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{aplicarCompactoAsync:async(plan,onProgress)=>(await phApplyAsync(plan,false,onProgress,true)).made,aplicarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,false,onProgress)).made,reemplazarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,true,onProgress)).made,cancelar:cadCancelJob,prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});

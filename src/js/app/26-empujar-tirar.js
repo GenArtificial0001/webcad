@@ -11,7 +11,7 @@ const r3v=v=>Math.round(v*1000)/1000;
 // cara o contorno bajo el mouse
 function ppHit(e){const {ray}=rayAt(e),hs=ray.intersectObjects(pickables(),false);
  for(const h of hs){const id=h.object.userData&&h.object.userData.id,o=id&&byId(id);if(!o||!h.face||isLocked(o)||TYPES[o.type].kind!=='solid')continue;
-  const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);return {id,o,n:[n.x,n.y,n.z],p:[h.point.x,h.point.y,h.point.z]}}
+  let M=h.object.matrixWorld;if(h.object.isInstancedMesh&&h.instanceId!=null){const I=new THREE.Matrix4();h.object.getMatrixAt(h.instanceId,I);M=M.clone().multiply(I)}const n=h.face.normal.clone().transformDirection(M);return {id,o,n:[n.x,n.y,n.z],p:[h.point.x,h.point.y,h.point.z]}}
  // adentro de una línea cerrada: tirar crea un sólido
  for(const o of doc.objects){if(o.type!=='Linea'||!o.vis||isLocked(o))continue;const P=linePath(o.id);if(!P||!P.closed&&!(P.pts.length>3&&Math.hypot(P.pts[0][0]-P.pts[P.pts.length-1][0],P.pts[0][1]-P.pts[P.pts.length-1][1])<=JTOL))continue;
   const q=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-P.z),q))continue;if(ppInside(P.pts,q.x,q.y))return {id:o.id,o,n:[0,0,1],p:[q.x,q.y,P.z],line:true}}
@@ -28,7 +28,7 @@ function ppPlanFor(H){if(H.line)return {label:'Altura',line:true,f:d=>({h:d})};c
 // resaltado de la cara (todas las caras coplanares del sólido) o del contorno
 function ppHL(H){if(PPH){scene.remove(PPH);dispose(PPH);PPH=null}if(!H||!THREE)return;const P=[];
  if(H.line){const L=linePath(H.id);let t=[];try{t=THREE.ShapeUtils.triangulateShape(L.pts.map(q=>new THREE.Vector2(q[0],q[1])),[])}catch{}for(const tr of t)for(const k of tr)P.push(L.pts[k][0],L.pts[k][1],L.z+.5)}
- else{const r=RT[H.id];if(!r||!r.polys)return;const n=H.n,c=n[0]*H.p[0]+n[1]*H.p[1]+n[2]*H.p[2],b=C.bbox(r.polys),tol=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-5);
+ else{const r=RT[H.id];if(!r||!r.polys||C.isCompact(r.polys))return;const n=H.n,c=n[0]*H.p[0]+n[1]*H.p[1]+n[2]*H.p[2],b=C.bbox(r.polys),tol=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-5);
   for(const p of r.polys){if(p.n[0]*n[0]+p.n[1]*n[1]+p.n[2]*n[2]<.999)continue;const a=p.v[0];if(Math.abs(n[0]*a[0]+n[1]*a[1]+n[2]*a[2]-c)>tol)continue;for(let i=1;i<p.v.length-1;i++)P.push(...a,...p.v[i],...p.v[i+1])}}
  if(!P.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
  PPH=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));PPH.renderOrder=5;PPH.userData.nopick=true;scene.add(PPH)}

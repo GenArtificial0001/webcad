@@ -135,7 +135,7 @@ function skpDialog(name){modal(`<h2>${esc(name)} es de SketchUp</h2><p>El format
 /* ----- exportar GLB: los sólidos visibles con sus colores, en metros y con Y hacia arriba (lo que esperan SketchUp, Blender y la web) ----- */
 async function exportGLB(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');
  try{say('Preparando GLB…');const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js'),root=new THREE.Group();root.rotation.x=-Math.PI/2;root.scale.setScalar(.001);
-  for(const o of S){const r=RT[o.id];if(!r||!r.polys)continue;const c=r.model?modelObj(r,o,false):meshOf(r.polys,o.id,false,o.p.color,o.p.acab);c.name=o.label||o.id;root.add(c)}
+  for(const o of S){const r=RT[o.id];if(!r||!r.polys)continue;const c=r.model?modelObj(r,o,false):meshOf(r.polys,o.id,false,o.p.color,o.p.acab);if(C.isCompact(r.polys)&&c.children[1]){const edges=c.children[1];c.remove(edges);dispose(edges)}c.name=o.label||o.id;root.add(c)}
   const glb=await new GLTFExporter().parseAsync(root,{binary:true});
   offer((S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_')+'.glb',new Uint8Array(glb),'GLB')}
  catch(e){say('No se pudo exportar el GLB: '+modelErr(e))}}
@@ -157,7 +157,7 @@ function expDialog(){const n=sel.filter(id=>byId(id)&&kindOf(byId(id))==='solid'
  const L=$('e3list');if(L)L.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-e3]');if(b)export3D(b.dataset.e3)})}
 async function export3D(k){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');
  const base=(S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_'),X=C.exp3D,F=EXP3D.find(e=>e[0]===k),what=F?F[1].replace(/ \(.*$/,''):k;
- try{if(k==='glb')return await exportGLB();if(k==='stl')return exportSTL();
+ try{if(k==='glb')return await exportGLB();if(k==='stl')return exportSTL();if(!cadFlatBudget(S,what))return;
   const M=expMeshes(S);if(!M.length)return say('Los sólidos no tienen caras para exportar');say('Preparando '+what+'…');
   if(k==='step')return offer(base+'.step',X.step(M,base),what);
   if(k==='obj'){const r=X.obj(M,base);return offer(base+'.zip',C.zip([{name:base+'.obj',data:r.obj},{name:base+'.mtl',data:r.mtl}]),what)}

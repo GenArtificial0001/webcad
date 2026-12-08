@@ -42,3 +42,5 @@
 - PERF-001: diagnóstico de importación compleja, optimización exacta de matrices disjuntas, límites de seguridad y fixture de regresión. No es una solución completa de importación a calidad original; ver PROGRESS.md.
 
 - PERF-002 (en desarrollo): Worker cancelable con geometría compartida, transacción y progreso para modelos IA autónomos, caché acotada de resultados y regresión en navegador. Importación completa de frasco aún pendiente.
+
+- PERF-003 (en desarrollo): matrices compactas exactas con prueba de separación de componentes, reutilización de malla en GPU y opción explícita para importar a resolución original. Sin dependencia WASM de producción. Pendiente CI y pruebas completas del frasco.

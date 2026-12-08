@@ -13,10 +13,17 @@ if(THREE){
 }
 const SEL=0x1cad1c;
 const ACAB={mate:{roughness:.92,metalness:0},satin:{roughness:.55,metalness:.08},brillo:{roughness:.18,metalness:.04},metal:{roughness:.3,metalness:.85},trans:{roughness:.25,metalness:0,transparent:true,opacity:.55,depthWrite:false}};
-function meshOf(polys,id,on,colr,acab){const pos=[],nor=[];let smooth=false;for(const p of polys){const a=p.v[0],vn=p.vn;if(vn)smooth=true;for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);if(vn)nor.push(...vn[0],...vn[i],...vn[i+1]);else for(let k=0;k<3;k++)nor.push(...p.n)}}
+function meshOf(polys,id,on,colr,acab){if(C.isCompact(polys))return compactMeshOf(polys,id,on,colr,acab);const pos=[],nor=[];let smooth=false;for(const p of polys){const a=p.v[0],vn=p.vn;if(vn)smooth=true;for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);if(vn)nor.push(...vn[0],...vn[i],...vn[i+1]);else for(let k=0;k<3;k++)nor.push(...p.n)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?new THREE.Color(colr||0xcfd4dc).lerp(new THREE.Color(SEL),.45):(colr||0xcfd4dc),metalness:.08,roughness:.55,...(ACAB[acab]||{}),polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,smooth?60:24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
+// Reutiliza atributos de malla y aristas: no crea polígonos ni vértices por copia.
+function compactMeshOf(P,id,on,colr,acab){
+ const src=meshOf(P.source,id,on,colr,acab),base=src.children[0],edge=src.children[1],G=new THREE.Group(),I=new THREE.InstancedMesh(base.geometry,base.material,P.matrices.length),E=new THREE.Group();
+ I.userData.id=id;
+ for(let i=0;i<P.matrices.length;i++){const M=new THREE.Matrix4().fromArray(P.matrices[i]);I.setMatrixAt(i,M);const line=new THREE.LineSegments(edge.geometry,edge.material);line.userData.id=id;line.matrixAutoUpdate=false;line.matrix.copy(M);E.add(line)}
+ I.instanceMatrix.needsUpdate=true;I.computeBoundingBox();I.computeBoundingSphere();G.add(I,E);return G;
+}
 // Rótulo 3D: el texto se dibuja en un lienzo y se pega a una lámina vertical que mira a −Y (se curva si tiene radio)
 function labelObj(r,o,on){const L=r.label,lines=(L.text||' ').split(/\n/).slice(0,8),fs=96,pad=fs*.25,cv=document.createElement('canvas'),g=cv.getContext('2d'),font=`${L.bold?'700':'500'} ${fs}px Inter, Arial, sans-serif`;g.font=font;
  const tw=Math.max(1,...lines.map(s=>+g.measureText(s).width||fs*s.length*.6));cv.width=Math.min(4096,Math.ceil(tw+pad*2));cv.height=Math.min(2048,Math.ceil(lines.length*fs*1.15+pad*2));
@@ -47,7 +54,7 @@ function annObj(r,o,on){const A=r.ann,G=new THREE.Group(),Ly=LAY(o.p.layer)||{c:
  G.matrixAutoUpdate=false;G.matrix.copy(r.annM||r.M||new THREE.Matrix4());return G}
 const hidSet=o=>{try{return new Set(JSON.parse(o.p.hidden||'[]'))}catch{return new Set()}};
 const DXFR=new Map();
-function dispose(o){o.traverse(x=>{x.geometry&&x.geometry.dispose();if(x.material){if(x.material.map&&!x.material.userData.shared)x.material.map.dispose();x.material.dispose()}})}
+function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(x=>{if(x.geometry&&!gs.has(x.geometry)){gs.add(x.geometry);x.geometry.dispose()}for(const m of (Array.isArray(x.material)?x.material:x.material?[x.material]:[])){if(ms.has(m))continue;ms.add(m);if(m.map&&!m.userData?.shared&&!ts.has(m.map)){ts.add(m.map);m.map.dispose()}m.dispose()}if(x.isInstancedMesh&&typeof x.dispose==='function')x.dispose()})}
 const dispRGB=c=>{const v=C.colorRGB(c),l=C.lum(v);return !(l>=70)?[235,238,245]:v};
 const rgb01=c=>new THREE.Color(...dispRGB(c).map(x=>x/255));
 function dxfObj(blob,g){let c=DXFR.get(blob);if(c&&c.g===g)return c;if(c)dispose(c.G);

@@ -4,11 +4,11 @@ function pickables(){const L=[];group.traverseVisible(x=>{if((x.isMesh||x.isLine
 function rayAt(e){const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster(),ndc=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
  const d=camera.position.distanceTo(controls.target),px=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom/r.height:2*d*Math.tan(camera.fov*D2R/2)/r.height;ray.params.Line.threshold=px*8;ray.params.Points={threshold:px*8};return {ray,r,px}}
 function toScr(v,r){const q=v.clone().project(camera);return [(q.x+1)/2*r.width,(1-q.y)/2*r.height]}
-function measurePt(e){const {ray,r}=rayAt(e);const hits=ray.intersectObjects(pickables(),false);if(!hits.length)return null;const h=hits[0],o=h.object,pa=o.geometry.attributes.position,c=[];
+function measurePt(e){const {ray,r}=rayAt(e);const hits=ray.intersectObjects(pickables(),false);if(!hits.length)return null;const h=hits[0],o=h.object,pa=o.geometry.attributes.position,c=[];let world=o.matrixWorld;if(o.isInstancedMesh&&h.instanceId!=null){const M=new THREE.Matrix4();o.getMatrixAt(h.instanceId,M);world=o.matrixWorld.clone().multiply(M)}
  if(o.isLineSegments&&h.index!=null){c.push(h.index,h.index+1)}else if(o.isLine&&h.index!=null){c.push(h.index,Math.min(h.index+1,pa.count-1))}else if(h.face){c.push(h.face.a,h.face.b,h.face.c)}
  const sp=[e.clientX-r.left,e.clientY-r.top];let best=h.point.clone(),bd=14,snap=false;
- for(const k of c){const v=new THREE.Vector3().fromBufferAttribute(pa,k).applyMatrix4(o.matrixWorld),q=toScr(v,r),dd=Math.hypot(q[0]-sp[0],q[1]-sp[1]);if(dd<bd){bd=dd;best=v;snap=true}}
- if(c.length===2&&!snap){const a=new THREE.Vector3().fromBufferAttribute(pa,c[0]).applyMatrix4(o.matrixWorld),b=new THREE.Vector3().fromBufferAttribute(pa,c[1]).applyMatrix4(o.matrixWorld),m=a.clone().add(b).multiplyScalar(.5),q=toScr(m,r);if(Math.hypot(q[0]-sp[0],q[1]-sp[1])<14){best=m;snap=true}}
+ for(const k of c){const v=new THREE.Vector3().fromBufferAttribute(pa,k).applyMatrix4(world),q=toScr(v,r),dd=Math.hypot(q[0]-sp[0],q[1]-sp[1]);if(dd<bd){bd=dd;best=v;snap=true}}
+ if(c.length===2&&!snap){const a=new THREE.Vector3().fromBufferAttribute(pa,c[0]).applyMatrix4(world),b=new THREE.Vector3().fromBufferAttribute(pa,c[1]).applyMatrix4(world),m=a.clone().add(b).multiplyScalar(.5),q=toScr(m,r);if(Math.hypot(q[0]-sp[0],q[1]-sp[1])<14){best=m;snap=true}}
  return {p:best,snap}}
 function mDot(p){const g=new THREE.BufferGeometry().setFromPoints([p]);const pt=new THREE.Points(g,new THREE.PointsMaterial({color:0xffd23f,size:9,sizeAttenuation:false,depthTest:false}));pt.renderOrder=10;MG.add(pt);return pt}
 function measureClick(e){const m=measurePt(e);if(!m)return say('Tocá sobre una línea o una cara');

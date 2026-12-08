@@ -122,7 +122,7 @@ function make3D(ls,{k='wall',t=200,h=3000,align='center',hide=true}={}){const ty
  mut(()=>{for(const L of use){const p={};for(const d of T.P)p[d.k]=d.d;Object.assign(p,type==='Wall'?{lin:L.id,t:+t,h:+h,align}:{lin:L.id,h:+h,layer:L.p.layer||'0'});
   const o={id:uniq(type),type,label:uniq(type==='Wall'?'Muro':'Volumen'),vis:true,p};doc.objects.push(o);made.push(o.id);if(hide)L.vis=false}sel=made.slice()});
  log('App.convertir3D('+JSON.stringify(use.map(o=>o.id))+','+JSON.stringify({k,t:+t,h:+h,align,hide})+')');return made}
-function look3D(ids){if(!THREE)return;const b=new THREE.Box3(),v=new THREE.Vector3();for(const id of ids){const r=RT[id];if(r&&r.polys)for(const p of r.polys)for(const q of p.v)b.expandByPoint(v.set(q[0],q[1],q[2]))}if(b.isEmpty())return;
+function look3D(ids){if(!THREE)return;const b=new THREE.Box3(),v=new THREE.Vector3();for(const id of ids){const r=RT[id];if(r&&r.polys){const bb=C.bbox(r.polys);b.expandByPoint(v.set(bb[0],bb[1],bb[2]));b.expandByPoint(v.set(bb[3],bb[4],bb[5]))}}if(b.isEmpty())return;
  if(is2D)setMode(false);const c=b.getCenter(new THREE.Vector3()),s=Math.max(...b.getSize(new THREE.Vector3()).toArray(),1),dir=new THREE.Vector3(1,-1,.8).normalize(),d=s*.9/Math.tan(camera.fov*D2R/2);animTo({target:c,pos:c.clone().addScaledVector(dir,d),dur:800})}
 function to3D(){if(DRAW)drawFinish(false);const ls=sel.map(byId).filter(o=>o&&o.type==='Linea');
  if(!ls.length)return say('Seleccioná una o más líneas (tocá la línea o elegila en el árbol) y volvé a elegir Convertir en 3D');

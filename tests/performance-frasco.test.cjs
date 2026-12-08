@@ -36,4 +36,11 @@ if(!process.argv[2]){
  console.log(JSON.stringify({op:command.ref,source:{polygons:S.length,...strip(src)},previous:{completed:oldDone,requested:p.count,polygons:oldPolys,splits:guard.splits,...strip(old)},optimized:{polygons:next.result?.length||0,...strip(next)}}));
  if(command.ref==='estrias_tapa'){assert(!next.error,next.error);assert.equal(next.result.length,S.length*96);assert(Math.abs(C.volume(next.result)-C.volume(S)*96)<1e-5);}
  else assert.match(next.error||'',/demasiado grande/);
+ if(command.ref!=='estrias_tapa'){
+  const compact=measure(()=>C.repeatCompact(S,matrices));assert(!compact.error,compact.error);
+  const P=compact.result;assert(C.isCompact(P));assert.equal(P.length,S.length*p.count);assert.equal(P.source,S);
+  assert(Math.abs(C.volume(P)-C.volume(S)*p.count)<1e-7);assert.equal(P.proof.copies,p.count);
+  let blocked=false;try{C.materialize(P)}catch(e){blocked=/presupuesto seguro/.test(e.message)}assert(blocked);
+  console.log(JSON.stringify({op:command.ref,compact:{logicalPolygons:P.length,storedPolygons:S.length,proof:P.proof,volume:C.volume(P),...strip(compact)}}));
+ }
 }

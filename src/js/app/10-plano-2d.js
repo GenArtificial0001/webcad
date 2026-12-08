@@ -1,6 +1,6 @@
 /* ===== Plano 2D (TechDraw básico): vistas ISO E con cotas generales y rótulo ===== */
-function drawing(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para el plano');const E=[];
- for(const o of S){const m=meshOf(RT[o.id].polys,o.id,false);const a=m.children[1].geometry.attributes.position.array;for(let i=0;i<a.length;i+=6)E.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],a[i+5]]);dispose(m)}
+function drawing(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para el plano');if(!cadFlatBudget(S,'Plano 2D'))return;const E=[];
+ for(const o of S){const m=meshOf(C.materialize(RT[o.id].polys),o.id,false);const a=m.children[1].geometry.attributes.position.array;for(let i=0;i<a.length;i+=6)E.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],a[i+5]]);dispose(m)}
  const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const e of E)for(let k=0;k<6;k++){const q=k%3;if(e[k]<b[q])b[q]=e[k];if(e[k]>b[q+3])b[q+3]=e[k]}
  const W=b[3]-b[0],D=b[4]-b[1],H=b[5]-b[2],gap=22,AW=250,AH=140,SC=[10,5,2,1,.5,.2,.1,.05,.02,.01,.005,.002,.001];const sc=SC.find(k=>(W+D)*k+gap<=AW&&(H+D)*k+gap<=AH)||.0005;
  const ox=20+(AW-((W+D)*sc+gap))/2,oy=14+(AH-((H+D)*sc+gap))/2+H*sc,f=x=>x.toFixed(2),seg=(x1,y1,x2,y2)=>`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`;
@@ -16,11 +16,14 @@ ${lb(200,177,'Pieza',2.2)}${lb(200,183,esc2(title).slice(0,32),3.6)}${lb(245,177
 ${lb(ox,oy+3.5,'Frente',2.4)}${lb(ox,oy+gap+D*sc+3.5,'Planta',2.4)}${lb(ox+W*sc+gap,oy+3.5,'Lateral izquierda',2.4)}${lb(14,206,'WebCAD · aristas ocultas dibujadas con trazo continuo',2)}</svg>`;
  modal(`<h2>Plano 2D · escala ${scs}</h2><div style="background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden">${svg.replace('width="297mm" height="210mm"','width="100%"')}</div><p class="msg">Vistas en sistema ISO E (frente, planta debajo y lateral izquierda a la derecha) con cotas generales. Todavía no oculta aristas no visibles.</p>`,
   [['Descargar SVG',async()=>{await offer(title.replace(/[^\w\- ]/g,'_')+' plano.svg',svg,'Plano');return false}],['Cerrar']])}
+// Los formatos planos antiguos expanden polígonos en el hilo de interfaz.
+ // No omitir matrices grandes ni generar archivos incompletos silenciosamente.
+function cadFlatBudget(objects,label){const compact=objects.map(o=>RT[o.id]?.polys).filter(C.isCompact);if(compact.reduce((n,p)=>n+p.length,0)>250000){say(label+': la matriz compacta requiere expansión por etapas. Guardá el proyecto o exportá GLB; no se generó un archivo incompleto.');return false}return true}
 function targets(kind){const s=selOf(kind);return s.length?s:doc.objects.filter(o=>o.vis&&kindOf(o)===kind&&!RT[o.id]?.error)}
-function exportSTL(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');const o=[];
+function exportSTL(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');if(!cadFlatBudget(S,'STL'))return;const o=[];
  for(const x of S){o.push('solid '+x.id);for(const p of RT[x.id].polys){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){o.push(` facet normal ${p.n.map(n=>n.toFixed(6)).join(' ')}`,'  outer loop',...[a,p.v[i],p.v[i+1]].map(v=>'   vertex '+v.map(n=>n.toFixed(5)).join(' ')),'  endloop',' endfacet')}}o.push('endsolid '+x.id)}
  offer((S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_')+'.stl',o.join('\n')+'\n','STL')}
-function exportDXF(withPlans){const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&&RT[o.id].dxf);
+function exportDXF(withPlans){if(!cadFlatBudget(doc.objects.filter(o=>o.vis&&!RT[o.id]?.error),'DXF'))return;const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&&RT[o.id].dxf);
  if(withPlans===undefined&&plans.length){const n=plans.reduce((a,o)=>a+RT[o.id].dxf.nseg,0);return modal(`<h2>Exportar DXF</h2><p>El modelo incluye ${plans.length===1?'un plano importado':plans.length+' planos importados'} con ${n.toLocaleString('es-AR')} segmentos.</p><p class="msg">Para tener el plano de AutoCAD completo, con sus capas, bloques y textos, usá <b>Descargar como DXF</b> en las propiedades del plano: es el archivo original convertido. Acá se exporta lo que dibujaste en WebCAD.</p>`,
   [['Exportar solo lo dibujado',()=>{setTimeout(()=>exportDXF(false),0)}],['Incluir los planos (más pesado)',()=>{setTimeout(()=>exportDXF(true),0)}],['Cancelar']]);}
  const L=[],T=[],ap=(m,p)=>new THREE.Vector3(...p).applyMatrix4(m).toArray(),push=(a,b,lay,c)=>L.push([...a,...b,lay,c]),I=new THREE.Matrix4(),hex2aci=h=>{const v=parseInt(String(h||'#ffffff').slice(1),16),r=(v>>16)&255,g=(v>>8)&255,b=v&255;let best=7,bd=1e9;for(let i=1;i<=9;i++){const q=C.colorRGB(i),d=(q[0]-r)**2+(q[1]-g)**2+(q[2]-b)**2;if(d<bd){bd=d;best=i}}return best};
@@ -32,7 +35,7 @@ function exportDXF(withPlans){const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&
   else if(r.lib){for(const pt of r.lib){const q=pt.pos;for(let i=0;i<q.length;i+=6)push(ap(r.M,[q[i],q[i+1],q[i+2]]),ap(r.M,[q[i+3],q[i+4],q[i+5]]),lay,pt.c<256?pt.c:7)}}
   else if(r.dxf){if(!withPlans)continue;const H=hidSet(o);for(const b of r.dxf.lb){const ln=r.dxf.lnames[b.l].n;if(H.has(ln))continue;const s2=b.pos,cc=b.c<256?b.c:7;for(let i=0;i<s2.length;i+=6){if(L.length>=MAXL){cut=true;break}push(ap(r.M,[s2[i],s2[i+1],s2[i+2]]),ap(r.M,[s2[i+3],s2[i+4],s2[i+5]]),ln,cc)}}
    if(withPlans)for(const t of r.dxf.texts){if(T.length>200000||H.has(r.dxf.lnames[t.l].n))continue;const P=ap(r.M,t.p);T.push([P[0],P[1],P[2],t.h*(r.scale||1),t.r/D2R,t.s,r.dxf.lnames[t.l].n,t.c<256?t.c:7])}}
-  else if(r.polys){const mm=meshOf(r.polys,o.id,false),m=mm.children[1].geometry.attributes.position.array;for(let i=0;i<m.length;i+=6)push(ap(I,[m[i],m[i+1],m[i+2]]),ap(I,[m[i+3],m[i+4],m[i+5]]),lay,o.p.color?hex2aci(o.p.color):5);dispose(mm)}}
+  else if(r.polys){const mm=meshOf(C.materialize(r.polys),o.id,false),m=mm.children[1].geometry.attributes.position.array;for(let i=0;i<m.length;i+=6)push(ap(I,[m[i],m[i+1],m[i+2]]),ap(I,[m[i+3],m[i+4],m[i+5]]),lay,o.p.color?hex2aci(o.p.color):5);dispose(mm)}}
  if(!L.length&&!T.length)return say('No hay nada visible para exportar');const txt=C.writeDXF(L,T);offer('modelo.dxf',txt,'DXF');
  say(`DXF: ${L.length.toLocaleString('es-AR')} líneas, ${T.length.toLocaleString('es-AR')} textos, ${fmt(txt.length/1048576,1)} MB`+(cut?' · recortado a 1,5 millones de líneas: para el plano completo usá Descargar como DXF':''))}
 
