@@ -168,6 +168,11 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const P21=[[0,0,0],[-22,-6,18],[-45,-12,45],[-64,-15,70],[-80,-16,92],[-26,0,95],[-32,-2,137],[-36,-3,162],[-39,-3,182],[-6,0,100],[-7,-2,146],[-8,-3,174],[-8,-3,196],[14,0,97],[19,-2,140],[22,-3,166],[25,-3,186],[32,0,88],[42,-2,121],[47,-3,141],[51,-3,158]];
   const mh=F.aplicar({objeto:{nombre:'Mano'},comandos:[{accion:'crear',tipo:'Organico',zona:'Piel',props:{elems:[{t:'mano',p:P21}],suave:6,res:40,color:'#d9a38a'}}]});eq(mh.length,1,'mano por puntos');
   A._ia.reset();eq(F.piezas().length,0,'nuevo pedido vacía el estado');
+  // asistente de texto: decide entre plano de planta y modelo 3D; una vaca bajo un árbol es un modelo 3D
+  const q=A._ia.prompt('una vaca bajo la sombra de un árbol');for(const k of ['"modo"','modelo3d','REGLAS 3D','ANIMALES','ÁRBOLES','ESCENAS','Organico','Wall'])if(!q.includes(k))throw new Error('al pedido de texto le falta: '+k);
+  eq(A._ia.is3D({modo:'modelo3d'}),true,'modo 3D declarado');eq(A._ia.is3D({modo:'planta'}),false,'modo planta declarado');
+  const vaca=F.aplicar({modo:'modelo3d',comandos:[{accion:'crear',ref:'cuerpo',tipo:'Organico',zona:'Vaca · Cuerpo',props:{elems:[{t:'elipsoide',c:[0,0,1050],r:[800,330,380]},{t:'capsula',a:[560,170,900],b:[580,180,70],r:[110,56]}],suave:55,res:32,color:'#f4f2ee'}},{accion:'crear',tipo:'Box',zona:'Suelo',props:{length:9000,width:7000,height:20,px:-4500,py:-3500,pz:-20,color:'#7fae55'}}]});
+  eq(vaca.length,2,'escena creada');eq(A._ia.is3D({},vaca),true,'sin modo, solo sólidos: 3D');eq(A.get(vaca[0]).p.layer,'Vaca · Cuerpo','zona de la escena → capa');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
