@@ -146,5 +146,19 @@ function meshTris(list,max=Infinity){const out=[],bb=[Infinity,Infinity,Infinity
  return {polys:out,n,cut,bb:bb[0]<=bb[3]?bb:[0,0,0,0,0,0]}}
 // caja del archivo vista con Z hacia arriba (un archivo Y-arriba se gira +90° en X: (x,y,z) → (x,−z,y))
 const upBox=(bb,up)=>up==='y'?[bb[0],-bb[5],bb[1],bb[3],-bb[2],bb[4]]:bb.slice();
-G.Core={MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* ===== Unir líneas (como JOIN de AutoCAD): encadena polilíneas abiertas cuyos extremos coinciden; si el primero y el último se tocan, queda cerrada =====
+   L: [{pts:[[x,y]…], closed, z}] · devuelve [{pts, closed, z, src:[índices de L]}] */
+function joinChains(L,tol=.5){const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=tol,used=L.map(()=>false),out=[];
+ for(let i=0;i<L.length;i++){if(used[i])continue;used[i]=true;const z=+L[i].z||0;
+  if(L[i].closed){out.push({pts:L[i].pts.map(q=>[q[0],q[1]]),closed:true,z,src:[i]});continue}
+  let P=L[i].pts.map(q=>[q[0],q[1]]);const src=[i];let grew=true;
+  while(grew){grew=false;for(let j=0;j<L.length;j++){if(used[j]||L[j].closed||Math.abs((+L[j].z||0)-z)>tol)continue;const Q=L[j].pts.map(q=>[q[0],q[1]]),a=P[0],b=P[P.length-1];
+   if(eq(b,Q[0]))P=P.concat(Q.slice(1));else if(eq(b,Q[Q.length-1]))P=P.concat(Q.slice(0,-1).reverse());else if(eq(a,Q[Q.length-1]))P=Q.slice(0,-1).concat(P);else if(eq(a,Q[0]))P=Q.slice(1).reverse().concat(P);else continue;
+   used[j]=true;src.push(j);grew=true}}
+  let closed=false;if(P.length>3&&eq(P[0],P[P.length-1])){P.pop();closed=true}
+  // vértices intermedios alineados (dos tramos rectos seguidos) se funden en uno
+  const n=P.length,keep=P.filter((q,k)=>{if(!closed&&(k===0||k===n-1))return true;const A=P[(k-1+n)%n],B=P[(k+1)%n],cr=(q[0]-A[0])*(B[1]-q[1])-(q[1]-A[1])*(B[0]-q[0]),ln=Math.hypot(q[0]-A[0],q[1]-A[1])*Math.hypot(B[0]-q[0],B[1]-q[1]);return !(ln>0&&Math.abs(cr)<=1e-6*ln&&((q[0]-A[0])*(B[0]-q[0])+(q[1]-A[1])*(B[1]-q[1]))>0)});
+  out.push({pts:keep.length>=2?keep:P,closed,z,src})}
+ return out}
+G.Core={joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

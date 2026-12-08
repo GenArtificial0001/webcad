@@ -92,19 +92,19 @@ function xfFrom(p,shift){const F=XF,b=F&&F.base;if(!b||!p)return null;
  if(F.op==='scale'){if(!F.ref)return null;const d0=Math.hypot(F.ref[0]-b[0],F.ref[1]-b[1]),d1=Math.hypot(p[0]-b[0],p[1]-b[1]);if(d0<1e-9||d1<1e-9)return null;return xfOf(b,0,d1/d0)}
  return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1]])}
 function xfResolve(e){const F=XF,mv=F.base&&['move','copy','paste'].includes(F.op);return pickPt(e,{last:F.base,ortho:mv&&ORTHO!==!!e.shiftKey,skip:F.base&&F.op!=='scale'?F.A:null})}
-function xfMoveQ(e){XMV=e;if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);
+function xfMoveQ(e){XMV=e;if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
  xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();xfMarks()})}
-function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
+function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
  if(F.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[F.snap]}</svg><span>${SNAPN[F.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
  const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
  tp.textContent=t;tp.hidden=!t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px'}
-function xfClick(e){const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
+function xfClick(e){const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
 function xfPoint(p,{shift}={}){const F=XF;if(!F)return;
  if(!F.base){F.base=p;xfHint();return}
  if(F.op==='scale'&&!F.ref){if(Math.hypot(p[0]-F.base[0],p[1]-F.base[1])<1e-6)return say('La referencia tiene que estar lejos del punto fijo');F.ref=p;xfHint();return}
  const X=xfFrom(p,shift);if(X)xfCommit(X)}
 function xfCommit(X){const F=XF;if(!F)return;if(xfNone(X))return say('No hay nada que cambiar: el destino coincide con el punto base');const copy=F.op==='copy'||F.op==='paste';
- xfShow(F.A,null);const res=xfApply(F.ids,X,copy);if(res.ids.length)F.n++;xfReport(F.op,res,X,F);
+ xfShow(F.A,null);const MG=F.mag&&F.mag.X===X?F.mag:null;F.mag=null;const res=xfApply(F.ids,X,copy);if(res.ids.length)F.n++;xfReport(F.op,res,X,F);if(['move','copy','paste'].includes(F.op))joinAfter(res,MG,copy,F.ids);
  if(F.op==='copy'&&res.ids.length){F.X=null;xfGuide();return}xfEnd(true)}  // Copiar sigue desde el mismo punto base, como en AutoCAD
 function xfInput(s){const F=XF;if(!F)return false;s=String(s||'').trim().replace(/\s+/g,'').replace(/°$/,'');if(!s)return false;
  if(!F.base){const p=parsePt(s.replace(/^@/,'#'),null,null);if(typeof p==='string'){say(p);return false}xfPoint(p);return true}
@@ -133,12 +133,12 @@ if(THREE){
   const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(ids.length!==sel.length||!hitSel(e))return; // un plano importado se mueve con el comando Mover, no arrastrando
   const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
  window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
-  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1]]);xfShow(D.A,D.X,D.copy);
+  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1]]);D.mag=magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
   const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],0),r),sn=$('dsnap'),tp=$('dtip');
   if(P.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[P.snap]}</svg><span>${SNAPN[P.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
   tp.textContent=`${D.copy?'Copia · ':''}${fmt(Math.hypot(D.X.d[0],D.X.d[1]),0)} mm`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false},true);
  window.addEventListener('pointerup',e=>{const D=XDRAG;if(!D)return;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(!D.on)return;
-  xfShow(D.A,null);if(!D.X||xfNone(D.X))return;xfReport(D.copy?'copy':'move',xfApply(D.ids,D.X,D.copy),D.X,D)},true);
+  xfShow(D.A,null);if(!D.X||xfNone(D.X))return;const res=xfApply(D.ids,D.X,D.copy);xfReport(D.copy?'copy':'move',res,D.X,D);joinAfter(res,D.mag,D.copy,D.ids)},true);
  window.addEventListener('pointercancel',()=>{if(XDRAG)xfDragCancel()},true);
  let hvX=0;canvas.addEventListener('pointermove',e=>{if(e.buttons||XDRAG||DRAW||XF||measuring||e.pointerType==='touch'||!sel.length)return;const now=performance.now();if(now-hvX<90)return;hvX=now;canvas.style.cursor=hitSel(e)&&!sel.some(id=>byId(id)?.type==='DXF')?'move':''})}
 

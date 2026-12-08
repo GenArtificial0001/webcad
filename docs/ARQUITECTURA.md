@@ -58,7 +58,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `22-transformar.js` | Mover, copiar, girar y escalar: comandos con punto base, arrastre, caja con manijas, portapapeles y flechas | `Mod/Draft` (Move, Rotate, Scale, Clone) |
 | `23-seleccion.js` | Selección por recuadro y por línea, herramienta Selección, Ctrl+A / Ctrl+I, bloqueo por objeto y por capa | `Gui::Selection`, candado de capas de AutoCAD |
 | `24-modelos-3d.js` | Modelos 3D de otros programas (GLB/glTF, FBX, OBJ+MTL, DAE/KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ, 3DM, ZIP) y exportación a 14 formatos (escritores en `core/04-exportadores-3d.js`) | `Mod/Mesh` e importadores de `Mod/Import` |
-| `25-inicio.js` | Inicio de la aplicación | — |
+| `25-unir-lineas.js` | Imán de extremos al mover, barra y comando Unir (J), Solidificar y pinzamientos de vértices | `Draft Join`, `Draft Upgrade` (cara → sólido), grips de AutoCAD |
+| `26-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 
