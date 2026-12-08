@@ -178,6 +178,11 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   let rejected=false;try{A._ia.expand({comandos:[{accion:'modelo',modelo:'inexistente'}]})}catch{rejected=true}eq(rejected,true,'modelo desconocido rechazado');
   const simple=A._ia.expand({comandos:[{accion:'modelo',modelo:'vaca',props:{altura:750,px:300}}]}).comandos;
   eq(simple[0].props.elems[0].r[0],382.5,'escala anatómica');eq(simple[0].props.px,300,'traslación independiente');
+  const demo=A._ia.expand(A._ia.demo());eq(A._ia.validate(demo).length,0,'escena de demostración sin avisos estructurales');
+  let invalid=false;try{A._ia.validate({modo:'modelo3d',comandos:[{accion:'crear',tipo:'Ellipsoid',props:{a:'no es una medida'}}]})}catch{invalid=true}eq(invalid,true,'medidas inválidas rechazadas');
+  const sample=demo.comandos.filter(c=>c.etiqueta.includes('Cuerpo y cuatro patas')||c.etiqueta.includes('Tronco y ramificación')||c.etiqueta.includes('Follaje 1')).map(c=>({...c,props:{...c.props,res:24}}));
+  const built=F.aplicar({modo:'modelo3d',comandos:sample});eq(built.length,3,'geometría de la escena generada');
+  if(built.some(id=>!A._rt(id)?.polys?.length||A._rt(id).error))throw new Error('geometría orgánica vacía o con error');
   // asistente de texto: decide entre plano de planta y modelo 3D; una vaca bajo un árbol es un modelo 3D
   const q=A._ia.prompt('una vaca bajo la sombra de un árbol');for(const k of ['"modo"','modelo3d','REGLAS 3D','ANIMALES','ÁRBOLES','ESCENAS','Organico','Wall'])if(!q.includes(k))throw new Error('al pedido de texto le falta: '+k);
   eq(A._ia.is3D({modo:'modelo3d'}),true,'modo 3D declarado');eq(A._ia.is3D({modo:'planta'}),false,'modo planta declarado');
