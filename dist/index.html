@@ -1702,8 +1702,33 @@ ${aiAssetDoc()}`}
 const AI_TALIAS={cubo:'Box',caja:'Box',prisma:'Box',cilindro:'Cylinder',cono:'Cone',esfera:'Sphere',elipsoide:'Ellipsoid',toroide:'Torus',toro:'Torus',croquis:'Sketch',boceto:'Sketch',extrusion:'Pad',vaciado:'Pocket',revolucion:'Revolution',booleana:'Boolean',booleano:'Boolean',matriz:'Array',polar:'Polar',simetria:'Mirror',muro:'Wall',linea:'Linea',cota:'Dim',texto:'Texto',zona:'Zona',equipo:'Equipo',ejes:'Grid',columnas:'Columns',abertura:'Opening'};
 function aiType(t){if(!t)return '';t=String(t).trim();if(TYPES[t])return t;const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();for(const n of Object.keys(TYPES))if(n.toLowerCase()===k)return n;return AI_TALIAS[k]||t}
 // lee el JSON de una respuesta pegada: con bloque de código, texto alrededor, comas de más o comentarios
-function aiParseLoose(t){t=String(t||'');const f=t.match(/```(?:json)?\s*([\s\S]*?)```/i);if(f)t=f[1];const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('sin JSON');t=t.slice(a,b+1);
- try{return JSON.parse(t)}catch{return JSON.parse(t.replace(/\/\/[^\n"]*$/gm,'').replace(/,\s*([}\]])/g,'$1'))}}
+function aiParseLoose(t){
+ // Conservar primero cualquier JSON válido: no alterar entidades o escapes que sean datos.
+ t=String(t??'').replace(/^\uFEFF/,'').trim();
+ // Markdown copiado como texto: ChatGPT puede exportar la sangría como &#x20;
+ // y un salto de línea duro como una barra invertida al final de cada línea.
+ const deMarkdown=s=>s.replace(/\\(?=\r?$)/gm,'').replace(/^[ \t]*(?:(?:&#x(?:20|a0);|&#(?:32|160);|&nbsp;)[ \t]*)+/gim,m=>m.replace(/&#x(?:20|a0);|&#(?:32|160);|&nbsp;/gi,' '));
+ const extract=s=>{const fence=s.match(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/i);if(fence)s=fence[1];const a=s.indexOf('{'),b=s.lastIndexOf('}');return a>=0&&b>=a?s.slice(a,b+1):s.trim()};
+ // Quitar comentarios y comas finales únicamente fuera de las cadenas JSON.
+ const tidy=s=>{let out='',quoted=false,escaped=false;for(let i=0;i<s.length;i++){
+  const c=s[i],n=s[i+1];
+  if(quoted){out+=c;if(escaped)escaped=false;else if(c==='\\')escaped=true;else if(c==='"')quoted=false;continue}
+  if(c==='"'){quoted=true;out+=c;continue}
+  if(c==='/'&&n==='/'){while(i+1<s.length&&!/[\r\n]/.test(s[i+1]))i++;continue}
+  if(c==='/'&&n==='*'){const j=s.indexOf('*/',i+2);if(j<0)return s;out+=' ';i=j+1;continue}
+  out+=c;
+ }let clean='',inside=false,escp=false;for(let i=0;i<out.length;i++){
+  const c=out[i];if(inside){clean+=c;if(escp)escp=false;else if(c==='\\')escp=true;else if(c==='"')inside=false;continue}
+  if(c==='"'){inside=true;clean+=c;continue}
+  if(c===','&&/^\s*[}\]]/.test(out.slice(i+1)))continue;
+  clean+=c;
+ }return clean};
+ let error;for(const s of new Set([t,extract(t),deMarkdown(t),extract(deMarkdown(t))])){
+  try{return JSON.parse(s)}catch(e){error=e}
+  try{return JSON.parse(tidy(s))}catch(e){error=e}
+ }
+ throw new Error(error?.message||'sin JSON');
+}
 // zona del objeto → capa de WebCAD (se crea si no existe, con el color de la zona)
 function aiLayer(name,color){name=String(name).trim().slice(0,60);if(!name)return '0';const L=layers();if(!L.some(x=>x.n===name))L.push({n:name,c:/^#[0-9a-f]{6}$/i.test(color||'')?color:'#e6e9f2',lt:'cont',vis:true});return name}
 function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
@@ -1736,7 +1761,7 @@ async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent
  try{const signal=AICTL.signal,plan=await SAMPLE.json(aiPrompt(q),{signal,cache:false,modelTier:'complex'});const quality=await aiRefineGenerated(q,plan,signal,t=>{const el=$('aio');if(el)el.textContent=t});if(!signal.aborted)aiShow(quality.plan,quality)}catch(e){const m={not_granted:'No se dio permiso para usar Claude desde esta página.',sampling_disabled:'Claude no está disponible para esta cuenta.',rate_limited:'Demasiados pedidos seguidos. Probá en un rato.',invalid_json:'La respuesta no vino en el formato esperado. Probá de nuevo o reformulá el pedido.',cancelled:'Cancelado.',refused:'Claude no pudo responder ese pedido. Reformulalo.'}[e&&e.code]||('No se pudo completar ('+(e&&(e.code||e.message)||'error')+').');const el=$('aio');if(el)el.textContent=m}
  finally{clearInterval(tick)}}
 function aiPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="aio" class="msg"></div>`,
- [['Revisar',()=>{const t=$('aip').value;let j;try{j=aiParseLoose(t)}catch{$('aio').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}aiShow(j);return false}],['Cerrar']])}
+ [['Revisar',()=>{const t=$('aip').value;let j;try{j=aiParseLoose(t)}catch(e){$('aio').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}aiShow(j);return false}],['Cerrar']])}
 
 
 /* ======= De foto a 3D =======
@@ -1853,7 +1878,7 @@ async function phCompare(){PH.shot=await phShot();if(!PH.shot)return;
 async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await phLimits(),max=lim&&lim.images?lim.images.maxCount:4,photos=PH.files.slice(0,Math.max(1,max-1));
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
- [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch{$('pho').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
+ [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch(e){$('pho').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
 Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
