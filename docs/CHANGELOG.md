@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| v39 | Importación IA 3D en Worker cancelable, progreso y aplicación transaccional; opción explícita para matrices compactas exactas con prueba de separación, instancias GPU y propiedades paramétricas. Fixture original de 68 comandos importado sin reducir resolución en Chromium escritorio y móvil emulado. Protección de exportación plana pesada; validación en dispositivos físicos y GLB completo pendientes. |
 | v38 | Empujar / Tirar (Q), como SketchUp y Fusion 360: la cara bajo el mouse se ilumina; arrastrarla (o clic, mover y clic) cambia alto, largo, ancho, radio, longitud de un Pad o un lado del contorno de un Volumen, con la medida en vivo y la opción de escribirla y Enter. Tirar desde adentro de una línea cerrada la levanta como sólido. Botón Empujar/Tirar en el visor y grupo Editar con el mouse en Modelado 3D (con Escalar y Caja). Pad con un sólido seleccionado y sin Sketch entra a Empujar / Tirar en vez de usar otro Sketch del modelo. App.accion(clave) ejecuta cualquier comando del menú. Prueba nueva en Chrome real. |
 | v37 | Imán de extremos al mover y copiar líneas (arrastre, Mover D, Copiar C, Pegar): un vértice que pasa cerca de otro se pega, y si a la otra punta le falta poco, la línea se estira al soltar. Barra Unir / Solidificar al soltar. Unir líneas (J): las que se tocan quedan en una sola polilínea, cerrada si corresponde, y quien las usaba (muro, volumen) pasa a usar la nueva. Solidificar: contorno cerrado → placa con espesor, unida a la línea. Pinzamientos como AutoCAD: cuadraditos en los vértices de las líneas seleccionadas para alargar o acortar con el mouse, medida en vivo, referencias y orto; Esc cancela. Prueba nueva en Chrome real. |
 | v36 | Exportar en 3D a 14 formatos con colores: STEP (sólidos facetados AP214, para SolidWorks, Fusion 360, FreeCAD, Inventor y CATIA), GLB, FBX binario, OBJ + MTL, COLLADA y KMZ (SketchUp), 3DS, Rhino 3DM (biblioteca oficial rhino3dm), USDZ, 3MF, STL, AMF, PLY y VRML, cada uno en la unidad y el eje que esperan sus programas. Un modelo importado se exporta parte por parte con los colores del archivo. Probado ida y vuelta con los lectores de three.js y rhino3dm. |
@@ -38,7 +39,7 @@
 | v3 | Conversor DWG integrado (LibreDWG). |
 | v1 | Primera versión: CAD paramétrico con lectura de DXF. |
 
-## Trabajo en curso (posterior a v38)
+## Historial de desarrollo de v39 (estados intermedios; ver evidencia final en PROGRESS.md)
 - PERF-001: diagnóstico de importación compleja, optimización exacta de matrices disjuntas, límites de seguridad y fixture de regresión. No es una solución completa de importación a calidad original; ver PROGRESS.md.
 
 - PERF-002 (en desarrollo): Worker cancelable con geometría compartida, transacción y progreso para modelos IA autónomos, caché acotada de resultados y regresión en navegador. Importación completa de frasco aún pendiente.
