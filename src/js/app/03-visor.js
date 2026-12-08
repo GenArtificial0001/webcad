@@ -16,7 +16,7 @@ function meshOf(polys,id,on,colr){const pos=[],nor=[];for(const p of polys){cons
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?SEL:(colr||0xcfd4dc),metalness:.08,roughness:.55,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
-function render(){if(!THREE)return;try{render0()}finally{afterRender()}}
+function render(){if(!THREE)return;try{render0();lockFade()}finally{afterRender()}}
 function render0(){for(const c of [...group.children]){group.remove(c);if(!c.userData.keep)dispose(c)}for(const [k,c] of DXFR)if(!doc.objects.some(o=>o.type==='DXF'&&o.p.blob===k)){dispose(c.G);DXFR.delete(k)}
  for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const on=sel.includes(o.id);if(r.ann)group.add(annObj(r,o,on));
   if(r.polys)group.add(meshOf(r.polys,o.id,on,o.p.color));
@@ -90,7 +90,7 @@ let fT=null;document.addEventListener('mousemove',e=>{const B=document.body;if(!
  if(onTop)B.classList.add('show-top');if(onSide)B.classList.add('show-side');clearTimeout(fT);fT=setTimeout(()=>{if(!onTop)B.classList.remove('show-top');if(!onSide&&!document.activeElement?.closest?.('.side'))B.classList.remove('show-side')},onTop||onSide?1200:350)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 function view(k){if(!THREE)return;if(k==='grid'){grid.visible=!grid.visible;axes.visible=grid.visible;return}
- if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
+ if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='selm')return selCycle();if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
  if(['iso','front','right'].includes(k)&&is2D)setMode(false);
  const b=sceneBox();const c=b.isEmpty()?new THREE.Vector3():b.getCenter(new THREE.Vector3()),sz=b.isEmpty()?new THREE.Vector3(100,100,100):b.getSize(new THREE.Vector3()),s2=Math.max(sz.x,sz.y,sz.z,1e-3);
  const gs=Math.pow(10,Math.ceil(Math.log10(s2*2)));grid.scale.setScalar(gs/400);axes.scale.setScalar(Math.max(s2*.25,1)/30);SCN=s2;controls.maxDistance=s2*20;controls.minDistance=s2*1e-6;

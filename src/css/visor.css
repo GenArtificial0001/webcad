@@ -77,3 +77,9 @@ body.noside:not(.focus) .side{display:none}
 .sidetab{display:none;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:6;width:22px;height:64px;padding:0;border:1px solid rgba(255,255,255,.18);border-left:0;border-radius:0 8px 8px 0;background:rgba(15,20,32,.88);color:#e6e9f2;font-size:18px;cursor:pointer}
 .sidetab:hover{background:#1240e0}
 body.noside:not(.focus) .sidetab{display:block}
+/* Selección por recuadro y por línea */
+.selbox{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}.selbox[hidden]{display:none}
+.selbox .sb-win{fill:rgba(77,124,255,.14);stroke:#4d7cff;stroke-width:1.5}
+.selbox .sb-cross{fill:rgba(62,240,138,.12);stroke:#3ef08a;stroke-width:1.5;stroke-dasharray:6 4}
+.selbox .sb-line{stroke:#ffd23f;stroke-width:2;stroke-dasharray:7 5}
+.vb button.on{background:var(--cob);color:#fff;border-color:var(--cob)}

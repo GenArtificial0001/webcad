@@ -27,3 +27,8 @@
 .props .errb{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err);border-radius:6px;padding:8px;font-size:13px;margin:6px 0}
 .btn{border:1px solid var(--cob);background:var(--cob);color:#fff;border-radius:6px;padding:7px 12px;min-height:38px;cursor:pointer}
 .btn.g{background:none;color:var(--cob)}
+/* Candado del árbol: siempre visible si está bloqueado, al pasar el mouse si no */
+.tree .lk{border:0;background:none;width:26px;height:30px;border-radius:5px;cursor:pointer;color:var(--mute);display:grid;place-items:center;opacity:0}
+.tree .lk svg{width:15px;height:15px}.tree li:hover .lk{opacity:.55}.tree .lk.on{opacity:1;color:#e0a100}
+.tree li.lock .nm{opacity:.6}
+.props .lockrow{border-bottom:1px solid var(--line);margin-bottom:6px;padding-bottom:6px}

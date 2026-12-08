@@ -47,7 +47,7 @@ function xfLabel(l){const base=String(l||'Objeto').replace(/ \(\d+\)$/,''),has=n
 // aplica la transformación; con copy duplica antes lo necesario (y lo une entre sí). Un solo paso de Deshacer.
 function xfApply(ids,X,copy){const W=new Set();ids=ids.filter(id=>byId(id));
  if(copy&&ids.some(id=>byId(id).type==='DXF')){W.add('Los planos importados no se copian (importalo de nuevo)');ids=ids.filter(id=>byId(id).type!=='DXF')}
- if(!ids.length||xfNone(X))return {ids:[],W};const S=xfSet(ids);let out=ids.slice();
+ if(!ids.length||xfNone(X))return {ids:[],W};const S=xfSet(ids);let out=ids.slice();const lk=[...S].map(byId).filter(isLocked);if(lk.length){W.add(`${lk.map(o=>o.label).join(', ')} ${lk.length>1?'están bloqueados':'está bloqueado'}: desbloquealo (B o el candado del árbol) para transformarlo`);return {ids:[],W}}
  mut(()=>{let T=doc.objects.filter(o=>S.has(o.id));
   if(copy){const map=new Map(),cl=[];for(const o of T){const c=JSON.parse(JSON.stringify(o));c.id=uniq(o.type);map.set(o.id,c.id);c.label=xfLabel(o.label);
     for(const d of TYPES[o.type].P)if(d.t==='ref'&&c.p[d.k]&&map.has(c.p[d.k]))c.p[d.k]=map.get(c.p[d.k]);doc.objects.push(c);cl.push(c)}T=cl;out=ids.map(id=>map.get(id))}
@@ -126,7 +126,7 @@ function xfPaste(){if(!CLIP)return say('El portapapeles de WebCAD está vacío: 
  if(DRAW)drawFinish(false);xfEnd(true);xfBoxClose();xfBegin('paste',ids,CLIP.base.slice())}
 
 /* --- arrastrar lo seleccionado (Photoshop): Alt o Ctrl al soltar copia, Shift recto, Esc cancela --- */
-function hitSel(e){const {ray}=rayAt(e),h=ray.intersectObjects(pickables(),false).find(h=>h.object.userData.id&&sel.includes(h.object.userData.id));return h?h.object.userData.id:null}
+function hitSel(e){const {ray}=rayAt(e),h=ray.intersectObjects(pickables(),false).find(h=>h.object.userData.id&&sel.includes(h.object.userData.id)&&!isLocked(byId(h.object.userData.id)));return h?h.object.userData.id:null}
 function xfDragCancel(){const D=XDRAG;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(D&&D.on){xfShow(D.A,null);say('Movimiento cancelado')}}
 if(THREE){
  window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||measuring||!sel.length)return;

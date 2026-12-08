@@ -2,7 +2,7 @@
 const last=(kind,before)=>{const l=doc.objects.filter(o=>kindOf(o)===kind&&!RT[o.id]?.error&&(before==null||doc.objects.indexOf(o)<before));return l.length?l[l.length-1]:null};
 const selOf=kind=>sel.map(byId).filter(o=>o&&kindOf(o)===kind);
 function need(x,msg){if(!x){say(msg);throw 0}return x}
-function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(DRAW&&k!=='linep'&&k!=='rectp'&&k!=='to3d'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
+function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!=='linep'&&k!=='rectp'&&k!=='to3d'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
  case 'box':return add('Box',{length:20,width:20,height:20});
  case 'cyl':return add('Cylinder',{radius:8,height:20});
  case 'sph':return add('Sphere',{radius:10});
@@ -15,7 +15,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(DRAW&&k!=='linep'&&k!=='rect
  case 'fuse':case 'cut':case 'common':{let s=selOf('solid');if(s.length<2){const l=doc.objects.filter(o=>kindOf(o)==='solid'&&o.vis&&!RT[o.id]?.error);s=l.slice(-2)}need(s.length>=2,'Seleccioná dos sólidos');return add('Boolean',{op:k,a:s[0].id,b:s[1].id},null,[s[0].id,s[1].id])}
  case 'array':{const s=need(selOf('solid')[0]||last('solid'),'Seleccioná un sólido');return add('Array',{src:s.id,count:3,dx:30,dy:0,dz:0},null,[s.id])}
  case 'mirror':{const s=need(selOf('solid')[0]||last('solid'),'Seleccioná un sólido');return add('Mirror',{src:s.id,plane:'YZ',off:0,keep:true},null,[s.id])}
- case 'del':{if(!sel.length)return say('Nada seleccionado');const ids=new Set(sel);const dep=doc.objects.filter(o=>!ids.has(o.id)&&TYPES[o.type].P.some(d=>d.t==='ref'&&ids.has(o.p[d.k])));
+ case 'del':{if(!sel.length)return say('Nada seleccionado');const lkd=sel.filter(id=>isLocked(byId(id)));if(lkd.length===sel.length)return say('Lo seleccionado está bloqueado: desbloquealo (B) para borrarlo');if(lkd.length)say(lkd.length+' objeto(s) bloqueado(s) no se borraron');const ids=new Set(sel.filter(id=>!lkd.includes(id)));const dep=doc.objects.filter(o=>!ids.has(o.id)&&TYPES[o.type].P.some(d=>d.t==='ref'&&ids.has(o.p[d.k])));
   mut(()=>{doc.objects=doc.objects.filter(o=>!ids.has(o.id));sel=[]});if(dep.length)say('Atención: '+dep.map(o=>o.label).join(', ')+' dependía de lo eliminado. Deshacer lo recupera.');return}
  case 'undo':if(undo.length){redo.push(snap());doc.objects=JSON.parse(undo.pop());sel=sel.filter(byId);recompute()}return;
  case 'redo':if(redo.length){undo.push(snap());doc.objects=JSON.parse(redo.pop());recompute()}return;
@@ -33,7 +33,9 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(DRAW&&k!=='linep'&&k!=='rect
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
  case 'to3d':return to3D();
- case 'xmove':return xfStart('move');case 'xcopy':return xfStart('copy');case 'xrot':return xfStart('rotate');case 'xscale':return xfStart('scale');case 'xbox':return xfBoxToggle();case 'xpaste':return xfPaste();
+ case 'xmove':return xfStart('move');case 'xcopy':return xfStart('copy');case 'xrot':return xfStart('rotate');case 'xscale':return xfStart('scale');case 'xbox':return xfBoxToggle();case 'xpaste':return xfPaste();case 'xclip':return xfClip();
+ case 'selbox':return selMode(SELMODE===1?0:1);case 'selfence':return selMode(SELMODE===2?0:2);case 'selmulti':{const m=$('multi');m.checked=!m.checked;return say(m.checked?'Selección múltiple activada: cada clic suma o quita (también con Ctrl+clic)':'Selección múltiple desactivada')}
+ case 'selall':return selAll();case 'selinv':return selInv();case 'selnone':return selNone();case 'lock':return lockToggle();case 'unlockall':return unlockAll();
  case 'lib':return libDialog();
  case 'skedit':{const o2=selOf('sketch')[0];if(o2)return openSketch(o2);const n=add('Sketch',{prof:'draw',geo:JSON.stringify(C.skNew())});return openSketch(byId(n.id))}
  case 'wall':{const s2=selOf('sketch')[0];return add('Wall',s2?{src:s2.id}:{},null,s2?[s2.id]:[])}

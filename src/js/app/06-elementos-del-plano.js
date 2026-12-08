@@ -15,7 +15,7 @@ async function pickIndexBuild(g){g._piBusy=true;const B=g.lb,off=[];let tot=0;fo
  const bOf=r=>{let lo=0,hi=off.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(off[m]<=r)lo=m;else hi=m-1}return lo};
  g._pi={off,cnt,refs,longs,nx,ny,cs,cell,bOf};g._piBusy=false;if(big)say('Selección de elementos lista: pasá el mouse sobre el plano')}
 function entAt(e){if(!THREE)return null;const {ray,px}=rayAt(e);let best=null;
- for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||!r.dxf)continue;const g=r.dxf,inv=r.M.clone().invert(),O=ray.ray.origin.clone().applyMatrix4(inv),Dd=ray.ray.direction.clone().transformDirection(inv);
+ for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||!r.dxf||isLocked(o))continue;const g=r.dxf,inv=r.M.clone().invert(),O=ray.ray.origin.clone().applyMatrix4(inv),Dd=ray.ray.direction.clone().transformDirection(inv);
   const lz=(g.bb[2]+g.bb[5])/2;if(Math.abs(Dd.z)<1e-9)continue;const t=(lz-O.z)/Dd.z;if(t<0)continue;const x=O.x+Dd.x*t,y=O.y+Dd.y*t,sc=new THREE.Vector3().setFromMatrixScale(r.M).x||1,tol=px*7/sc;
   if(x<g.bb[0]-tol||x>g.bb[3]+tol||y<g.bb[1]-tol||y>g.bb[4]+tol)continue;const I=pickIndex(g);if(!I)continue;const H=hidSet(o);let bd=tol,bref=-1;
   const test=rf=>{const bi=I.bOf(rf),b=g.lb[bi];if(H.has(g.lnames[b.l].n))return;const k=rf-I.off[bi],p=b.pos,i=k*6,vx=p[i+3]-p[i],vy=p[i+4]-p[i+1],L2=vx*vx+vy*vy||1e-18,u=Math.max(0,Math.min(1,((x-p[i])*vx+(y-p[i+1])*vy)/L2)),d=Math.hypot(p[i]+vx*u-x,p[i+1]+vy*u-y);if(d<bd){bd=d;bref=rf}};

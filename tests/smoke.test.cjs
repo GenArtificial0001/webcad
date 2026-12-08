@@ -34,11 +34,11 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','xclip','selbox','selfence','selfence','selmulti','selmulti','selall','selinv','selnone','lock','unlockall','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
- for(const k of ['+','-','2','3','p','v','f','escape','m','escape','d','escape','c','escape','g','escape','e','escape','t','escape','ArrowUp','Tab','Tab','/']){await run('tecla '+k,()=>fire('document:keydown',{key:k,target:{closest:()=>null},preventDefault(){},stopImmediatePropagation(){}}));frames(2)}
+ for(const k of ['+','-','2','3','p','v','f','escape','m','escape','d','escape','c','escape','g','escape','e','escape','t','escape','ArrowUp','Tab','Tab','s','s','s','b','/']){await run('tecla '+k,()=>fire('document:keydown',{key:k,target:{closest:()=>null},preventDefault(){},stopImmediatePropagation(){}}));frames(2)}
  await run('búsqueda',async()=>{el('q').value='bloque';fire('#q:input',{});await new Promise(r=>setTimeout(r,250));fire('#q:keydown',{key:'Enter',preventDefault(){}});fire('#qr:click',{target:{closest:s=>s==='.qrw'?{dataset:{i:'0'}}:null}});frames(40)});
  await run('etiqueta',()=>{fire('#qr:click',{target:{closest:s=>s==='[data-tag]'?{dataset:{tag:'0'}}:null}})});
  await run('elementos del plano',()=>{const ev={clientX:400,clientY:300,offsetX:400,offsetY:300,buttons:0,pointerType:'mouse',shiftKey:false,ctrlKey:false,metaKey:false};fire('#c:pointermove',ev);fire('#c:pointerdown',ev);fire('#c:pointerup',ev);frames(3)});
@@ -121,6 +121,21 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const cp=A.list().slice(-2).map(x=>x.split(' ')[0]),xs=cp.map(id=>P(id).x);eq(xs,[1500,2500],'copias medidas desde el mismo punto base');
   n0=A.list().length;A._sel(t);A.copiarSel();if(!A.pegar())throw new Error('no arrancó Pegar');A.entrada('#5000,5000');eq(A.list().length,n0+1,'Ctrl+C / Ctrl+V');
   const mine=new Set([b,l,w,w2.id,w2.p.lin,t,d,g,m,ar,f,...cp]),bad=A.list().filter(x=>x.includes('ERROR')&&mine.has(x.split(' ')[0]));if(bad.length)throw new Error('objetos con error: '+bad.join(' | '));
+  frames(2)});
+ await run('seleccionar y bloquear',()=>{const A=globalThis.App,J=JSON.stringify,eq=(a,b,m)=>{if(J(a)!==J(b))throw new Error(m+': se esperaba '+J(b)+' y hubo '+J(a))},T=A._sel2;
+  // recuadro de izquierda a derecha (todo adentro), de derecha a izquierda (lo toca) y por línea (lo cruza), sobre segmentos en pantalla
+  const S=[0,0,10,0, 10,0,10,10];eq(T.selTest(S,'win',[-1,-1,11,11]),true,'adentro entero');eq(T.selTest(S,'win',[5,-1,20,20]),false,'a medias no entra en ventana');
+  eq(T.selTest(S,'cross',[5,-1,20,1]),true,'a medias sí toca');eq(T.selTest(S,'cross',[20,20,30,30]),false,'lejos no toca');
+  eq(T.selTest(S,'cross',[2,-3,4,3]),true,'el recuadro cruza el segmento sin contener puntas');
+  eq(T.selTest(S,'fence',null,[5,-5,5,5]),true,'la línea cruza');eq(T.selTest(S,'fence',null,[20,-5,20,5]),false,'la línea no cruza');
+  eq(T.segQuad([-5,5,15,5],[[0,0],[10,0],[10,10],[0,10]]),true,'segmento que atraviesa el contorno');eq(T.inQuad([5,5],[[0,0],[10,0],[10,10],[0,10]]),true,'punto adentro');
+  // bloquear un objeto: no se transforma ni se borra; desbloquear lo libera
+  const b=A.add('Box',{length:100,width:100,height:100,px:0,py:0});A.bloquear(b,true);eq(A.bloqueado(b),true,'bloqueado');
+  const r=A.transformar(b,{op:'move',d:[500,0]});eq(A.get(b).p.px,0,'no se movió');if(!r.avisos.some(x=>/bloquead/.test(x)))throw new Error('faltó el aviso de bloqueo');
+  if(A.todo().includes(b))throw new Error('Ctrl+A tomó un objeto bloqueado');
+  A.bloquear(b,false);A.transformar(b,{op:'move',d:[500,0]});eq(A.get(b).p.px,500,'se movió al desbloquear');if(!A.todo().includes(b))throw new Error('Ctrl+A no tomó el objeto desbloqueado');
+  // bloquear una capa bloquea lo que está en ella
+  const t=A.add('Texto',{s:'X',x:0,y:0,layer:'TEXTOS'});eq(A.bloqueado(t),false,'texto libre');A.bloquearCapa('TEXTOS',true);eq(A.bloqueado(t),true,'bloqueado por su capa');if(A.todo().includes(t))throw new Error('Ctrl+A tomó un objeto de capa bloqueada');A.bloquearCapa('TEXTOS',false);eq(A.bloqueado(t),false,'capa desbloqueada');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
