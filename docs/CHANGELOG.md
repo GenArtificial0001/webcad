@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| Próxima (experimental) | Motor de modelos semánticos: vaca anatómica, árbol ramificado, terreno y sombra aproximada. La IA elige parámetros y el motor expande a piezas CAD editables. Validación del límite de piezas y de modelos desconocidos. |
 | v33 | El Asistente IA de texto distingue plano de planta y modelo 3D: un objeto, un animal o una escena se modela en 3D (orgánico, revolución, colores, terminaciones, zonas como capas, suelo y sombra) y se muestra en 3D encuadrado; antes todo salía como plano. Reglas 3D comunes con De foto a 3D, con guías para animales (ejemplo de vaca), árboles y escenas. |
 | v32 | Mano anatómica desde los 21 puntos estándar (orden de MediaPipe / MANO), como hace HaMeR: la IA solo da la pose y WebCAD pone palma, tenar, nudillos, dedos que se afinan y muñeca. Botón Nuevo pedido en De foto a 3D, y Nuevo documento también olvida las fotos y los textos del pedido anterior. |
 | v31 | Pieza Orgánico: piel continua a partir de un esqueleto (cápsulas, elipsoides, esferas y cajas redondeadas fundidos con unión suave; superficie implícita extraída con surface nets y normales suaves) para manos, pies y formas libres. Rótulo 3D: texto impreso sobre una cara, plano o curvo. Terminación por pieza (mate, satinado, brillante, metálico, translúcido) y capa para todos los sólidos. De foto a 3D con plantilla detallada: objeto, vista de cada foto, medidas, zonas (cada una es una capa), articulaciones, textos (capa de textos) y comandos; ejemplo de mano incluido. Selector de vista por foto. |
