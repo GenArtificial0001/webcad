@@ -21,3 +21,7 @@ jobs:
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs
+
+      - name: Navegador real (frasco 68 comandos, matrices compactas)
+        timeout-minutes: 7
+        run: node tests/navegador-frasco-compacto.test.mjs
