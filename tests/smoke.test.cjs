@@ -227,6 +227,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   await M.abrir([F('casa.skp')]);await M.abrir([F('textura.png')]);await M.abrir([F('auto.glb'),F('auto.bin'),F('pintura.jpg')]);await M.abrir([F('modelos.zip')]);
   if(M.archivos.size)throw new Error('quedaron archivos de un modelo que no se pudo abrir');await M.glb();frames(2);
   A.select(id);M.mallas([A.get(id)]);for(const [k] of M.formatos)await M.exportar(k);frames(2)});
+ await run('unir, solidificar y pinzamientos',()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const n0=A.list().length,u=A.add('Linea',{pts:'0,0; 0,1000; 2000,1000; 2000,0'},'U'),b=A.add('Linea',{pts:'2000,0; 0,0'},'Base'),v=A.add('Volumen',{lin:u,h:500},'Vol U');frames(2);
+  eq(A._iman.touching([b]),[u],'la base toca a la U');A.select(b);A._iman.joinOffer([b]);
+  const made=A.unir([u,b]);frames(2);eq(made.length,1,'quedó una sola línea');const L=A.get(made[0]);eq(L.p.closed,true,'cerrada');eq(L.p.pts,'0,0; 0,1000; 2000,1000; 2000,0','vértices del rectángulo');
+  eq(A.get(u),undefined,'la U original ya no está');eq(A.get(v).p.lin,made[0],'el volumen que usaba la U ahora usa la línea unida');eq(A.list().length,n0+2,'objetos después de unir');
+  A.undo();frames(2);if(!A.get(u)||!A.get(b))throw new Error('deshacer no recuperó las dos líneas');A.redo();frames(2);
+  const p=A.solidificar(made,12);frames(2);eq(p.length,1,'placa creada');eq(A.get(p[0]).type,'Volumen','es un volumen');eq(A.get(p[0]).p.h,12,'espesor');eq(A.get(p[0]).p.lin,made[0],'unida a la línea');
+  const ab=A.add('Linea',{pts:'0,0; 500,0; 500,400'},'Abierta');eq(A.solidificar([ab],10),[],'abierta no se solidifica');
+  A.select(made[0]);frames(2);A._iman.grips();A._iman.magnet([made[0]],new Set([made[0]]),{b:[0,0],a:0,s:1,d:[5,5]});A._iman.joinAfter({ids:[made[0]]},null,false,[made[0]]);
+  for(const k of ['joinl','solidify'])fire('#tb:click',tb(k));frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

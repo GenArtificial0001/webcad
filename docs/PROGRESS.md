@@ -51,3 +51,21 @@ Pruebas: `npm test` (núcleo con 11 pruebas nuevas de exportadores, interfaz en 
 Limitaciones: STEP no se abrió en SolidWorks ni con OpenCASCADE (sin acceso desde el entorno): se validó su estructura (todas las referencias definidas, paréntesis balanceados, solo ASCII). DAE, KMZ, 3MF y AMF no se releyeron con un lector real (Node no trae DOMParser). Las texturas solo salen en GLB; el resto lleva colores.
 
 Siguiente acción: probar el STEP exportado en SolidWorks o FreeCAD y un .dae en SketchUp con archivos del usuario.
+
+## Entrega v37 — 2026-12-08 / Claude (Opus 5.5)
+Requisito: CAD-007 (nuevo, pedido del usuario con captura: al mover una línea que sugiera unir sus extremos con los de la figura; Unir para dejar una sola y Solidificar para hacer una placa; alargar líneas con el mouse desde un extremo). Versión objetivo: v37. Base: main `8edc622` (v36). Rama: `claude/v37-iman-unir-pinzamientos`.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-007 | Implementado; verificado en Chrome real | `src/js/app/25-unir-lineas.js` (nuevo), `C.joinChains` en `src/js/core/03-sketcher-cam-zip.js`, imán integrado en `22-transformar.js` (arrastre y Mover/Copiar/Pegar), comandos `joinl`/`solidify` y menú Dibujo y BIM. `25-inicio.js` pasa a `26-inicio.js`. |
+
+Decisiones (el usuario no respondió dos preguntas; se tomó lo más razonable):
+- Estirar: sí, cuando se mueve una sola línea abierta y a su otra punta le falta poco (dentro de 1,6 veces el radio del imán en pantalla); se informa cuánto se estiró.
+- Cuándo: arrastre, Mover (D), Copiar (C) y Pegar. Las flechas no usan imán (son para ajustes precisos). Sólidos 3D no se pegan (solo líneas).
+- Agarrar una línea seleccionada justo en un vértice edita ese vértice (pinzamiento); agarrarla por otro punto la mueve.
+
+Pruebas: `npm test` (núcleo con 8 pruebas nuevas de Unir, interfaz en las tres configuraciones con un bloque nuevo de unir/deshacer/solidificar/pinzamientos, menú Chromium) y `npm run check`. `tests/navegador-iman.test.mjs` en Chrome headless con mouse simulado por DevTools: 11 de 11 (imán visible al arrastrar, posición exacta al soltar, barra Unir/Solidificar, Unir deja una línea cerrada, 4 pinzamientos, pinzamiento alarga la línea con medida en vivo, Solidificar crea la placa de 15 mm, estiramiento de 20 mm, sin errores en consola). Se agregó como paso de CI (usa three.js de jsdelivr; localmente acepta THREE_DIR).
+
+Limitaciones: el pinzamiento no acepta medida por teclado (se corrige en Propiedades); los vértices de Muro con puntos propios y de Zona no tienen pinzamientos todavía.
+
+Siguiente acción: medida exacta por teclado durante el pinzamiento y pinzamientos para Muro y Zona si el usuario los pide.

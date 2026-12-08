@@ -55,6 +55,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'eglb':return exportGLB();
+ case 'joinl':return joinLines(sel);
+ case 'solidify':return solidDialog();
  case 'exp3d':return expDialog();
  case 'imp3d':return $('file').click();
  case 'edxf':return exportDXF();

@@ -110,5 +110,16 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  t('AMF y VRML',X.amf(M).includes('<amf unit="millimeter"')&&/^#VRML V2.0 utf8/.test(X.vrml(M)));
  t('matriz 4×4: producto',C.mul4(T(1,2,3),T(10,20,30)).slice(12,15).join()==='11,22,33');
 }
+{ // unir líneas (JOIN): una U más su base cierra un rectángulo de 4 vértices; da igual el sentido; tramos alineados se funden; otro nivel o un hueco no se unen
+ const U={pts:[[0,0],[0,1000],[2000,1000],[2000,0]],closed:false,z:0},B={pts:[[2000,0],[0,0]],closed:false,z:0},Bi={pts:[[0,0],[2000,0]],closed:false,z:0};
+ let r=C.joinChains([U,B]);t('unir: U + base → rectángulo cerrado',r.length===1&&r[0].closed&&r[0].pts.length===4&&r[0].src.join()==='0,1');
+ r=C.joinChains([Bi,U]);t('unir: base dibujada al revés',r.length===1&&r[0].closed&&r[0].pts.length===4);
+ r=C.joinChains([{pts:[[0,0],[500,0]]},{pts:[[500,0],[1200,0]]},{pts:[[1200,0],[1200,300]]}]);t('unir: tramos alineados quedan en uno',r.length===1&&!r[0].closed&&JSON.stringify(r[0].pts)==='[[0,0],[1200,0],[1200,300]]');
+ r=C.joinChains([U,{...B,z:3000}]);t('unir: otro nivel Z no se une',r.length===2);
+ r=C.joinChains([U,{pts:[[2000,2],[0,0]]}],.5);t('unir: se une por el extremo que toca, pero un hueco de 2 mm no cierra',r.length===1&&!r[0].closed&&r[0].pts.length===5);
+ r=C.joinChains([U,{pts:[[2000,2],[100,0]]}],.5);t('unir: sin extremos en común no se une',r.length===2);
+ r=C.joinChains([U,{pts:[[2000,0.3],[0,0]]}],.5);t('unir: dentro de la tolerancia sí',r.length===1&&r[0].closed);
+ r=C.joinChains([{pts:[[0,0],[10,0],[10,10],[0,10]],closed:true},B]);t('unir: una línea ya cerrada queda igual',r.length===2&&r[0].closed&&r[0].src.join()==='0');
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

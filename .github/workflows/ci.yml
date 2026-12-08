@@ -14,3 +14,5 @@ jobs:
         run: npm run check
       - name: Arnés de pruebas
         run: npm test
+      - name: Navegador real (imán, unir, pinzamientos)
+        run: node tests/navegador-iman.test.mjs
