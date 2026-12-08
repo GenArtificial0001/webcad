@@ -30,3 +30,5 @@ Documento vivo. Los identificadores son estables; los requisitos se agregan, no 
 
 ## Rendimiento y estabilidad
 - PERF-001 (alta prioridad): importar el fixture completo del frasco (68 comandos, resolución original) sin congelar la interfaz ni perder detalle, tanto en escritorio como móvil; matriz con geometría separada no debe llamar BSP innecesariamente; límite/cancelación deben preservar documento y JSON; registrar tiempos por operación, CPU, memoria y pruebas anteriores completas. Estado: parcial, protección y optimización en rama; importación completa pendiente.
+
+- PERF-002: cálculo asíncrono de modelos IA nuevos autónomos, progreso real por pieza, cancelación, límite de tiempo, no modificar documento ante fallos, detectar cambios concurrentes y conservar propiedades editables. Prueba en navegador real. Estado: implementado en rama, pendiente CI; no sustituye PERF-001 ni resuelve importación completa.

@@ -65,6 +65,9 @@
  <div class="skc" id="skc"><canvas id="skcv"></canvas><form class="skin" id="skin"><label id="skinl" for="skinv">Valor</label><input id="skinv" inputmode="decimal" autocomplete="off"><button class="btn" type="submit">Aplicar</button><button class="btn g" type="button" id="skinx">Cancelar</button></form></div>
  <div class="skst"><span id="skst">Listo</span><span id="skdof"></span></div>
 </div>
+<div id="cadjob" hidden role="region" aria-label="Construcción de modelo" style="position:fixed;bottom:12px;right:12px;left:auto;max-width:calc(100vw - 24px);width:360px;z-index:40;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);color:var(--ink);box-shadow:0 8px 28px #0005">
+ <b>Construyendo modelo 3D</b><p id="cadjobtext" aria-live="polite" style="margin:6px 0;overflow-wrap:anywhere"></p><progress id="cadjobprogress" value="0" max="1" style="width:100%" aria-label="Avance por pieza"></progress><button id="cadjobcancel" type="button" class="btn g" style="margin-top:8px">Cancelar</button>
+</div>
 <input type="file" id="file" multiple hidden>
 
 <script id="core">
@@ -76,8 +79,10 @@
 
 <script type="module">
 @@INCLUDE js/app/00-arranque.js@@
+/* CAD_WORKER_MODEL_START */
 @@INCLUDE js/app/01-documento.js@@
 @@INCLUDE js/app/02-tipos-de-objetos.js@@
+/* CAD_WORKER_MODEL_END */
 @@INCLUDE js/app/03-visor.js@@
 @@INCLUDE js/app/04-busqueda.js@@
 @@INCLUDE js/app/05-medicion.js@@
