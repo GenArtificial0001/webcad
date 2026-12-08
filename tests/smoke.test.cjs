@@ -166,6 +166,10 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const schema=A._ia.schema();eq(schema.properties.schema_version.const,1,'contrato v1');
   if(!schema.properties.comandos.items.oneOf.some(x=>x.properties.tipo?.const==='Organico'&&x.properties.props.properties.elems.type==='array'))throw new Error('contrato sin esqueleto');
   let wrong=false;try{A._ia.validate({objeto:{nombre:'Foto'},comandos:[{tipo:'Box',props:{inventada:1}}]})}catch{wrong=true}eq(wrong,true,'validación de foto sin modo');
+  const canonical={schema_version:1,modo:'planta',comandos:[{accion:'crear',tipo:'Box',ref:'caja',props:{length:10}}]};
+  A._ia.expand(canonical);
+  let strictError=false;try{A._ia.expand({...canonical,comandos:[{accion:'crear',tipo:'Box',ref:'caja',props:{length:'10'}}]})}catch{strictError=true}eq(strictError,true,'contrato v1 rechaza tipo incorrecto');
+  eq(A._ia.canInspect({objeto:{nombre:'Foto'},comandos:[{tipo:'Box',props:{}}]}),true,'inspección de foto sin modo');
   const g=A._ia.geometrySummary([{nombre:'A',limites:[0,0,0,10,10,10]},{nombre:'B',limites:[5,5,5,15,15,15]}],[0,0,0,15,15,15],{alto:30});
   eq(g.totalSolapamientosAABB,1,'candidatos AABB');eq(g.desviaciones.length,1,'medidas declaradas vs reales');
   const rawJson="{\"comandos\":[],\"texto\":\"Conservar &#x20; y literal ,} y URL https://example.com/a\"}";eq(A._ia.parse(rawJson),{"comandos":[],"texto":"Conservar &#x20; y literal ,} y URL https://example.com/a"},'no modificar entidades ni comas dentro de cadenas válidas');
