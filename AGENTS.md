@@ -12,3 +12,7 @@ Aplican a toda persona y asistente de IA que modifique este repositorio.
 - Mantener trazabilidad entre requerimiento, implementación y prueba. Los cambios futuros deben preservar estas reglas y las funciones ya incorporadas.
 
 Referencias: `docs/ARQUITECTURA.md`, `tests/run.sh`, `.github/workflows/ci.yml`.
+
+## Traspaso entre IAs
+
+Antes de modificar código leer `docs/REQUIREMENTS.md`, `docs/PROGRESS.md` y `docs/CHANGELOG.md`. Al terminar (o quedar bloqueado), actualizar los tres según corresponda: identificador del requisito, versión, estado real, rama/PR/commit, archivos, evidencia de pruebas, errores reproducibles, próximos pasos y decisiones. Nunca declarar completado un requisito sin su evidencia; no borrar pendientes ni historial. El estado del commit y de CI en GitHub prevalece sobre un informe desactualizado.

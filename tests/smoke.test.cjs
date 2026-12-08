@@ -170,6 +170,13 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A._ia.expand(canonical);
   let strictError=false;try{A._ia.expand({...canonical,comandos:[{accion:'crear',tipo:'Box',ref:'caja',props:{length:'10'}}]})}catch{strictError=true}eq(strictError,true,'contrato v1 rechaza tipo incorrecto');
   eq(A._ia.canInspect({objeto:{nombre:'Foto'},comandos:[{tipo:'Box',props:{}}]}),true,'inspección de foto sin modo');
+  const project=(categoria,representacion)=>({nombre:'Prueba',categoria,representacion,origen:'texto',unidades:'mm'});
+  for(const categoria of A._ia.schemaV2().properties.proyecto.properties.categoria.enum){const p={schema_version:2,proyecto:project(categoria,'3D'),comandos:[{accion:'crear',ref:'b',tipo:'Box',props:{length:10}}]};A._ia.expand(p);eq(A._ia.is3D(p),true,'categoría 3D '+categoria);}
+  const industrial={schema_version:2,proyecto:project('industrial','2D'),comandos:[{accion:'crear',ref:'l',tipo:'Linea',props:{pts:'0,0; 10,10'}}]};
+  A._ia.expand(industrial);eq(A._ia.is3D(industrial),false,'industrial 2D');eq(A._ia.is3D({...industrial,proyecto:project('industrial','mixta')}),true,'industrial mixto');
+  const photoV2={schema_version:2,proyecto:{...project('organico','3D'),origen:'fotografia'},objeto:{nombre:'Persona'},comandos:[{accion:'crear',ref:'p',tipo:'Box',props:{length:10}}]};
+  eq(A._ia.canInspect(photoV2),true,'foto v2 inspeccionable');A._ia.expand(photoV2);
+  for(const bad of [{...industrial,proyecto:project('planta','2D')},{...industrial,modo:'modelo3d'},{...industrial,proyecto:{...industrial.proyecto,unidades:'cm'}}]){let rejected=false;try{A._ia.expand(bad)}catch{rejected=true}eq(rejected,true,'contrato v2 inválido rechazado');}
   const g=A._ia.geometrySummary([{nombre:'A',limites:[0,0,0,10,10,10]},{nombre:'B',limites:[5,5,5,15,15,15]}],[0,0,0,15,15,15],{alto:30});
   eq(g.totalSolapamientosAABB,1,'candidatos AABB');eq(g.desviaciones.length,1,'medidas declaradas vs reales');
   const rawJson="{\"comandos\":[],\"texto\":\"Conservar &#x20; y literal ,} y URL https://example.com/a\"}";eq(A._ia.parse(rawJson),{"comandos":[],"texto":"Conservar &#x20; y literal ,} y URL https://example.com/a"},'no modificar entidades ni comas dentro de cadenas válidas');

@@ -12,14 +12,13 @@
 .qk{display:flex;gap:2px;flex:none;border-left:1px solid var(--line);padding-left:6px}
 .qk button{width:40px;height:40px;border:1px solid transparent;background:none;border-radius:7px;cursor:pointer;color:var(--ink);display:grid;place-items:center}
 .qk button:hover{background:var(--cobs);border-color:var(--line)}.qk svg{width:19px;height:19px}
-.dd{position:absolute;top:calc(100% + 2px);left:8px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:12px;width:max-content;max-width:min(820px,calc(100vw - 16px));max-height:72vh;overflow:auto}
+.dd{position:absolute;top:calc(100% + 2px);left:8px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:12px;width:min(820px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:72vh;overflow:auto}
 .dd.on{display:block}.dd h4{margin:0 0 6px;font:600 11.5px Inter,sans-serif;color:var(--mute);text-transform:none}
-.ddg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 6px;margin-bottom:10px}.ddg:last-child{margin-bottom:0}
-.dd button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 8px;align-items:center;text-align:left;border:1px solid transparent;background:none;border-radius:7px;padding:6px 8px;min-height:44px;cursor:pointer;color:var(--ink);width:100%}
-.dd button:hover,.dd button:focus-visible{background:var(--cobs);border-color:var(--line)}.dd button svg{width:22px;height:22px;grid-row:1/3;color:var(--cob)}
-.dd .ml{font:500 13.5px Inter,sans-serif}.dd .md{font-size:12px;color:var(--mute);line-height:1.3}
+.ddg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px;margin-bottom:10px}.ddg:last-child{margin-bottom:0}
+.dd button{display:grid;grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:'icon copy shortcut';gap:8px;align-items:center;text-align:left;border:1px solid transparent;background:none;border-radius:7px;padding:6px 8px;min-height:44px;cursor:pointer;color:var(--ink);width:100%}
+.dd button:hover,.dd button:focus-visible{background:var(--cobs);border-color:var(--line)}.dd button svg{width:22px;height:22px;grid-area:icon;justify-self:center;color:var(--cob)}
+.dd .mcopy{grid-area:copy;display:flex;flex-direction:column;gap:3px;min-width:0;white-space:normal;overflow-wrap:anywhere}.dd .ml{display:block;font:500 13.5px/1.3 Inter,sans-serif}.dd .md{display:block;font-size:12px;color:var(--mute);line-height:1.35}.dd .md:empty{display:none}
 .dd button.act{background:var(--cobs);border-color:var(--cob)}
 @media(max-width:760px){.dd{left:4px;right:4px;width:auto;max-width:none}.ddg{grid-template-columns:minmax(0,1fr)}.qk{display:none}}
 /* Atajo de cada herramienta, a la derecha */
-.dd button{grid-template-columns:30px minmax(0,1fr) auto}
-.dd kbd{grid-row:1/3;grid-column:3;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
