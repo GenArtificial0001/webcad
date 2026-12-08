@@ -26,7 +26,7 @@ Antes de modificar WebCAD, leer [AGENTS.md](AGENTS.md), [requerimientos](docs/RE
 - **Modelado 3D:** primitivas, Sketcher con restricciones y cotas, Pad, Pocket, Revolución, Ranura, Loft, booleanas, matrices y simetría.
 - **Herramientas:** búsqueda con filtros y etiquetas, medición, elementos individuales del plano, biblioteca de bloques y piezas, parámetros y expresiones, materiales y masa, lista de materiales, G-code de contorneado, STEP/IGES (OpenCASCADE).
 - **Modelos 3D de otros programas:** GLB/glTF, FBX, OBJ con MTL, COLLADA y KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ y Rhino 3DM, con colores y texturas; también un .zip con el modelo y sus texturas.
-- **Exportación:** proyecto `.webcad.json`, STL, GLB con colores, DXF con capas y textos, plano 2D en SVG.
+- **Exportación:** proyecto `.webcad.json`; en 3D con colores STEP, GLB, FBX, OBJ + MTL, DAE y KMZ (SketchUp), 3DS, Rhino 3DM, USDZ, 3MF, STL, AMF, PLY y VRML; DXF con capas y textos; plano 2D en SVG.
 
 ## Estructura del proyecto
 

@@ -95,5 +95,20 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  t('modelo: FBX en centímetros',C.modelUnit(10,180)===10);t('modelo: unidad absurda se corrige',C.modelUnit(1000,5e4)===1&&C.modelUnit(10,5e4)===1);
  for(const e of ['glb','gltf','fbx','obj','dae','kmz','3ds','3mf','ply','usdz','3dm'])t('modelo: formato '+e,!!C.MODEL_FMT[e]);
 }
+{ // exportadores 3D: dos piezas con color, nombres con acentos; cada formato con su estructura, unidades y caras completas
+ const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],X=C.exp3D,M=[{name:'Placa ñ',c:[.85,.1,.1],op:1,polys:C.box(100,60,40)},{name:'Cilindro',c:[.1,.3,.9],op:.5,polys:C.xform(C.cone(15,15,50,24),T(160,30,0))}];
+ const tris=M.reduce((a,m)=>a+X.indexed(m).P.reduce((b,p)=>b+p.f.length-2,0),0);
+ const st=X.step(M,'Pieza'),def=new Set([...st.matchAll(/^#(\d+)=/gm)].map(m=>m[1])),used=[...st.replace(/'[^']*'/g,'').matchAll(/#(\d+)/g)].map(m=>m[1]);
+ t('STEP: todas las referencias existen',used.every(u=>def.has(u))&&/^ISO-10303-21;/.test(st)&&/END-ISO-10303-21;\n$/.test(st));t('STEP: dos sólidos con color, en milímetros',(st.match(/FACETED_BREP\(/g)||[]).length===2&&(st.match(/COLOUR_RGB/g)||[]).length===2&&st.includes('SI_UNIT(.MILLI.,.METRE.)'));
+ t('STEP: solo ASCII',/^[\n\x20-\x7e]*$/.test(st));
+ const o=X.obj(M,'p');t('OBJ: caras y materiales',(o.obj.match(/^f /gm)||[]).length===X.indexed(M[0]).P.length+X.indexed(M[1]).P.length&&(o.mtl.match(/^newmtl/gm)||[]).length===2&&/d 0.5/.test(o.mtl));
+ const ply=C.exp3D.ply(M),ph=new TextDecoder().decode(ply.subarray(0,400));t('PLY: cabecera binaria con color',/binary_little_endian/.test(ph)&&new RegExp('element face '+tris+'\\n').test(ph));
+ const fbx=X.fbx(M),fh=new TextDecoder().decode(fbx.subarray(0,20));t('FBX: cabecera y versión 7400',fh==='Kaydara FBX Binary  '&&new DataView(fbx.buffer).getUint32(23,true)===7400&&fbx[fbx.length-1]===0x0b);
+ const tds=X.tds(M),dv=new DataView(tds.buffer);t('3DS: bloque principal con su largo',dv.getUint16(0,true)===0x4D4D&&dv.getUint32(2,true)===tds.length);
+ const dae=X.dae(M);t('DAE: milímetros y Z arriba',dae.includes('meter="0.001"')&&dae.includes('<up_axis>Z_UP</up_axis>')&&(dae.match(/<triangles /g)||[]).length===2);
+ const tm=X.tmf(M);t('3MF: paquete con modelo en milímetros',tm.length===3&&tm[2].data.includes('unit="millimeter"')&&(tm[2].data.match(/<triangle /g)||[]).length===tris);
+ t('AMF y VRML',X.amf(M).includes('<amf unit="millimeter"')&&/^#VRML V2.0 utf8/.test(X.vrml(M)));
+ t('matriz 4×4: producto',C.mul4(T(1,2,3),T(10,20,30)).slice(12,15).join()==='11,22,33');
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

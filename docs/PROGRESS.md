@@ -37,3 +37,17 @@ Fecha / IA / requisito ID / versión objetivo / rama / PR / commit / archivos mo
 - Commit de implementación: `6144704a13a2eb888416525432611ac509da0370`.
 - [CI del PR](https://github.com/GenArtificial0001/webcad/actions/runs/48094573582): concluido con éxito; dist sincronizado, 99 pruebas del núcleo sin fallas, 69 acciones de interfaz en cada una de las tres configuraciones, Chromium PASS 552 ítems, TODO OK.
 - La siguiente revisión añade este registro de evidencia sin alterar código. Verificar su CI, estado de fusión y ejecución posterior en main desde el PR; no reimplementar la entrega si ya está integrada.
+
+## Entrega v36 — 2026-12-08 / Claude (Opus 5.5)
+Requisitos: CAD-006 (nuevo) y CAD-004 (importación v34, sin cambios de sentido). Versión objetivo: v36. Base: main `545df78` (v35 de ChatGPT, PR #4). Rama: `claude/v36-exportar-3d`.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-006 | Implementado; verificado ida y vuelta | `src/js/core/04-exportadores-3d.js` (STEP AP214 facetado con colores, FBX binario 7.4, OBJ+MTL, DAE, KMZ, 3DS, 3MF, AMF, PLY, VRML) y `src/js/app/24-modelos-3d.js` (diálogo Archivo → Exportar → Otros formatos 3D, USDZ con USDZExporter, Rhino con rhino3dm). |
+| CAD-004 | Sin cambios | Importación v34 intacta; 9 de 9 archivos de ejemplo de three.js se siguen abriendo. |
+
+Pruebas: `npm test` (núcleo con 11 pruebas nuevas de exportadores, interfaz en las tres configuraciones, menú en Chromium) y `npm run check`. Fuera del repositorio, con three.js r170 de GitHub y rhino3dm, se exportaron dos piezas (bloque con agujero rojo y cilindro azul translúcido) y se volvieron a leer: OBJ+MTL, PLY, FBX, 3DS, VRML y USDZ conservan el volumen exacto (262.630 mm³) y la caja; los colores llegan en OBJ, FBX, 3DS, VRML y PLY; Rhino conserva nombres, colores y milímetros. DAE, KMZ, AMF y 3MF se validaron como XML bien formado con conteos correctos.
+
+Limitaciones: STEP no se abrió en SolidWorks ni con OpenCASCADE (sin acceso desde el entorno): se validó su estructura (todas las referencias definidas, paréntesis balanceados, solo ASCII). DAE, KMZ, 3MF y AMF no se releyeron con un lector real (Node no trae DOMParser). Las texturas solo salen en GLB; el resto lleva colores.
+
+Siguiente acción: probar el STEP exportado en SolidWorks o FreeCAD y un .dae en SketchUp con archivos del usuario.
