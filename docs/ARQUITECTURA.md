@@ -57,7 +57,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `21-dibujo.js` | Dibujo con el mouse: línea, rectángulo, referencias, orto y entrada por teclado; Convertir en 3D (muro o volumen unidos a la línea) | `Mod/Draft` (Wire, Rectangle, Snapper), `Arch Wall` y `Part Extrude` sobre un Wire |
 | `22-transformar.js` | Mover, copiar, girar y escalar: comandos con punto base, arrastre, caja con manijas, portapapeles y flechas | `Mod/Draft` (Move, Rotate, Scale, Clone) |
 | `23-seleccion.js` | Selección por recuadro y por línea, herramienta Selección, Ctrl+A / Ctrl+I, bloqueo por objeto y por capa | `Gui::Selection`, candado de capas de AutoCAD |
-| `24-modelos-3d.js` | Modelos 3D de otros programas (GLB/glTF, FBX, OBJ+MTL, DAE/KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ, 3DM, ZIP) y exportación GLB | `Mod/Mesh` e importadores de `Mod/Import` |
+| `24-modelos-3d.js` | Modelos 3D de otros programas (GLB/glTF, FBX, OBJ+MTL, DAE/KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ, 3DM, ZIP) y exportación a 14 formatos (escritores en `core/04-exportadores-3d.js`) | `Mod/Mesh` e importadores de `Mod/Import` |
 | `25-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo

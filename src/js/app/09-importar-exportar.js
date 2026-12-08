@@ -89,7 +89,7 @@ let DLP=null;setTimeout(()=>{try{DLP=window.claude?window.claude.use('downloads'
 async function offer(filename,data,what){if(data instanceof Blob)data=new Uint8Array(await data.arrayBuffer());if(data==null)return say('El contenido ya no está disponible: volvé a abrir el archivo');
  let dl=null;try{if(!DLP&&window.claude)DLP=window.claude.use('downloads');dl=DLP?await DLP:null}catch{}
  if(!dl&&(location.protocol==='file:'||window.top===window)){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say(what+' descargado: '+filename);return}
- const ext=filename.split('.').pop();let fname=filename,payload=data;if(!['json','txt','svg'].includes(ext)){fname=filename+'.zip';payload=C.zip([{name:filename,data}])}
+ const ext=filename.split('.').pop();let fname=filename,payload=data;if(!['json','txt','svg','zip'].includes(ext)){fname=filename+'.zip';payload=C.zip([{name:filename,data}])}
  if(dl){try{await dl.save({filename:fname,data:payload});say(what+' guardado: '+fname);return}catch(e){if(e&&e.code==='declined'){say('Descarga cancelada');return}}}
  if(typeof data==='string'&&data.length<3e6){modal(`<h2>${esc(what)}</h2><p>Esta vista no permite descargar archivos. Copiá el contenido y guardalo como <code>${esc(filename)}</code>.</p><textarea id="mt" readonly></textarea>`,[['Copiar',async()=>{try{await navigator.clipboard.writeText(data);say('Copiado')}catch{$('mt').select()}return false}],['Cerrar']]);$('mt').value=data}
  else say('El archivo es demasiado grande para copiarlo; abrí esta página en un navegador de escritorio')}

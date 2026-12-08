@@ -77,10 +77,11 @@ async function modelParse(F){if(!THREE)throw new Error('three.js no está cargad
  root.traverse(x=>{if(x.material)for(const m of [].concat(x.material)){if(!m||mats.has(m))continue;mats.add(m);if(x.isMesh)m.side=THREE.DoubleSide;if(ENV&&m.isMeshStandardMaterial&&!m.envMap){m.envMap=ENV;m.envMapIntensity=.9}if(m.map)texs.add(m.map)}
   if(x.isSkinnedMesh)skin=true;const g=x.geometry,a=g&&g.attributes&&g.attributes.position;if(!a||a.itemSize!==3)return;
   const P=arr(a),I=g.index?g.index.array:null;
-  if(x.isInstancedMesh){for(let i=0;i<x.count;i++){x.getMatrixAt(i,M4);M4.premultiply(x.matrixWorld);list.push({pos:P,idx:I,m:M4.elements.slice()})}}
-  else if(x.isMesh)list.push({pos:P,idx:I,m:x.matrixWorld.elements.slice()});
+  const mt=[].concat(x.material||[])[0],h=mt&&mt.color?mt.color.getHex():0xcfd4dc,c=[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],op=mt&&mt.transparent?+mt.opacity:1;
+  if(x.isInstancedMesh){for(let i=0;i<x.count;i++){x.getMatrixAt(i,M4);M4.premultiply(x.matrixWorld);list.push({pos:P,idx:I,m:M4.elements.slice(),c,op})}}
+  else if(x.isMesh)list.push({pos:P,idx:I,m:x.matrixWorld.elements.slice(),c,op});
   else if(x.isLine||x.isPoints)list.push({pos:P,idx:null,m:x.matrixWorld.elements.slice(),pts:true})});
- const T=C.meshTris(list,MODEL_MAX),E={root,fmt:fm,ext,file:F.main,n:T.n,bb:T.bb,heavy:T.cut,polys:T.polys,miss,note,tex:texs.size,mats:mats.size,sel:new Map(),flat:new Map()};
+ const T=C.meshTris(list,MODEL_MAX),E={root,fmt:fm,ext,file:F.main,n:T.n,bb:T.bb,heavy:T.cut,polys:T.polys,parts:list.filter(q=>!q.pts),miss,note,tex:texs.size,mats:mats.size,sel:new Map(),flat:new Map()};
  if(T.cut){const b=T.bb;E.polys=C.xform(C.box(Math.max(b[3]-b[0],1e-6),Math.max(b[4]-b[1],1e-6),Math.max(b[5]-b[2],1e-6)),[1,0,0,0,0,1,0,0,0,0,1,0,b[0],b[1],b[2],1]);E.n=Math.round(list.reduce((s,m)=>s+(m.pts?0:(m.idx?m.idx.length:m.pos.length/3)/3),0))}
  if(skin){try{const {clone}=await imp('utils/SkeletonUtils.js');E.clone=clone}catch{}}
  return E}
@@ -139,5 +140,47 @@ async function exportGLB(){const S=targets('solid');if(!S.length)return say('No 
   offer((S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_')+'.glb',new Uint8Array(glb),'GLB')}
  catch(e){say('No se pudo exportar el GLB: '+modelErr(e))}}
 
-App._modelos={estado:id=>RT[id]?RT[id].error||'ok':null,cache:MODELC,archivos:MODELF,leer:modelLoad,importar:importModel,abrir:importFiles,glb:exportGLB,info:modelInfo};
+/* ----- exportar a otros formatos 3D ----- */
+const EXP3D=[['step','STEP (.step)','SolidWorks, Fusion 360, FreeCAD, Inventor, CATIA, Rhino'],['glb','GLB (.glb)','Blender, SketchUp Pro, la web y Windows; con texturas'],['fbx','FBX (.fbx)','3ds Max, Maya, Unity, Unreal, Blender'],
+ ['obj','OBJ + MTL (.zip)','Casi cualquier programa 3D, con colores'],['dae','COLLADA (.dae)','SketchUp, Google Earth, Cinema 4D'],['kmz','KMZ (.kmz)','SketchUp y Google Earth'],['tds','3DS (.3ds)','3ds Max y programas clásicos'],
+ ['3dm','Rhino (.3dm)','Rhino y Grasshopper'],['usdz','USDZ (.usdz)','Realidad aumentada en iPhone y iPad'],['tmf','3MF (.3mf)','Impresión 3D a color: Cura, PrusaSlicer, Bambu Studio'],
+ ['stl','STL (.stl)','Impresión 3D, sin colores'],['amf','AMF (.amf)','Impresión 3D'],['ply','PLY (.ply)','MeshLab y escaneo 3D, con colores'],['wrl','VRML (.wrl)','Impresoras 3D a color y visores']];
+const hexRGB=h=>{const n=parseInt(String(h||'').replace('#','').slice(0,6),16);return isNaN(n)?[.81,.83,.86]:[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
+// mallas a exportar, en mm con Z arriba: los sólidos con su color; un modelo importado, parte por parte con los colores del archivo
+function expMeshes(S){const out=[];
+ for(const o of S){const r=RT[o.id];if(!r||!r.polys||!r.polys.length)continue;const nm=o.label||o.id,E=r.model;
+  if(E&&o.p.look!=='color'&&E.parts&&E.parts.length){const Me=Array.from(r.M.elements);E.parts.forEach((q,i)=>{const T=C.meshTris([{pos:q.pos,idx:q.idx,m:C.mul4(Me,q.m)}]);if(T.n)out.push({name:E.parts.length>1?nm+' '+(i+1):nm,c:q.c,op:q.op,polys:T.polys})})}
+  else out.push({name:nm,c:hexRGB(o.p.color||'#cfd4dc'),op:o.p.acab==='trans'?.55:1,polys:r.polys})}
+ return out}
+function expDialog(){const n=sel.filter(id=>byId(id)&&kindOf(byId(id))==='solid').length;
+ modal(`<h2>Exportar en 3D</h2><p>${n?`Se exporta${n>1?'n':''} ${n>1?'los '+n+' sólidos seleccionados':'el sólido seleccionado'}`:'Se exportan todos los sólidos visibles'}, con sus colores. GLB lleva además las texturas.</p><div id="e3list" style="display:grid;gap:6px;max-height:55vh;overflow:auto">${EXP3D.map(([k,t,d])=>`<button type="button" class="btn" data-e3="${k}" style="text-align:left;display:block;width:100%"><b>${t}</b><span style="display:block;font-size:12px;opacity:.75">${d}</span></button>`).join('')}</div><p class="msg">IGES no está: para SolidWorks, Fusion o FreeCAD usá STEP, que es más completo.</p>`,[['Cerrar']]);
+ const L=$('e3list');if(L)L.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-e3]');if(b)export3D(b.dataset.e3)})}
+async function export3D(k){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');
+ const base=(S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_'),X=C.exp3D,F=EXP3D.find(e=>e[0]===k),what=F?F[1].replace(/ \(.*$/,''):k;
+ try{if(k==='glb')return await exportGLB();if(k==='stl')return exportSTL();
+  const M=expMeshes(S);if(!M.length)return say('Los sólidos no tienen caras para exportar');say('Preparando '+what+'…');
+  if(k==='step')return offer(base+'.step',X.step(M,base),what);
+  if(k==='obj'){const r=X.obj(M,base);return offer(base+'.zip',C.zip([{name:base+'.obj',data:r.obj},{name:base+'.mtl',data:r.mtl}]),what)}
+  if(k==='dae')return offer(base+'.dae',X.dae(M),what);
+  if(k==='kmz')return offer(base+'.kmz',C.zip(X.kmz(M,base)),what);
+  if(k==='fbx')return offer(base+'.fbx',X.fbx(M),what);
+  if(k==='tds')return offer(base+'.3ds',X.tds(M),what);
+  if(k==='tmf')return offer(base+'.3mf',C.zip(X.tmf(M)),what);
+  if(k==='amf')return offer(base+'.amf',X.amf(M),what);
+  if(k==='ply')return offer(base+'.ply',X.ply(M),what);
+  if(k==='wrl')return offer(base+'.wrl',X.vrml(M),what);
+  if(k==='usdz'){const {USDZExporter}=await import('three/addons/exporters/USDZExporter.js'),sc=new THREE.Scene(),root=new THREE.Group();root.rotation.x=-Math.PI/2;root.scale.setScalar(.001);sc.add(root);
+   for(const m of M){const P=[],N=[];for(const p of m.polys)for(let i=1;i<p.v.length-1;i++){P.push(...p.v[0],...p.v[i],...p.v[i+1]);N.push(...p.n,...p.n,...p.n)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    const ms=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(m.c[0],m.c[1],m.c[2],THREE.SRGBColorSpace),roughness:.6,metalness:.05,transparent:m.op<1,opacity:m.op}));ms.name=m.name;root.add(ms)}
+   sc.updateMatrixWorld(true);return offer(base+'.usdz',await new USDZExporter().parseAsync(sc),what)}
+  if(k==='3dm'){const mod=await import(CDN3+'libs/rhino3dm/rhino3dm.module.js'),rh=await mod.default({locateFile:f=>CDN3+'libs/rhino3dm/'+f});return offer(base+'.3dm',to3DM(rh,M),what)}
+  say('Formato desconocido: '+k)}
+ catch(e){say('No se pudo exportar '+what+': '+modelErr(e))}}
+// Rhino (.3dm) con la biblioteca oficial rhino3dm de McNeel: mallas con nombre y color, en milímetros
+function to3DM(rh,M){const f=new rh.File3dm();try{f.settings().modelUnitSystem=rh.UnitSystem.Millimeters}catch{}
+ for(const m of M){const {V,P}=C.exp3D.indexed(m),me=new rh.Mesh(),vs=me.vertices(),fs=me.faces();for(const v of V)vs.add(v[0],v[1],v[2]);for(const p of P)for(let i=1;i<p.f.length-1;i++)fs.addTriFace(p.f[0],p.f[i],p.f[i+1]);
+  try{me.normals().computeNormals()}catch{}try{me.compact()}catch{}const at=new rh.ObjectAttributes();at.name=m.name;at.objectColor={r:Math.round(m.c[0]*255),g:Math.round(m.c[1]*255),b:Math.round(m.c[2]*255),a:255};at.colorSource=rh.ObjectColorSource.ColorFromObject;f.objects().add(me,at)}
+ return f.toByteArray()}
+
+App._modelos={estado:id=>RT[id]?RT[id].error||'ok':null,cache:MODELC,archivos:MODELF,leer:modelLoad,importar:importModel,abrir:importFiles,glb:exportGLB,info:modelInfo,exportar:export3D,mallas:expMeshes,formatos:EXP3D,rhino:to3DM};
 App.importarModelo=(nombre,bytes)=>importModel(nombre,new Map([[nombre,bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)]]));
