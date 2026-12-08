@@ -810,9 +810,10 @@ function engine(){const ids=new Map(doc.objects.map(o=>[o.id,o])),labs=new Map(d
   const v=o.p[k];if(v===undefined)throw new Error(`${o.label} no tiene la propiedad "${k}"`);if(typeof v==='string'&&v.startsWith('='))return memo(o.id+'.'+k,()=>calc(v.slice(1)));return v}
  return {val,params,calc}}
 function resolve(o,E){const T=TYPES[o.type],rp={};for(const d of T.P){if(!(d.k in o.p))o.p[d.k]=d.d;const v=o.p[d.k];if((d.t==='num'||d.t==='int')&&typeof v==='string'&&v.startsWith('=')){try{rp[d.k]=E.val(o,d.k)}catch(e){throw new Error(d.l+': '+e.message)}}else rp[d.k]=v}rp.blob=o.p.blob;return rp}
-function recompute(){const rt={},t0=performance.now(),E=engine();
+function recompute(opt={}){const rt={},t0=performance.now(),E=engine();
  for(const o of doc.objects){const get=id=>{if(!id)throw new Error('Falta elegir una referencia');const r=rt[id];if(!r)throw new Error('Referencia inválida');if(r.error)throw new Error('Depende de un objeto con error');return r};
   try{const rp=resolve(o,E);rt[o.id]=TYPES[o.type].build(rp,get,o,E);rt[o.id].rp=rp}catch(e){rt[o.id]={error:e.message||String(e)}}}
+ if(opt.preview)return rt;
  RT=rt;render();renderTree();renderProps();save();
  const errs=doc.objects.filter(o=>RT[o.id].error).length;say(`Recalculado en ${fmt(performance.now()-t0,0)} ms · ${doc.objects.length} objetos`+(errs?` · ${errs} con error`:''))}
 const snap=()=>JSON.stringify(doc.objects);
@@ -1576,6 +1577,86 @@ function aiDemoScene(){return {modo:'modelo3d',explicacion:'Escena de demostraci
  {accion:'modelo',modelo:'vaca',ref:'vaca',zona:'Vaca',props:{px:650,py:-650,altura:1500,rz:180}}
 ]}}
 
+// Generación → construcción provisional → inspección → corrección. El documento
+// original no cambia hasta que el usuario aplica la propuesta.
+function aiCanInspect(plan){
+ const cmds=plan&&(plan.comandos||plan.commands);
+ return !!(plan&&String(plan.modo||'').toLowerCase()==='modelo3d'&&Array.isArray(cmds)&&cmds.length&&cmds.every(c=>{
+  const a=String(c.accion||c.action||'crear').toLowerCase();
+  return ['crear','create','modelo','asset'].includes(a)&&aiType(c.tipo||c.type||c.tipo_objeto)!=='Params'&&
+   !Object.values(c.props||c.properties||c.propiedades||c.params||c.parametros||{}).some(v=>typeof v==='string'&&v.startsWith('='));
+ }));
+}
+function aiInspect(plan,visual=false){
+ if(!aiCanInspect(plan))throw new Error('La evaluación provisional admite modelos nuevos sin expresiones ejecutables.');
+ const original=doc;let result;
+ try{
+  // Aislado también de las expresiones y objetos existentes: un diseño generativo nuevo es autónomo.
+  doc={objects:[],blobs:{},layers:[]};
+  const r=aiApply(plan,{noSnap:true,preview:true}),parts=[],errors=[...r.warn],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+  let triangles=0;
+  for(const id of r.made){
+   const o=byId(id),g=r.runtime[id];if(!o||!g||g.error||!o.vis)continue;
+   if(!g.polys){if(TYPES[o.type].kind==='solid')errors.push(o.label+': sin geometría');continue}
+   if(!g.polys.length){errors.push(o.label+': sólido vacío');continue}
+   const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite)){errors.push(o.label+': límites no finitos');continue}
+   const n=g.polys.reduce((a,p)=>a+Math.max(0,p.v.length-2),0);triangles+=n;
+   for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3])}
+   parts.push({id,tipo:o.type,zona:o.p.layer,nombre:o.label,limites:bb.map(x=>Math.round(x*100)/100),triangulos:n});
+  }
+  if(!parts.length)errors.push('No hay sólidos visibles válidos.');
+  const report={piezas:parts.length,triangulos:triangles,limites:bounds.every(Number.isFinite)?bounds.map(x=>Math.round(x*100)/100):null,errores:[...new Set(errors)],partes:parts};
+  result={report,images:visual&&parts.length?aiInspectViews(parts,r.runtime):[]};
+ }finally{doc=original}
+ return result;
+}
+function aiInspectViews(parts,rt){
+ if(!THREE||!renderer)return [];
+ const temp=new THREE.Scene(),images=[],all=new THREE.Box3(),v=new THREE.Vector3();
+ try{
+  temp.background=new THREE.Color(0x303846);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x667788,1.65);temp.add(hemi);
+  const light=new THREE.DirectionalLight(0xffffff,2.1);light.position.set(2,-3,5);temp.add(light);
+  for(const p of parts){const o=byId(p.id);temp.add(meshOf(rt[p.id].polys,p.id,false,o.p.color,o.p.acab));for(const q of rt[p.id].polys)for(const x of q.v)all.expandByPoint(v.set(...x))}
+  if(all.isEmpty())return [];
+  const center=all.getCenter(new THREE.Vector3()),size=Math.max(...all.getSize(new THREE.Vector3()).toArray(),1);
+  const cam=new THREE.PerspectiveCamera(40,1,Math.max(.01,size/10000),size*20);cam.up.set(0,0,1);
+  const src=renderer.domElement,aspect=src.width/Math.max(1,src.height);cam.aspect=aspect;cam.updateProjectionMatrix();
+  for(const direction of [[1,-1,.8],[0,-1,0],[1,0,0],[0,-.001,1]]){
+   cam.position.copy(center).addScaledVector(new THREE.Vector3(...direction).normalize(),size*1.9/Math.min(1,aspect));cam.lookAt(center);renderer.render(temp,cam);
+   const cv=document.createElement('canvas'),k=Math.min(1,800/Math.max(src.width,src.height));cv.width=Math.max(1,Math.round(src.width*k));cv.height=Math.max(1,Math.round(src.height*k));cv.getContext('2d').drawImage(src,0,0,cv.width,cv.height);
+   images.push(cv.toDataURL('image/jpeg',.82));
+  }
+ }catch(e){return []}finally{try{dispose(temp);renderer.render(scene,camera)}catch{}}
+ return images;
+}
+function aiReviewPrompt(q,plan,report,visual){return aiPrompt(q)+'\nREVISIÓN DE TU PROPUESTA ANTERIOR. '+(visual?'Se adjuntan vistas: isométrica, frente, lateral y superior. ':'No hay imágenes; evaluá los límites y la geometría reportada. ')+'Compará contra el pedido: elementos ausentes, silueta, escala, orientación, apoyo y detalles. Si está bien, devolvé el plan completo sin cambiarlo. Si hay defectos, devolvé el plan completo corregido, sin acciones modificar/borrar ni expresiones ejecutables. No agregues texto fuera del JSON.\nPLAN ANTERIOR:\n'+JSON.stringify(plan)+'\nINFORME GEOMÉTRICO:\n'+JSON.stringify(report)}
+async function aiRefineGenerated(q,initial,signal,onProgress){
+ let current=initial,inspection=null,reviewed=false,attempts=0,notice='';
+ if(!aiCanInspect(current))return {plan:current,inspection,reviewed,attempts,notice:'Evaluación automática no aplicable a ediciones o expresiones.'};
+ for(let step=0;step<3;step++){
+  if(signal.aborted)throw new Error('Cancelado');
+  onProgress('Construyendo y evaluando propuesta '+(step+1)+'…');
+  try{inspection=aiInspect(current,true)}catch(e){inspection={report:{piezas:0,errores:[String(e.message||e)]},images:[]}}
+  if(step===2)break;
+  // Una revisión visual incluso si la geometría no tiene errores; una segunda solo si hay fallas.
+  if(step===1&&!inspection.report.errores.length)break;
+  onProgress('IA revisando geometría y detalles…');
+  try{
+   const images=inspection.images.map(u=>{const raw=atob(u.split(',')[1]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return new File([bytes],'vista.jpg',{type:'image/jpeg'})});
+   const limits=SAMPLE.limits?await SAMPLE.limits():null,max=limits&&limits.images?limits.images.maxCount:0;
+   const sent=images.slice(0,Math.max(0,max));
+   const candidate=await SAMPLE.json(aiReviewPrompt(q,current,inspection.report,sent.length>0),{...(sent.length?{images:sent}:{}),signal,cache:false,modelTier:'complex'});
+   if(!aiCanInspect(candidate))throw new Error('La corrección no es un diseño nuevo autónomo');
+   // Nunca sustituir una versión válida por una versión que tenga más errores.
+   const check=aiInspect(candidate,false);attempts++;
+   if(check.report.errores.length>inspection.report.errores.length||(!check.report.piezas&&inspection.report.piezas)){notice='Se descartó una corrección que empeoraba la geometría.';break}
+   reviewed=reviewed||sent.length>0;current=candidate;
+  }catch(e){if(signal.aborted)throw e;notice='Revisión IA incompleta: '+String(e.message||e);break}
+ }
+ return {plan:current,inspection,reviewed,attempts,notice};
+}
+
 function aiAssetDoc(){return `
 MODELOS SEMÁNTICOS DE ALTA CALIDAD (solo modelo3d): cuando el objeto coincide, usá el comando
 {"accion":"modelo","modelo":"vaca | arbol_frondoso | suelo | sombra","ref":"nombre_unico","zona":"Nombre","props":{"px":0,"py":0,"pz":0,"rz":0}}
@@ -1637,7 +1718,7 @@ function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const
   else if(ac==='borrar'||ac==='delete'){const id=rv(c.id);doc.objects=doc.objects.filter(o=>o.id!==id)}
   else if(ac==='capa'||ac==='layer'){const L=layers(),x=L.find(y=>y.n===c.nombre);if(x){if(c.color)x.c=c.color;if(c.tipo_linea)x.lt=c.tipo_linea}else L.push({n:String(c.nombre||'CAPA'),c:c.color||'#e6e9f2',lt:c.tipo_linea||'cont',vis:true})}
   else warn.push('Acción desconocida: '+ac)}catch(e){warn.push(String(e.message||e))}}
- sel=made.slice(-1);recompute();const errs=made.filter(id=>RT[id]&&RT[id].error).map(id=>byId(id).label+': '+RT[id].error);return {made,warn:warn.concat(errs)}}
+ const runtime=opt.preview?recompute({preview:true}):(sel=made.slice(-1),recompute(),RT);const errs=made.filter(id=>runtime[id]&&runtime[id].error).map(id=>byId(id).label+': '+runtime[id].error);return {made,warn:warn.concat(errs),...(opt.preview?{runtime}:{})}}
 let AIPLAN=null,AICTL=null;
 function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, escena 3D detallada','Nave industrial de 48 × 24 m con ejes cada 6 m en X y 8 m en Y, columnas de 400 × 400 y muro perimetral de 200 mm','Agregá 2 portones de 4 m en el muro sur y una puerta peatonal cerca de la esquina','Ubicá 6 equipos de 3 × 2 m en dos filas con pasillo central de 4 m y acotalos','Dividí la planta en zona de producción, depósito y oficinas, con nombres y superficies'];
  modal(`<h2>Asistente de IA</h2><p class="msg">Describí lo que querés dibujar. El asistente arma planos técnicos o modelos 3D detallados y editables. Revisá la propuesta antes de aplicarla. Todo queda editable y se puede deshacer.</p>
@@ -1647,12 +1728,12 @@ function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, es
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 // ¿el resultado es un modelo 3D (objeto, animal, escena) y no un plano de planta?
 function aiIs3D(plan,r){if(plan&&String(plan.modo||'').toLowerCase().startsWith('modelo'))return true;if(plan&&String(plan.modo||'').toLowerCase()==='planta')return false;const PL=new Set(['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto']);const ts=(r?r.made:[]).map(id=>byId(id)&&byId(id).type);return ts.length>0&&!ts.some(t=>PL.has(t))}
-function aiShow(plan){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan)}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
+function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
  $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p>${notes.length?'<p>'+esc(notes.join(' · '))+'</p>':''}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${String(plan.modo||'').toLowerCase().startsWith('modelo')?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
  $('aiok').onclick=()=>{let r;try{r=aiApply(AIPLAN)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;return}$('modal').classList.remove('on');if(aiIs3D(AIPLAN,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);sel=[];render();renderTree();renderProps();look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
 async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent='Escribí qué querés dibujar.';return}if(!SAMPLE){$('aio').textContent='El asistente automático funciona abriendo WebCAD desde el link de Claude. Desde acá usá “Copiar pedido para Claude”.';return}
  AICTL&&AICTL.abort();AICTL=new AbortController();const t0=performance.now();$('aio').textContent='Pensando… (puede tardar hasta un minuto)';const tick=setInterval(()=>{const e=$('aio');if(e&&/^Pensando/.test(e.textContent))e.textContent=`Pensando… ${Math.round((performance.now()-t0)/1000)} s`},1000);
- try{const plan=await SAMPLE.json(aiPrompt(q),{signal:AICTL.signal,cache:false});aiShow(plan)}catch(e){const m={not_granted:'No se dio permiso para usar Claude desde esta página.',sampling_disabled:'Claude no está disponible para esta cuenta.',rate_limited:'Demasiados pedidos seguidos. Probá en un rato.',invalid_json:'La respuesta no vino en el formato esperado. Probá de nuevo o reformulá el pedido.',cancelled:'Cancelado.',refused:'Claude no pudo responder ese pedido. Reformulalo.'}[e&&e.code]||('No se pudo completar ('+(e&&(e.code||e.message)||'error')+').');const el=$('aio');if(el)el.textContent=m}
+ try{const signal=AICTL.signal,plan=await SAMPLE.json(aiPrompt(q),{signal,cache:false,modelTier:'complex'});const quality=await aiRefineGenerated(q,plan,signal,t=>{const el=$('aio');if(el)el.textContent=t});if(!signal.aborted)aiShow(quality.plan,quality)}catch(e){const m={not_granted:'No se dio permiso para usar Claude desde esta página.',sampling_disabled:'Claude no está disponible para esta cuenta.',rate_limited:'Demasiados pedidos seguidos. Probá en un rato.',invalid_json:'La respuesta no vino en el formato esperado. Probá de nuevo o reformulá el pedido.',cancelled:'Cancelado.',refused:'Claude no pudo responder ese pedido. Reformulalo.'}[e&&e.code]||('No se pudo completar ('+(e&&(e.code||e.message)||'error')+').');const el=$('aio');if(el)el.textContent=m}
  finally{clearInterval(tick)}}
 function aiPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="aio" class="msg"></div>`,
  [['Revisar',()=>{const t=$('aip').value;let j;try{j=aiParseLoose(t)}catch{$('aio').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}aiShow(j);return false}],['Cerrar']])}
@@ -1773,7 +1854,7 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch{$('pho').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
+Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
 function libSave(){try{localStorage.setItem('webcad-lib',JSON.stringify(LIB));return true}catch{say('La biblioteca no entra en el almacenamiento del navegador: exportala y borrá elementos que no uses');return false}}
