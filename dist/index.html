@@ -1561,30 +1561,99 @@ function aiAssetExpand(c,index){
  asset.build(b,p);return out;
 }
 function aiExpandAssets(plan){
+ if(plan&&plan.schema_version!==undefined)aiCheckContract(plan);
  const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
  if(cmds.length>300)throw new Error('El plan supera los 300 comandos');
  const out=cmds.flatMap((c,i)=>{if(!c||typeof c!=='object'||Array.isArray(c))throw new Error('Comando inválido en posición '+(i+1));return ['modelo','asset'].includes(String(c.accion||c.action||'').toLowerCase())?aiAssetExpand(c,i):[c]});
  if(out.length>300)throw new Error('El modelo expandido supera las 300 piezas; dividí la escena');
  return Array.isArray(plan)?out:{...plan,comandos:out};
 }
+
+// Contrato canónico v1 generado a partir de las propiedades editables del motor.
+// Los alias antiguos siguen admitidos por el importador, no forman parte del contrato.
+function aiSchema(list=AI_TYPES){
+ const variants=list.filter(k=>Object.hasOwn(TYPES,k)).map(k=>{
+  const properties=Object.create(null);
+  for(const d of TYPES[k].P){if(['hid','ro'].includes(d.t))continue;
+   let v={type:'string'};
+   if(d.t==='num'||d.t==='int')v={type:d.t==='int'?'integer':'number'};
+   else if(d.t==='bool')v={type:'boolean'};
+   else if(d.t==='sel')v={enum:d.o.map(x=>x[0])};
+   else if(d.t==='color')v={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
+   if(k==='Organico'&&d.k==='elems')v={type:'array',minItems:1,items:{type:'object',required:['t'],properties:{t:{enum:['capsula','elipsoide','esfera','caja','mano']}}}};
+   properties[d.k]=v;
+  }
+  return {type:'object',required:['accion','tipo','ref','props'],properties:{accion:{const:'crear'},tipo:{const:k},ref:{type:'string',minLength:1},zona:{type:'string'},etiqueta:{type:'string'},props:{type:'object',properties,additionalProperties:false}},additionalProperties:false};
+ });
+ const target={type:'string',minLength:1};
+ variants.push({type:'object',required:['accion','id','props'],properties:{accion:{const:'modificar'},id:target,props:{type:'object'},etiqueta:{type:'string'}},additionalProperties:false},
+ {type:'object',required:['accion','id'],properties:{accion:{const:'borrar'},id:target},additionalProperties:false},
+ {type:'object',required:['accion','nombre'],properties:{accion:{const:'capa'},nombre:target,color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},tipo_linea:{enum:['cont','trazos','eje']}},additionalProperties:false},
+ {type:'object',required:['accion','modelo','ref','props'],properties:{accion:{const:'modelo'},modelo:{enum:Object.keys(AI_ASSETS)},ref:target,zona:{type:'string'},props:{type:'object'}},additionalProperties:false});
+ return {$schema:'https://json-schema.org/draft/2020-12/schema',title:'WebCAD AI v1',type:'object',required:['schema_version','comandos'],properties:{schema_version:{const:1},modo:{enum:['planta','modelo3d']},comandos:{type:'array',maxItems:300,items:{oneOf:variants}}}};
+}
+// Valida el subconjunto de JSON Schema usado por aiSchema, sin dependencias externas.
+function aiCheckContract(plan){
+ const schema=aiSchema();
+ function check(v,s,path){
+  const bad=m=>{throw new Error(path+': '+m)};
+  if(s.oneOf){const options=s.oneOf.filter(x=>x.properties.accion.const===v?.accion&&(!x.properties.tipo||x.properties.tipo.const===v?.tipo));if(options.length!==1)bad('acción o tipo fuera del contrato v1');return check(v,options[0],path);}
+  if(Object.hasOwn(s,'const')&&v!==s.const)bad('se esperaba '+s.const);
+  if(s.enum&&!s.enum.includes(v))bad('opción no admitida');
+  if(s.type==='object'&&(!v||typeof v!=='object'||Array.isArray(v)))bad('se esperaba objeto');
+  if(s.type==='array'&&!Array.isArray(v))bad('se esperaba lista');
+  if(s.type==='string'&&typeof v!=='string')bad('se esperaba texto');
+  if(s.type==='boolean'&&typeof v!=='boolean')bad('se esperaba booleano');
+  if(s.type==='number'&&(typeof v!=='number'||!Number.isFinite(v)))bad('se esperaba número finito');
+  if(s.type==='integer'&&!Number.isInteger(v))bad('se esperaba entero');
+  if(s.pattern&&!new RegExp(s.pattern).test(v))bad('formato inválido');
+  if(s.minLength&&v.length<s.minLength)bad('texto vacío');
+  if(s.minItems&&v.length<s.minItems)bad('lista vacía');
+  if(s.maxItems&&v.length>s.maxItems)bad('demasiados elementos');
+  if(s.type==='object'){for(const k of s.required||[])if(!Object.hasOwn(v,k))bad('falta '+k);
+   for(const k of Object.keys(v)){if(s.properties&&Object.hasOwn(s.properties,k))check(v[k],s.properties[k],path+'.'+k);else if(s.additionalProperties===false)bad('propiedad no admitida '+k);}}
+  if(s.type==='array'&&s.items)v.forEach((x,i)=>check(x,s.items,path+'['+i+']'));
+ }
+ check(plan,schema,'plan');
+}
+function aiGeometrySummary(parts,bounds,medidas){
+ const size=bounds?{ancho:bounds[3]-bounds[0],profundidad:bounds[4]-bounds[1],alto:bounds[5]-bounds[2]}:null,desviaciones=[],solapamientos=[];
+ if(size&&medidas&&typeof medidas==='object')for(const k of Object.keys(size)){const expected=medidas[k];if(typeof expected==='number'&&expected>0&&Math.abs(size[k]-expected)>Math.max(2,expected*.05))desviaciones.push({eje:k,declarado:expected,real:Math.round(size[k]*100)/100});}
+ let total=0;for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){const a=parts[i].limites,b=parts[j].limites,over=[0,1,2].map(k=>Math.min(a[k+3],b[k+3])-Math.max(a[k],b[k]));if(over.every(x=>x>0.5)){total++;if(solapamientos.length<30)solapamientos.push({a:parts[i].nombre,b:parts[j].nombre,interseccionAABB:over.map(x=>Math.round(x*100)/100)});}}
+ return {medidasReales:size,desviaciones,solapamientosAABB:solapamientos,totalSolapamientosAABB:total,nota:'AABB: posibles solapamientos, no colisiones confirmadas; la ropa, uniones y detalles pueden solaparse intencionalmente.'};
+}
 // Revisión estructural previa: no confundir un JSON válido con un modelo ejecutable.
 function aiValidate3D(plan){
- if(!plan||Array.isArray(plan)||String(plan.modo||'').toLowerCase()!=='modelo3d')return [];
- const refs=new Set(),notes=[],cmds=plan.comandos||plan.commands||[];let creates=0,solids=0;
+ if(!plan)throw new Error('Plan vacío');
+ if(Array.isArray(plan))plan={comandos:plan};
+ const photo=!!plan.objeto;
+ if(plan.schema_version!==undefined&&plan.schema_version!==1)throw new Error('Versión de contrato no soportada');
+ if(plan.schema_version!==undefined)aiCheckContract(plan);
+ if(!photo&&plan.schema_version===undefined&&String(plan.modo||'').toLowerCase()!=='modelo3d')return [];
+ if(!Array.isArray(plan.comandos||plan.commands))throw new Error('Falta la lista de comandos');
+ const refs=new Map(),notes=[],cmds=plan.comandos||plan.commands||[];let creates=0,solids=0;
  for(const [i,c] of cmds.entries()){
   const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
-  if(!['crear','create','modificar','update','borrar','delete','capa','layer'].includes(ac))throw new Error('Acción no soportada en comando '+(i+1)+': '+ac);
+  if(!['crear','create','modificar','update','borrar','delete','capa','layer','modelo','asset'].includes(ac))throw new Error('Acción no soportada en comando '+(i+1)+': '+ac);
+  if(photo&&!['crear','create'].includes(ac))throw new Error('Una reconstrucción de foto solo admite crear piezas');
+  if(ac==='modelo'||ac==='asset')continue;
+  if(['modificar','update','borrar','delete'].includes(ac)&&plan.schema_version===1){const target=refs.get(String(c.id).replace(/^@/,''))||TYPES[byId(c.id)?.type];if(!target)throw new Error('Objeto de edición inexistente: '+c.id);if(ac==='modificar'||ac==='update'){for(const k of Object.keys(c.props||{})){const d=target.P.find(x=>x.k===k);if(!d||['hid','ro'].includes(d.t))throw new Error('Propiedad de edición no admitida: '+k);}}else refs.delete(String(c.id).replace(/^@/,''));}
   if(ac!=='crear'&&ac!=='create')continue;
-  creates++;const T=TYPES[tp];if(!T||['DXF','Mesh','Lib'].includes(tp))throw new Error('Tipo 3D no disponible: '+tp);
+  creates++;const T=TYPES[tp];if(!Object.hasOwn(TYPES,tp)||!T||['DXF','Mesh','Lib'].includes(tp))throw new Error('Tipo 3D no disponible: '+tp);
   if(T.kind==='solid')solids++;
   const props=c.props||c.properties||c.propiedades||c.params||c.parametros||{};
+  if(!props||typeof props!=='object'||Array.isArray(props))throw new Error(tp+': props debe ser un objeto');
   for(const [k,v] of Object.entries(props)){
    const d=T.P.find(x=>x.k===k);if(!d)throw new Error(tp+': propiedad desconocida '+k);
    if(d.t==='num'||d.t==='int'){if(!(typeof v==='string'&&v.startsWith('='))&&!(typeof v==='number'&&Number.isFinite(v))&&!(typeof v==='string'&&v.trim()&&Number.isFinite(Number(v.replace(',','.')))))throw new Error(tp+': valor numérico inválido para '+k)}
-   if(d.t==='ref'&&v&&(!refs.has(String(v).replace(/^@/,''))&&!byId(v)))throw new Error(tp+': referencia no encontrada o todavía no creada: '+v);
+   if(d.t==='ref'&&v){const target=refs.get(String(v).replace(/^@/,''))||(!photo&&TYPES[byId(v)?.type]);if(!target)throw new Error(tp+': referencia no encontrada o todavía no creada: '+v);if(d.kind&&target.kind!==d.kind&&!(d.kind==='linea'&&target===TYPES.Linea))throw new Error(tp+': tipo de referencia incompatible para '+k);}
+   if(d.t==='sel'&&!d.o.some(x=>String(x[0])===String(v)))throw new Error(tp+': opción inválida para '+k);
+   if(d.t==='bool'&&![true,false,0,1,'true','false','no','si','sí','0','1'].includes(v))throw new Error(tp+': booleano inválido para '+k);
+   if(d.t==='hid'||d.t==='ro')throw new Error(tp+': propiedad no editable '+k);
+   if(tp==='Organico'&&k==='elems'){let e=v;if(typeof e==='string'){try{e=JSON.parse(e)}catch{throw new Error('Organico: elems no es JSON válido')}}if(!Array.isArray(e)||!e.length)throw new Error('Organico: elems debe ser una lista no vacía');}
    if(k==='color'&&!/^#[0-9a-f]{6}$/i.test(String(v)))throw new Error(tp+': color inválido');
   }
-  const ref=c.ref||c.nombre||c.name;if(ref){const key=String(ref).replace(/^@/,'');if(refs.has(key))throw new Error('Referencia repetida: '+key);refs.add(key)}
+  const ref=c.ref||c.nombre||c.name;if(ref){const key=String(ref).replace(/^@/,'');if(refs.has(key))throw new Error('Referencia repetida: '+key);refs.set(key,T)}
   if(['Dim','Texto','Linea','Zona','Grid'].includes(tp))notes.push('Hay elementos de plano en la escena: '+(c.etiqueta||tp));
  }
  if(creates&&!solids)notes.push('No se detectaron sólidos 3D; revisá si faltan volúmenes.');
@@ -1601,7 +1670,7 @@ function aiDemoScene(){return {modo:'modelo3d',explicacion:'Escena de demostraci
 // original no cambia hasta que el usuario aplica la propuesta.
 function aiCanInspect(plan){
  const cmds=plan&&(plan.comandos||plan.commands);
- return !!(plan&&String(plan.modo||'').toLowerCase()==='modelo3d'&&Array.isArray(cmds)&&cmds.length&&cmds.every(c=>{
+ return !!(plan&&(plan.objeto||String(plan.modo||'').toLowerCase()==='modelo3d')&&Array.isArray(cmds)&&cmds.length&&cmds.every(c=>{
   const a=String(c.accion||c.action||'crear').toLowerCase();
   return ['crear','create','modelo','asset'].includes(a)&&aiType(c.tipo||c.type||c.tipo_objeto)!=='Params'&&
    !Object.values(c.props||c.properties||c.propiedades||c.params||c.parametros||{}).some(v=>typeof v==='string'&&v.startsWith('='));
@@ -1626,6 +1695,7 @@ function aiInspect(plan,visual=false){
   }
   if(!parts.length)errors.push('No hay sólidos visibles válidos.');
   const report={piezas:parts.length,triangulos:triangles,limites:bounds.every(Number.isFinite)?bounds.map(x=>Math.round(x*100)/100):null,errores:[...new Set(errors)],partes:parts};
+  Object.assign(report,aiGeometrySummary(parts,report.limites,plan.medidas));
   result={report,images:visual&&parts.length?aiInspectViews(parts,r.runtime):[]};
  }finally{doc=original}
  return result;
@@ -1692,8 +1762,8 @@ Antes de devolver el JSON, comprobá todas las partes esenciales, posición rela
 function aiPrompt(req){return `Sos el asistente de WebCAD, un CAD web paramétrico parecido a FreeCAD. Primero decidí qué te piden:
 - "planta": un plano de planta o algo de un plano (ejes, muros, equipos, locales, cotas).
 - "modelo3d": cualquier otra cosa que se pueda ver en 3D: un objeto, una pieza, un animal, una persona, un vehículo, un mueble, una planta o una escena con varias cosas. En ese caso NO hagas un plano: modelalo en 3D con el mayor realismo posible, siguiendo las REGLAS 3D del final, sin cotas ni títulos salvo que los pidan.
-Respondé SOLO con un objeto JSON, sin texto alrededor:
-{"modo":"planta | modelo3d","explicacion":"2 a 4 oraciones en español con lo que hiciste y los supuestos que tomaste","zonas":["solo en modelo3d: cada objeto y sus zonas con color"],"comandos":[...]}
+Respondé SOLO con un objeto JSON en un bloque de código copiable, sin texto alrededor. Contrato v1: números y booleanos nativos, tipos y propiedades exactos, ref único en cada creación; Organico.elems es una lista JSON, no un texto escapado:
+{"schema_version":1,"modo":"planta | modelo3d","explicacion":"2 a 4 oraciones en español con lo que hiciste y los supuestos que tomaste","zonas":["solo en modelo3d: cada objeto y sus zonas con color"],"comandos":[...]}
 REGLAS PARA "planta":
 Cada comando es uno de:
 {"accion":"crear","ref":"nombre_corto","tipo":"<Tipo>","etiqueta":"Nombre visible","props":{...}}
@@ -1720,10 +1790,11 @@ ${rules3D()}
 ${aiAssetDoc()}`}
 // nombre de tipo tal como lo escriba cualquier IA (Claude, ChatGPT, Gemini): en inglés o en español, con o sin mayúsculas
 const AI_TALIAS={cubo:'Box',caja:'Box',prisma:'Box',cilindro:'Cylinder',cono:'Cone',esfera:'Sphere',elipsoide:'Ellipsoid',toroide:'Torus',toro:'Torus',croquis:'Sketch',boceto:'Sketch',extrusion:'Pad',vaciado:'Pocket',revolucion:'Revolution',booleana:'Boolean',booleano:'Boolean',matriz:'Array',polar:'Polar',simetria:'Mirror',muro:'Wall',linea:'Linea',cota:'Dim',texto:'Texto',zona:'Zona',equipo:'Equipo',ejes:'Grid',columnas:'Columns',abertura:'Opening'};
-function aiType(t){if(!t)return '';t=String(t).trim();if(TYPES[t])return t;const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();for(const n of Object.keys(TYPES))if(n.toLowerCase()===k)return n;return AI_TALIAS[k]||t}
+function aiType(t){if(!t)return '';t=String(t).trim();if(Object.hasOwn(TYPES,t))return t;const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();for(const n of Object.keys(TYPES))if(n.toLowerCase()===k)return n;return Object.hasOwn(AI_TALIAS,k)?AI_TALIAS[k]:t}
 // lee el JSON de una respuesta pegada: con bloque de código, texto alrededor, comas de más o comentarios
 function aiParseLoose(t){
  // Conservar primero cualquier JSON válido: no alterar entidades o escapes que sean datos.
+ if(String(t??'').length>2000000)throw new Error('Respuesta demasiado grande (máximo 2 MB)');
  t=String(t??'').replace(/^\uFEFF/,'').trim();
  // Markdown copiado como texto: ChatGPT puede exportar la sangría como &#x20;
  // y un salto de línea duro como una barra invertida al final de cada línea.
@@ -1743,16 +1814,33 @@ function aiParseLoose(t){
   if(c===','&&/^\s*[}\]]/.test(out.slice(i+1)))continue;
   clean+=c;
  }return clean};
- let error;for(const s of new Set([t,extract(t),deMarkdown(t),extract(deMarkdown(t))])){
-  try{return JSON.parse(s)}catch(e){error=e}
-  try{return JSON.parse(tidy(s))}catch(e){error=e}
+ // Primero JSON estricto, incluso si viene serializado como una cadena JSON.
+ const read=s=>{let v=JSON.parse(s);for(let i=0;i<2&&typeof v==='string';i++)v=JSON.parse(v);if(!v||typeof v!=='object')throw new Error('Se esperaba un objeto o una lista JSON');return v};
+ let error;
+ const strict=[t,extract(t)];for(const s of new Set(strict)){try{return read(s)}catch(e){error=e}}
+ const markdown=deMarkdown(t),clean=[...new Set([markdown,extract(markdown)])];
+ for(const s of clean){try{return read(s)}catch(e){error=e}}
+ for(const s of new Set([...strict,...clean])){try{return read(tidy(s))}catch(e){error=e}}
+ // Solo revertir una capa de escape Markdown cuando hay dos señales independientes
+ // del copiado y TODAS las secuencias de barras están duplicadas. No adivinar
+ // comillas, cadenas truncadas ni mezclar escapes normales con duplicados.
+ if(/&#x20;|&#32;|&nbsp;|&#xA0;|&#160;/i.test(t)&&/\\\r?\n/.test(t)){
+  const candidates=[];
+  for(const s of clean){const runs=s.match(/\\+/g)||[];if(!runs.length||runs.some(r=>r.length%2))continue;
+   try{const v=read(s.replace(/\\\\/g,'\\')),cs=Array.isArray(v)?v:v.comandos||v.commands;
+    if(!Array.isArray(cs))continue;
+    for(const c of cs){const p=c.props||c.properties||c.propiedades||{};if(typeof p.elems==='string'&&!Array.isArray(JSON.parse(p.elems)))throw new Error('Esqueleto inválido')}
+    candidates.push(v);
+   }catch(e){error=e}
+  }
+  const unique=new Map(candidates.map(v=>[JSON.stringify(v),v]));if(unique.size===1)return unique.values().next().value;if(unique.size>1)throw new Error('Respuesta ambigua; copiá el bloque JSON original');
  }
  throw new Error(error?.message||'sin JSON');
 }
 // zona del objeto → capa de WebCAD (se crea si no existe, con el color de la zona)
 function aiLayer(name,color){name=String(name).trim().slice(0,60);if(!name)return '0';const L=layers();if(!L.some(x=>x.n===name))L.push({n:name,c:/^#[0-9a-f]{6}$/i.test(color||'')?color:'#e6e9f2',lt:'cont',vis:true});return name}
 function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
- if(!opt.noSnap){undo.push(snap());redo.length=0}const refs={},made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
+ if(!opt.noSnap){undo.push(snap());redo.length=0}const refs=Object.create(null),made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
    for(const [k,v] of Object.entries(c.props||c.properties||c.propiedades||c.params||c.parametros||{})){const d=T.P.find(x=>x.k===k);if(!d){warn.push(`${tp}: propiedad “${k}” ignorada`);continue}let val=rv(v);if(d.t==='ref'&&typeof val==='string'&&refs[val.replace(/^@/,'')])val=refs[val.replace(/^@/,'')];if((d.t==='num'||d.t==='int')&&typeof val==='string'&&!val.startsWith('='))val=parseFloat(val.replace(',','.'));if(d.t==='bool')val=!(val===false||val===0||/^(false|no|0)$/i.test(String(val)));if(d.t==='area'&&val&&typeof val==='object')val=JSON.stringify(val);p[k]=val}
@@ -1801,6 +1889,7 @@ ${info?'Qué es, según el usuario: '+info+'.':''} ${known?'Medida conocida: '+k
 
 COMPLETÁ ESTA PLANTILLA EN ORDEN (primero observar y medir, al final construir). Respondé SOLO con el objeto JSON, sin texto alrededor:
 {
+ "schema_version": 1,
  "objeto": {"nombre": "", "tipo": "envase | pieza mecánica | equipo | mueble | parte del cuerpo | orgánico | otro", "material": "", "terminacion": "mate | satinado | brillante | metálico | translúcido"},
  "fotos": [{"foto": 1, "vista": "", "se_ve": "qué partes se ven y qué medís en esta foto"}],
  "medidas": {"alto": 0, "ancho": 0, "profundidad": 0, "referencia": "cómo escalaste"},
@@ -1810,6 +1899,7 @@ COMPLETÁ ESTA PLANTILLA EN ORDEN (primero observar y medir, al final construir)
  "explicacion": "2 a 4 oraciones en español: qué es, cómo lo armaste y qué supusiste",
  "comandos": [{"accion": "crear", "ref": "nombre_corto", "tipo": "<Tipo>", "zona": "la zona a la que pertenece", "etiqueta": "Nombre de la pieza", "props": {…}}]
 }
+CONTRATO v1: enviá JSON en un bloque de código copiable. Para Organico, elems debe ser una lista JSON, no un texto con JSON escapado.
 REGLAS DE MEDICIÓN
 - Milímetros y grados. Z hacia arriba. El objeto apoya en z=0 (o su base, por ejemplo la muñeca, queda cerca de z=0), centrado en x=0, y=0, con su frente mirando hacia −Y. Si en la foto está parado (una mano levantada), respetá esa postura.
 - En "zonas", recorré cada parte de abajo hacia arriba y anotá en "silueta" cada cambio de ancho ([altura, ancho] en mm). Usá varias fotos para el fondo, los costados y la parte de arriba, y verificá que las medidas coincidan entre fotos.
@@ -1819,7 +1909,7 @@ ${rules3D()}
 ${refine?'Plantilla anterior (corregila y devolvela completa):\n'+JSON.stringify(refine.plan).slice(0,60000):''}
 Tipos disponibles (propiedad=tipo (valor por defecto)):
 ${aiTypesDoc(PHOTO_TYPES)}`}
-function phReset(){PH={files:[],views:[],plan:null,made:[],shot:null,shotURL:null,info:'',known:'',fine:PH.fine}}
+function phReset(){PH.report=null;PH={files:[],views:[],plan:null,made:[],shot:null,shotURL:null,info:'',known:'',fine:PH.fine}}
 const PH_COW="[{\"t\":\"elipsoide\",\"c\":[0,0,1050],\"r\":[800,330,380]},{\"t\":\"elipsoide\",\"c\":[560,0,1010],\"r\":[380,290,380]},{\"t\":\"elipsoide\",\"c\":[-600,0,1080],\"r\":[380,320,360]},{\"t\":\"elipsoide\",\"c\":[0,0,880],\"r\":[620,310,240]},{\"t\":\"capsula\",\"a\":[650,0,1100],\"b\":[950,0,1230],\"r\":[250,180]},{\"t\":\"capsula\",\"a\":[960,0,1240],\"b\":[1260,0,1060],\"r\":[150,110]},{\"t\":\"elipsoide\",\"c\":[1290,0,1030],\"r\":[110,100,90]},{\"t\":\"elipsoide\",\"c\":[-350,0,700],\"r\":[170,140,110]},{\"t\":\"capsula\",\"a\":[-960,0,1250],\"b\":[-1010,0,700],\"r\":[35,22]},{\"t\":\"capsula\",\"a\":[560,-170,900],\"b\":[570,-180,470],\"r\":[115,72]},{\"t\":\"capsula\",\"a\":[570,-180,470],\"b\":[580,-180,70],\"r\":[66,56]},{\"t\":\"capsula\",\"a\":[-620,-175,960],\"b\":[-560,-190,520],\"r\":[175,82]},{\"t\":\"capsula\",\"a\":[-560,-190,520],\"b\":[-600,-190,70],\"r\":[66,56]},{\"t\":\"elipsoide\",\"c\":[1000,-170,1250],\"r\":[40,110,70],\"rot\":[-20,0,0]},{\"t\":\"capsula\",\"a\":[560,170,900],\"b\":[570,180,470],\"r\":[115,72]},{\"t\":\"capsula\",\"a\":[570,180,470],\"b\":[580,180,70],\"r\":[66,56]},{\"t\":\"capsula\",\"a\":[-620,175,960],\"b\":[-560,190,520],\"r\":[175,82]},{\"t\":\"capsula\",\"a\":[-560,190,520],\"b\":[-600,190,70],\"r\":[66,56]},{\"t\":\"elipsoide\",\"c\":[1000,170,1250],\"r\":[40,110,70],\"rot\":[20,0,0]}]";
 function rules3D(){return `REGLAS DE CONSTRUCCIÓN (cómo funciona WebCAD)
 - Cada comando lleva "zona": WebCAD crea una capa por zona, así se pueden ocultar o bloquear por separado. Los textos van a la capa de textos automáticamente.
@@ -1861,13 +1951,15 @@ async function phCall(input,images,out){AICTL&&AICTL.abort();AICTL=new AbortCont
  try{return await SAMPLE.json(input,{images,signal:AICTL.signal,cache:false,modelTier:PH.fine?'complex':'default'})}finally{clearInterval(tick)}}
 async function phRun(){phRead();const o=$('pho');if(!PH.files.length){o.textContent='Elegí al menos una foto del objeto.';return}if(!SAMPLE){o.textContent='Desde esta vista usá “Compartir con una IA” o “Copiar pedido”.';return}
  try{const plan=await phCall(photoPrompt(PH.info,PH.known),PH.files,'pho');phShow(plan,false)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
-function phShow(plan,refine){PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
+function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
  o.innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>${refine?'Corrección propuesta':'Propuesta'}</b><p style="margin:6px 0"></p><p style="margin:0" class="phm"></p><p style="margin:6px 0 0"><b>${cmds.length}</b> piezas y operaciones${Array.isArray(plan.zonas)?` · <b>${plan.zonas.length}</b> zonas (una capa cada una)`:''}${Array.isArray(plan.textos)&&plan.textos.length?` · <b>${plan.textos.length}</b> textos`:''}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="phok">${refine?'Reemplazar el modelo':'Crear en 3D'}</button><button type="button" class="btn g" id="phno">Descartar</button></div></div>`;
  o.querySelector('p').textContent=String(plan.explicacion||'');{const m=plan.medidas;o.querySelector('.phm').textContent=!m?'':typeof m==='string'?'Medidas: '+m:`Medidas: ${m.alto||'?'} alto × ${m.ancho||'?'} ancho × ${m.profundidad||'?'} prof. mm${m.referencia?' ('+m.referencia+')':''}`}
  $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
-function phApply(plan,replace){let r;try{const prefix=String(plan&&plan.objeto&&plan.objeto.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
- PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
+function phApply(plan,replace){let r;try{aiValidate3D(aiExpandAssets(plan));const prefix=String(plan&&plan.objeto&&plan.objeto.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
+ PH.made=r.made;const parts=[],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of r.made){const o=byId(id),g=RT[id];if(!o?.vis||!g?.polys?.length||g.error)continue;const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite))continue;parts.push({nombre:o.label,limites:bb});for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3]);}}
+ PH.report=aiGeometrySummary(parts,parts.length?bounds:null,plan.medidas);if(PH.report.medidasReales){log('Informe de foto a 3D: '+JSON.stringify(PH.report),1);}
+ $('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
  log('De foto a 3D: '+r.made.length+' objetos'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`De foto a 3D: ${r.made.length} piezas creadas`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:'')+' · podés compararlo con la foto y corregirlo');
  if(THREE&&PH.files.length)setTimeout(phCompare,1000);return r}
 // captura del visor tal como se ve
@@ -1899,7 +1991,7 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch(e){$('pho').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
+Object.assign(App,{_ia:{schema:aiSchema,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
 function libSave(){try{localStorage.setItem('webcad-lib',JSON.stringify(LIB));return true}catch{say('La biblioteca no entra en el almacenamiento del navegador: exportala y borrá elementos que no uses');return false}}
