@@ -34,7 +34,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','xclip','selbox','selfence','selfence','selmulti','selmulti','selall','selinv','selnone','lock','unlockall','photo3d','ellip','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','xclip','selbox','selfence','selfence','selmulti','selmulti','selall','selinv','selnone','lock','unlockall','photo3d','ellip','organic','label3d','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
@@ -138,7 +138,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const t=A.add('Texto',{s:'X',x:0,y:0,layer:'TEXTOS'});eq(A.bloqueado(t),false,'texto libre');A.bloquearCapa('TEXTOS',true);eq(A.bloqueado(t),true,'bloqueado por su capa');if(A.todo().includes(t))throw new Error('Ctrl+A tomó un objeto de capa bloqueada');A.bloquearCapa('TEXTOS',false);eq(A.bloqueado(t),false,'capa desbloqueada');
   frames(2)});
  await run('de foto a 3D',()=>{const A=globalThis.App,F=A.fotoA3D,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
-  const pr=F.prompt('Termo de acero','alto total 300 mm');for(const k of ['plane="XZ"','axis="v"','alto total 300 mm','Termo de acero','"comandos"','Revolution','Boolean','"analisis"','Ellipsoid','COLOR OBLIGATORIO'])if(!pr.includes(k))throw new Error('al pedido le falta: '+k);
+  const pr=F.prompt('Termo de acero','alto total 300 mm');for(const k of ['plane="XZ"','axis="v"','alto total 300 mm','Termo de acero','"comandos"','Revolution','Boolean','"zonas"','"articulaciones"','"textos"','Organico','Rotulo','COLOR Y TERMINACIÓN','"capsula"'])if(!pr.includes(k))throw new Error('al pedido le falta: '+k);
   // un plan como el que devolvería Claude: cuerpo de revolución, tapa, manija con agujero
   const plan={explicacion:'Termo',medidas:'90 × 90 × 300 mm',comandos:[
    {accion:'crear',ref:'perfil',tipo:'Sketch',etiqueta:'Perfil del cuerpo',props:{plane:'XZ',prof:'pts',pts:'0,0; 45,0; 45,250; 35,270; 0,270'}},
@@ -157,6 +157,13 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   // respuestas al estilo de ChatGPT o Gemini: bloque de código, texto alrededor, coma de más, tipos en español, props como "properties", referencias sin @
   const P=A._ia.parse('Acá tenés el modelo:\n```json\n{"comandos":[{"accion":"create","ref":"base","type":"cilindro","properties":{"radius":"30","height":"80","color":"#ffffff"}},{"tipo":"Esfera","ref":"bola","props":{"radius":15,"pz":80}},{"accion":"crear","tipo":"Booleana","props":{"op":"fuse","a":"base","b":"@bola"}},],}\n```\nEspero que sirva.');
   const m3=F.aplicar(P);eq(m3.length,3,'respuesta de otra IA aplicada');eq(A.get(m3[0]).type,'Cylinder','tipo en español');eq(A.get(m3[0]).p.radius,30,'número escrito como texto');eq(A.get(m3[2]).p.a,m3[0],'referencia sin @');eq(A.get(m3[2]).p.b,m3[1],'referencia con @');
+  // plantilla completa: zonas → capas con el nombre del objeto, esqueleto orgánico como lista, rótulo en la capa de textos
+  const mano={objeto:{nombre:'Mano'},zonas:[{zona:'Palma',color:'#d9a38a'},{zona:'Uñas',color:'#f0d6cc'}],textos:[{texto:'WEBCAD'}],comandos:[
+   {accion:'crear',ref:'piel',tipo:'Organico',zona:'Palma',etiqueta:'Piel de la mano',props:{elems:[{t:'caja',c:[0,0,50],s:[80,22,84],r:12},{t:'capsula',a:[-26,0,100],b:[-28,0,170],r:[9,7]}],suave:5,res:40,color:'#d9a38a',acab:'satin'}},
+   {accion:'crear',tipo:'Ellipsoid',zona:'Uñas',etiqueta:'Uña del índice',props:{a:6,b:2,c:7,px:-28,py:-6,pz:165,color:'#f0d6cc',acab:'brillo'}},
+   {accion:'crear',tipo:'Rotulo',etiqueta:'Marca',props:{texto:'WEBCAD',h:6,py:-12,pz:40}}]};
+  const mm=F.aplicar(mano);eq(mm.length,3,'mano aplicada');eq(A.get(mm[0]).p.layer,'Mano · Palma','zona → capa');eq(A.get(mm[1]).p.layer,'Mano · Uñas','capa de uñas');eq(A.get(mm[2]).p.layer,'Mano · Textos','rótulo en la capa de textos');
+  eq(typeof A.get(mm[0]).p.elems,'string','el esqueleto queda como texto editable');eq(JSON.parse(A.get(mm[0]).p.elems).length,2,'esqueleto completo');eq(A.get(mm[0]).p.acab,'satin','terminación');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);

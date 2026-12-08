@@ -73,5 +73,42 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
  const FS=W.FS,i='webcad_in.dwg',o='webcad_out.dxf',rm=f=>{try{if(FS.analyzePath(f,false).exists)FS.unlink(f)}catch(_){}};
  try{rm(o);FS.writeFile(i,u8);const code=W.dwg_write_dxf(i,o)|0;let out=null;try{if(FS.analyzePath(o,false).exists)out=FS.readFile(o)}catch(_){}
   return {out:out&&out.length?out:null,code}}finally{rm(i);rm(o)}}
-G.Core={dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* Orgánico: piel continua a partir de un esqueleto (superficie implícita, como el modelado por metaballs / SDF).
+   Cada elemento da una distancia con signo; se funden con una mínima suave y la piel se extrae con surface nets. */
+function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
+ // R = Rz·Ry·Rx (como la ubicación de WebCAD); se usa transpuesta para pasar al sistema local
+ return [cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx, sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx, -sy,cy*sx,cy*cx]}
+function orgElems(E){const out=[];for(const e of (Array.isArray(E)?E:[]).slice(0,200)){const t=String(e.t||e.tipo||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),num=v=>+v||0,v3=v=>Array.isArray(v)?[num(v[0]),num(v[1]),num(v[2])]:[0,0,0],sub=!!(e.resta||e.restar);
+  if(t.startsWith('caps')){const a=v3(e.a),b=v3(e.b),r=Array.isArray(e.r)?e.r:[e.r,e.r2??e.r],r1=Math.max(.1,num(r[0])),r2=Math.max(.1,num(r[1]??r[0]));out.push({k:0,a,b,r1,r2,sub})}
+  else if(t.startsWith('elip')){const r=v3(e.r).map(v=>Math.max(.1,v));out.push({k:1,c:v3(e.c),r,R:orgRot(e.rot),sub})}
+  else if(t.startsWith('esf')||t.startsWith('sph')){out.push({k:1,c:v3(e.c),r:[1,1,1].map(()=>Math.max(.1,num(Array.isArray(e.r)?e.r[0]:e.r))),R:null,sub})}
+  else if(t.startsWith('caja')||t.startsWith('box')){out.push({k:2,c:v3(e.c),h:v3(e.s).map(v=>Math.max(.1,v)/2),rr:Math.max(0,num(e.r)),R:orgRot(e.rot),sub})}}
+ return out}
+function orgBounds(E){let lo=[1e18,1e18,1e18],hi=[-1e18,-1e18,-1e18];const add=(p,m)=>{for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]-m);hi[i]=Math.max(hi[i],p[i]+m)}};
+ for(const e of E){if(e.k===0){add(e.a,e.r1);add(e.b,e.r2)}else if(e.k===1)add(e.c,Math.max(...e.r));else add(e.c,Math.hypot(...e.h)+e.rr)}return [lo,hi]}
+function orgSDF(E,blend){const k=Math.max(1e-6,blend);
+ const loc=(x,y,z,c,R)=>{const dx=x-c[0],dy=y-c[1],dz=z-c[2];return R?[R[0]*dx+R[3]*dy+R[6]*dz,R[1]*dx+R[4]*dy+R[7]*dz,R[2]*dx+R[5]*dy+R[8]*dz]:[dx,dy,dz]};
+ const one=(e,x,y,z)=>{if(e.k===0){const ax=e.b[0]-e.a[0],ay=e.b[1]-e.a[1],az=e.b[2]-e.a[2],L2=ax*ax+ay*ay+az*az,px=x-e.a[0],py=y-e.a[1],pz=z-e.a[2];let t=L2>0?(px*ax+py*ay+pz*az)/L2:0;t=t<0?0:t>1?1:t;return Math.hypot(px-ax*t,py-ay*t,pz-az*t)-(e.r1+(e.r2-e.r1)*t)}
+  if(e.k===1){const p=loc(x,y,z,e.c,e.R),r=e.r,k0=Math.hypot(p[0]/r[0],p[1]/r[1],p[2]/r[2]),k1=Math.hypot(p[0]/(r[0]*r[0]),p[1]/(r[1]*r[1]),p[2]/(r[2]*r[2]));return k1>0?k0*(k0-1)/k1:-Math.min(...r)}
+  const p=loc(x,y,z,e.c,e.R),qx=Math.abs(p[0])-e.h[0]+e.rr,qy=Math.abs(p[1])-e.h[1]+e.rr,qz=Math.abs(p[2])-e.h[2]+e.rr;return Math.hypot(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-e.rr};
+ const smin=(a,b)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25},smax=(a,b)=>-smin(-a,-b);
+ return (x,y,z)=>{let d=1e9,any=false;for(const e of E){if(e.sub)continue;const v=one(e,x,y,z);d=any?smin(d,v):v;any=true}for(const e of E)if(e.sub)d=smax(d,-one(e,x,y,z));return d}}
+function organic(elems,blend=6,res=72){const E=orgElems(elems);if(!E.some(e=>!e.sub))throw new Error('El esqueleto no tiene elementos (capsula, elipsoide, esfera o caja)');
+ res=Math.max(16,Math.min(140,res|0||72));blend=Math.max(.01,+blend||0);const f=orgSDF(E,blend),[lo,hi]=orgBounds(E.filter(e=>!e.sub)),size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]),h=size/res,pad=2*h+blend;
+ const o=[lo[0]-pad,lo[1]-pad,lo[2]-pad],n=[0,1,2].map(i=>Math.ceil((hi[i]-lo[i]+2*pad)/h)+1);if(n[0]*n[1]*n[2]>4.5e6)throw new Error('Demasiado detalle: bajá “Detalle (celdas)”');
+ const [nx,ny,nz]=n,V=new Float32Array(nx*ny*nz),id=(i,j,k)=>i+nx*(j+ny*k);for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)V[id(i,j,k)]=f(o[0]+i*h,o[1]+j*h,o[2]+k*h);
+ // un vértice por celda que corta la superficie: promedio de los cruces de sus 12 aristas
+ const CI=new Int32Array((nx-1)*(ny-1)*(nz-1)).fill(-1),ci=(i,j,k)=>i+(nx-1)*(j+(ny-1)*k),P=[],C8=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],ED=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+ for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=C8.map(c=>V[id(i+c[0],j+c[1],k+c[2])]);let m=0;for(let q=0;q<8;q++)if(v[q]<0)m|=1<<q;if(m===0||m===255)continue;
+  let sx=0,sy=0,sz=0,c=0;for(const [a,b] of ED){if((v[a]<0)===(v[b]<0))continue;const t=v[a]/(v[a]-v[b]),A=C8[a],B=C8[b];sx+=A[0]+(B[0]-A[0])*t;sy+=A[1]+(B[1]-A[1])*t;sz+=A[2]+(B[2]-A[2])*t;c++}
+  CI[ci(i,j,k)]=P.length;P.push([o[0]+(i+sx/c)*h,o[1]+(j+sy/c)*h,o[2]+(k+sz/c)*h])}
+ // normales suaves desde el gradiente de la distancia
+ const e=h*.5,N=P.map(p=>{const gx=f(p[0]+e,p[1],p[2])-f(p[0]-e,p[1],p[2]),gy=f(p[0],p[1]+e,p[2])-f(p[0],p[1]-e,p[2]),gz=f(p[0],p[1],p[2]+e)-f(p[0],p[1],p[2]-e),L=Math.hypot(gx,gy,gz)||1;return [gx/L,gy/L,gz/L]});
+ const polys=[],tri=(a,b,c)=>{const p=mkPoly([P[a],P[b],P[c]]);if(p){p.vn=[N[a],N[b],N[c]];polys.push(p)}},quad=(a,b,c,d,flip)=>{if(a<0||b<0||c<0||d<0)return;if(flip){tri(a,d,c);tri(a,c,b)}else{tri(a,b,c);tri(a,c,d)}};
+ // una cara por cada arista de la grilla que cruza la superficie, uniendo las 4 celdas que la comparten
+ for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i+1,j,k)];if((a<0)===(b<0))continue;quad(CI[ci(i,j-1,k-1)],CI[ci(i,j,k-1)],CI[ci(i,j,k)],CI[ci(i,j-1,k)],!(a<0))}
+ for(let k=1;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j+1,k)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j,k-1)],CI[ci(i-1,j,k)],CI[ci(i,j,k)],CI[ci(i,j,k-1)],!(a<0))}
+ for(let k=0;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j,k+1)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j-1,k)],CI[ci(i,j-1,k)],CI[ci(i,j,k)],CI[ci(i-1,j,k)],!(a<0))}
+ if(!polys.length)throw new Error('El esqueleto no generó superficie');return polys}
+G.Core={organic,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

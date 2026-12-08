@@ -5,7 +5,7 @@ function need(x,msg){if(!x){say(msg);throw 0}return x}
 function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!=='linep'&&k!=='rectp'&&k!=='to3d'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
  case 'box':return add('Box',{length:20,width:20,height:20});
  case 'cyl':return add('Cylinder',{radius:8,height:20});
- case 'sph':return add('Sphere',{radius:10});case 'ellip':return add('Ellipsoid',{a:20,b:10,c:8});
+ case 'sph':return add('Sphere',{radius:10});case 'ellip':return add('Ellipsoid',{a:20,b:10,c:8});case 'organic':return add('Organico',{});case 'label3d':return add('Rotulo',{texto:'TEXTO',h:10});
  case 'cone':return add('Cone',{r1:10,r2:0,height:20});
  case 'torus':return add('Torus',{R:15,r:4});
  case 'sketch':{const d=selOf('dxf')[0];if(d)return add('Sketch',{prof:'dxf',dxf:d.id,loop:-1,px:d.p.px,py:d.p.py,pz:d.p.pz,rx:d.p.rx,ry:d.p.ry,rz:d.p.rz});return add('Sketch',{prof:'rect',a:20,b:10})}

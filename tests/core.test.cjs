@@ -71,5 +71,13 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
 { // elipsoide: esfera unitaria escalada en tres ejes; volumen ≈ 4/3·π·a·b·c (la malla queda apenas por debajo)
  const e=C.xform(C.sphere(1,48,24),[30,0,0,0,0,20,0,0,0,0,10,0,0,0,0,1]),v=C.volume(e),ref=4/3*Math.PI*30*20*10;t('elipsoide: volumen',v>ref*.97&&v<ref*1.001);
 }
+{ // orgánico: una esfera implícita de radio 20 da ≈ su volumen real; dos cápsulas fundidas quedan cerradas y unidas
+ const s=C.organic([{t:'esfera',c:[0,0,0],r:20}],1,48),v=C.volume(s),ref=4/3*Math.PI*8000;t('orgánico: volumen de una esfera',Math.abs(v-ref)/ref<.04);
+ t('orgánico: normales suaves',s.every(p=>p.vn&&p.vn.length===3));
+ const d=C.organic([{t:'capsula',a:[0,0,0],b:[0,0,60],r:[10,8]},{t:'capsula',a:[0,0,60],b:[30,0,80],r:[8,6]}],6,60),b=C.bbox(d);
+ t('orgánico: dedo de dos falanges',C.volume(d)>0&&b[5]>75&&b[3]>30);
+ const x=C.xform(s,[1,0,0,0,0,1,0,0,0,0,1,0,100,0,0,1]);t('orgánico: conserva normales al ubicarlo',x.every(p=>p.vn));
+ let err='';try{C.organic([],5,40)}catch(e){err=e.message}t('orgánico: avisa si no hay esqueleto',/no tiene elementos/.test(err));
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

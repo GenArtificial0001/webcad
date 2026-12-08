@@ -12,14 +12,24 @@ if(THREE){
  requestAnimationFrame(function loop(){requestAnimationFrame(loop);try{if(ANIM)stepAnim();if(HL&&HL.children.length){const now=performance.now();for(const G of HL.children){const t=(now-G.userData.t0)/1000;const k=t<2.5?1+0.35*Math.sin(t*8):1;G.children[0].scale.setScalar(k)}}controls.update();clipFit();renderer.render(scene,camera);updHook()}catch(err){reportErr(err,'dibujo')}});
 }
 const SEL=0x1cad1c;
-function meshOf(polys,id,on,colr){const pos=[],nor=[];for(const p of polys){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);for(let k=0;k<3;k++)nor.push(...p.n)}}
+const ACAB={mate:{roughness:.92,metalness:0},satin:{roughness:.55,metalness:.08},brillo:{roughness:.18,metalness:.04},metal:{roughness:.3,metalness:.85},trans:{roughness:.25,metalness:0,transparent:true,opacity:.55,depthWrite:false}};
+function meshOf(polys,id,on,colr,acab){const pos=[],nor=[];let smooth=false;for(const p of polys){const a=p.v[0],vn=p.vn;if(vn)smooth=true;for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);if(vn)nor.push(...vn[0],...vn[i],...vn[i+1]);else for(let k=0;k<3;k++)nor.push(...p.n)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?new THREE.Color(colr||0xcfd4dc).lerp(new THREE.Color(SEL),.45):(colr||0xcfd4dc),metalness:.08,roughness:.55,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
- const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?new THREE.Color(colr||0xcfd4dc).lerp(new THREE.Color(SEL),.45):(colr||0xcfd4dc),metalness:.08,roughness:.55,...(ACAB[acab]||{}),polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
+ const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,smooth?60:24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
+// Rótulo 3D: el texto se dibuja en un lienzo y se pega a una lámina vertical que mira a −Y (se curva si tiene radio)
+function labelObj(r,o,on){const L=r.label,lines=(L.text||' ').split(/\n/).slice(0,8),fs=96,pad=fs*.25,cv=document.createElement('canvas'),g=cv.getContext('2d'),font=`${L.bold?'700':'500'} ${fs}px Inter, Arial, sans-serif`;g.font=font;
+ const tw=Math.max(1,...lines.map(s=>+g.measureText(s).width||fs*s.length*.6));cv.width=Math.min(4096,Math.ceil(tw+pad*2));cv.height=Math.min(2048,Math.ceil(lines.length*fs*1.15+pad*2));
+ g.font=font;if(L.bg){g.fillStyle=L.bg;g.fillRect(0,0,cv.width,cv.height)}g.fillStyle=on?'#1cad1c':L.color;g.textBaseline='middle';g.textAlign='center';lines.forEach((s,i)=>g.fillText(s,cv.width/2,pad+fs*1.15*(i+.5)));
+ const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;
+ const hh=L.h*(lines.length*1.15+.5),ww=hh*cv.width/cv.height,seg=L.R>0?Math.max(2,Math.ceil(ww/L.R/.08)):1,geo=new THREE.PlaneGeometry(ww,hh,seg,1),pa=geo.attributes.position;
+ for(let i=0;i<pa.count;i++){const x=pa.getX(i),y=pa.getY(i);let X=x,Y=0;if(L.R>0){const a=x/L.R;X=L.R*Math.sin(a);Y=L.R*(1-Math.cos(a))}pa.setXYZ(i,X,Y,y)}geo.computeVertexNormals();
+ const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.userData.id=o.id;m.renderOrder=3;
+ const G=new THREE.Group();G.add(m);G.matrixAutoUpdate=false;G.matrix.copy(r.M);return G}
 function render(){if(!THREE)return;try{render0();lockFade()}finally{afterRender()}}
 function render0(){for(const c of [...group.children]){group.remove(c);if(!c.userData.keep)dispose(c)}for(const [k,c] of DXFR)if(!doc.objects.some(o=>o.type==='DXF'&&o.p.blob===k)){dispose(c.G);DXFR.delete(k)}
  for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const on=sel.includes(o.id);if(r.ann)group.add(annObj(r,o,on));
-  if(r.polys)group.add(meshOf(r.polys,o.id,on,o.p.color));
+  if(r.label)group.add(labelObj(r,o,on));if(r.polys)group.add(meshOf(r.polys,o.id,on,o.p.color,o.p.acab));
   else if(r.shapes){const G=new THREE.Group();for(const s of r.shapes)for(const L of [s.outer,...s.holes]){const g=new THREE.BufferGeometry().setFromPoints(L.map(q=>new THREE.Vector3(q[0],q[1],0)));const l=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:on?SEL:0x8cf0a8}));l.userData.id=o.id;G.add(l)}G.matrixAutoUpdate=false;G.matrix.copy(r.M);group.add(G)}
   else if(r.lib){const G=new THREE.Group();for(const pt of r.lib){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(pt.pos,3));const l=new THREE.LineSegments(bg,new THREE.LineBasicMaterial({color:on?SEL:rgb01(pt.c)}));l.userData.id=o.id;G.add(l)}G.matrixAutoUpdate=false;G.matrix.copy(r.M);group.add(G)}
   else if(r.dxf){const c=dxfObj(o.p.blob,r.dxf),H=hidSet(o);for(const [li,arr] of c.by){const v=!H.has(r.dxf.lnames[li].n);for(const x of arr){x.visible=v;x.userData.id=o.id}}

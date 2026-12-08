@@ -22,7 +22,7 @@ function xfAffected(S){const A=new Set(S);let ch=true;while(ch){ch=false;for(con
 /* --- cómo cambia cada tipo de objeto --- */
 const XLEN={Box:['length','width','height'],Cylinder:['radius','height'],Sphere:['radius'],Cone:['r1','r2','height'],Torus:['R','r'],Mesh:['scale'],Lib:['scale'],DXF:['scale'],
  Equipo:['w','d','h','clear'],Wall:['t','h'],Volumen:['h'],Grid:['ext','bub'],Columns:['w','d','h'],Opening:['at','width','height','sill'],Dim:['off','h','z'],Texto:['h','z'],Zona:['h','z'],Linea:['z'],
- Pad:['length'],Pocket:['depth'],Sketch:['a','b','cx','cy','fil','cha'],Array:['dz'],Polar:['cz']};
+ Pad:['length'],Pocket:['depth'],Sketch:['a','b','cx','cy','fil','cha'],Rotulo:['h','curva'],Organico:['suave'],Ellipsoid:['a','b','c'],Array:['dz'],Polar:['cz']};
 const isExpr=v=>typeof v==='string'&&v.trim().startsWith('=');
 function xfObj(o,X,W){const p=o.p,T=TYPES[o.type];if(!T)return;const lbl=o.label||o.id,expr=ks=>{const e=ks.filter(k=>isExpr(p[k]));if(e.length)W.add(`${lbl}: ${e.join(', ')} ${e.length>1?'son fórmulas':'es una fórmula'} y no se cambió`);return e.length>0};
  const num=(k,f)=>{if(expr([k])||p[k]===''||p[k]==null)return;p[k]=r3(f(+p[k]))},sc=t=>parsePts(t).map(q=>q.map(v=>nstr(v*X.s)).join(',')).join('; ');
