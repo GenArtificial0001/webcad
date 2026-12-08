@@ -193,5 +193,5 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

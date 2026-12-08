@@ -27,3 +27,6 @@ Documento vivo. Los identificadores son estables; los requisitos se agregan, no 
 - Criterio de terminado: código integrado, pruebas asociadas aprobadas y evidencia disponible; declarar explícitamente cobertura parcial.
 - Para agregar requisitos: asignar ID, describir criterio verificable y prueba prevista; no modificar el sentido de otro ID sin aprobación del usuario.
 - Registrar incompatibilidades y decisiones en PROGRESS; no inventar resultados ni sustituir pruebas existentes.
+
+## Rendimiento y estabilidad
+- PERF-001 (alta prioridad): importar el fixture completo del frasco (68 comandos, resolución original) sin congelar la interfaz ni perder detalle, tanto en escritorio como móvil; matriz con geometría separada no debe llamar BSP innecesariamente; límite/cancelación deben preservar documento y JSON; registrar tiempos por operación, CPU, memoria y pruebas anteriores completas. Estado: parcial, protección y optimización en rama; importación completa pendiente.

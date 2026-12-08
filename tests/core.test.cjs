@@ -9,6 +9,18 @@ const near=(a,b,tol)=>Math.abs(a-b)<=tol;
 const A=C.box(10,10,10),B=C.xform(C.box(10,10,10),[1,0,0,0,0,1,0,0,0,0,1,0,5,5,5,1]);
 t('volumen cubo',near(C.volume(A),1000,1e-6));t('unión',near(C.volume(C.union(A,B)),1875,1e-3));t('corte',near(C.volume(C.subtract(A,B)),875,1e-3));t('intersección',near(C.volume(C.intersect(A,B)),125,1e-3));
 t('cilindro',near(C.volume(C.cone(5,5,10)),Math.PI*250,3));t('esfera',near(C.volume(C.sphere(5)),4/3*Math.PI*125,12));
+// Regresión: las matrices de sólidos separados no fragmentan innecesariamente.
+const trans=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
+const rib=C.xform(C.cone(.65,.65,21.5),trans(35.35,0,113));
+const matrices96=Array.from({length:96},(_,i)=>{const a=i*Math.PI*2/96,c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]});
+const ribs=C.repeatUnion(rib,matrices96);
+t('96 estrías separadas: se conservan todos los polígonos',ribs.length===96*rib.length,ribs.length);
+t('96 estrías separadas: volumen conservado',near(C.volume(ribs),96*C.volume(rib),1e-5));
+const merged=C.repeatUnion(A,[trans(0,0,0),trans(5,5,5),trans(30,0,0)]);
+t('matriz con intersección real: unión CSG conservada',near(C.volume(merged),2875,1e-5));
+const touching=C.repeatUnion(A,[trans(0,0,0),trans(10,0,0)]);
+t('matriz con caras en contacto: unión CSG conservada',near(C.volume(touching),2000,1e-5));
+let guarded=false;try{C.repeatUnion(Array(3000).fill(A[0]),matrices96)}catch(e){guarded=/demasiado grande/.test(e.message)}t('presupuesto rechaza antes de expandir',guarded);
 // DXF de ejemplo
 const L=['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','0','LAYER','2','CONTORNO','70','0','62','7','0','LAYER','2','APAGADA','70','0','62','-3','0','ENDTAB','0','ENDSEC','0','SECTION','2','BLOCKS','0','BLOCK','2','SQ','10','0','20','0','0','LWPOLYLINE','8','0','70','1','10','0','20','0','10','1','20','0','10','1','20','1','10','0','20','1','0','ENDBLK','0','ENDSEC','0','SECTION','2','ENTITIES'];
 const b=0.41421356;L.push('0','LWPOLYLINE','8','CONTORNO','70','1');[[5,0,0],[75,0,b],[80,5,0],[80,45,b],[75,50,0],[5,50,b],[0,45,0],[0,5,b]].forEach(([x,y,g])=>L.push('10',x,'20',y,'42',g));

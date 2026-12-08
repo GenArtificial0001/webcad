@@ -37,3 +37,6 @@
 | v5 | Lectura del DXF por partes en segundo plano; conversor DWG en un paso aparte. |
 | v3 | Conversor DWG integrado (LibreDWG). |
 | v1 | Primera versión: CAD paramétrico con lectura de DXF. |
+
+## Trabajo en curso (posterior a v38)
+- PERF-001: diagnóstico de importación compleja, optimización exacta de matrices disjuntas, límites de seguridad y fixture de regresión. No es una solución completa de importación a calidad original; ver PROGRESS.md.

@@ -254,7 +254,9 @@ function mkPoly(vv){
  return {v,n:[nx,ny,nz],w:(nx*cx+ny*cy+nz*cz)/v.length};
 }
 function flipP(p){return {v:p.v.slice().reverse(),n:[-p.n[0],-p.n[1],-p.n[2]],w:-p.w}}
+let repeatBudget=null;
 function split(pl,p,cf,cb,f,b){
+ if(repeatBudget&&((++repeatBudget.splits>8000000)||((repeatBudget.splits&4095)===0&&Date.now()>repeatBudget.deadline)))throw new Error('Matriz demasiado costosa para unión booleana interactiva; conservá los datos originales y dividí el trabajo.');
  const n=pl.n,w=pl.w,L=p.v.length;let type=0;const ty=new Array(L);
  for(let i=0;i<L;i++){const v=p.v[i];const t=n[0]*v[0]+n[1]*v[1]+n[2]*v[2]-w;const k=t<-EPS?2:t>EPS?1:0;type|=k;ty[i]=k}
  if(type===0)(n[0]*p.n[0]+n[1]*p.n[1]+n[2]*p.n[2]>0?cf:cb).push(p);
@@ -275,6 +277,29 @@ class Node{
 function bbox(ps){const m=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of ps)for(const v of p.v)for(let k=0;k<3;k++){if(v[k]<m[k])m[k]=v[k];if(v[k]>m[k+3])m[k+3]=v[k]}return m}
 function overlap(a,b){for(let k=0;k<3;k++)if(a[k]>b[k+3]+EPS||b[k]>a[k+3]+EPS)return false;return true}
 function union(A,B){if(!A.length)return B.slice();if(!B.length)return A.slice();if(!overlap(bbox(A),bbox(B)))return A.concat(B);const a=new Node(A),b=new Node(B);a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());return a.all()}
+// La unión de sólidos separados no necesita BSP. Usar cajas por grupo, no la caja
+// global de todas las copias: evita procesar espacios vacíos entre ellas.
+// No sustituye una unión de piezas que se tocan: allí se ejecuta CSG normal.
+function repeatUnion(S,matrices){
+ const cap=250000;
+ if(S.length*matrices.length>cap)throw new Error('Matriz demasiado grande: más de '+cap+' polígonos de entrada; se necesita procesamiento por etapas.');
+ const prior=repeatBudget,groups=[];repeatBudget={splits:0,deadline:Date.now()+5000};
+ let total=0;
+ try{
+  for(const m of matrices){
+   let part=xform(S,m);if(!part.length)continue;
+   const bb=bbox(part),hits=[];
+   for(let i=0;i<groups.length;i++)if(overlap(groups[i].bb,bb))hits.push(i);
+   if(hits.length){
+    let joined=[];for(const i of hits){joined=union(joined,groups[i].part);if(joined.length>cap)throw new Error('Matriz: límite de polígonos intermedios');}
+    part=union(joined,part);for(let j=hits.length-1;j>=0;j--){total-=groups[hits[j]].part.length;groups.splice(hits[j],1);}
+   }
+   total+=part.length;if(total>cap)throw new Error('Matriz: límite de polígonos de salida');
+   groups.push({part,bb:bbox(part)});
+  }
+  const out=[];for(const g of groups)for(const p of g.part)out.push(p);return out;
+ }finally{repeatBudget=prior}
+}
 function subtract(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return A.slice();const a=new Node(A),b=new Node(B);a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
 function intersect(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return [];const a=new Node(A),b=new Node(B);a.invert();b.clipTo(a);b.invert();a.clipTo(b);b.clipTo(a);a.build(b.all());a.invert();return a.all()}
 function xform(ps,e){const det=e[0]*(e[5]*e[10]-e[9]*e[6])-e[4]*(e[1]*e[10]-e[9]*e[2])+e[8]*(e[1]*e[6]-e[5]*e[2]);const out=[];
@@ -672,7 +697,7 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 /* ===== Exportadores 3D sin dependencias =====
    Entrada común: lista de mallas {name, c:[r,g,b] (0 a 1), op (opacidad 0 a 1), polys:[{v:[[x,y,z]…], n:[…]}]} en milímetros con Z hacia arriba.
@@ -953,7 +978,7 @@ const TYPES={
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
    build:(p,get)=>{const A=solid(get(p.a)),B=solid(get(p.b));const r=p.op==='cut'?C.subtract(A,B):p.op==='common'?C.intersect(A,B):C.union(A,B);if(!r.length)throw new Error('El resultado está vacío');return {polys:r}}},
  Array:{l:'Matriz lineal',cat:'dr',b:'Ar',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:3},{k:'dx',l:'Paso X',t:'num',d:20},{k:'dy',l:'Paso Y',t:'num',d:0},{k:'dz',l:'Paso Z',t:'num',d:0}],
-   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>200)throw new Error('Cantidad entre 1 y 200');let r=[];for(let i=0;i<n;i++)r=C.union(r,C.xform(S,new THREE.Matrix4().makeTranslation(i*p.dx,i*p.dy,i*p.dz).elements));return {polys:r}}},
+   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>200)throw new Error('Cantidad entre 1 y 200');const matrices=[];for(let i=0;i<n;i++)matrices.push(new THREE.Matrix4().makeTranslation(i*p.dx,i*p.dy,i*p.dz).elements);return {polys:C.repeatUnion(S,matrices)}}},
  Mirror:{l:'Simetría',cat:'dr',b:'Mi',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'plane',l:'Plano espejo',t:'sel',o:[['YZ','YZ (invierte X)'],['XZ','XZ (invierte Y)'],['XY','XY (invierte Z)']],d:'YZ'},{k:'off',l:'Posición del plano',t:'num',d:0},{k:'keep',l:'Incluir original',t:'bool',d:true}],
    build:(p,get)=>{const S=solid(get(p.src)),o=+p.off||0,m=p.plane==='YZ'?new THREE.Matrix4().set(-1,0,0,2*o,0,1,0,0,0,0,1,0,0,0,0,1):p.plane==='XZ'?new THREE.Matrix4().set(1,0,0,0,0,-1,0,2*o,0,0,1,0,0,0,0,1):new THREE.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-1,2*o,0,0,0,1);const M=C.xform(S,m.elements);return {polys:p.keep?C.union(S,M):M}}},
  Groove:{l:'Ranura de revolución',cat:'pd',b:'Gr',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'}],
@@ -961,9 +986,9 @@ const TYPES={
  Loft:{l:'Loft (transición)',cat:'pd',b:'Lo',kind:'solid',P:[{k:'s1',l:'Sketch inicial',t:'ref',kind:'sketch',d:''},{k:'s2',l:'Sketch final',t:'ref',kind:'sketch',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{let r=loft(sketchOf(get(p.s1)),sketchOf(get(p.s2)));if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Polar:{l:'Matriz polar',cat:'dr',b:'Po',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:6},{k:'angle',l:'Ángulo total (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['z','Z'],['y','Y'],['x','X']],d:'z'},{k:'cx',l:'Centro X',t:'num',d:0},{k:'cy',l:'Centro Y',t:'num',d:0},{k:'cz',l:'Centro Z',t:'num',d:0}],
-   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>360)throw new Error('Cantidad entre 1 y 360');const A=+p.angle,st=Math.abs(A)>=359.999?A/n:(n>1?A/(n-1):0);let r=[];
+   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>360)throw new Error('Cantidad entre 1 y 360');const A=+p.angle,st=Math.abs(A)>=359.999?A/n:(n>1?A/(n-1):0);const matrices=[];
     const ax=p.axis==='x'?new THREE.Vector3(1,0,0):p.axis==='y'?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1),c=new THREE.Vector3(+p.cx||0,+p.cy||0,+p.cz||0);
-    for(let i=0;i<n;i++){const m=new THREE.Matrix4().makeTranslation(c.x,c.y,c.z).multiply(new THREE.Matrix4().makeRotationAxis(ax,i*st*D2R)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z));r=C.union(r,C.xform(S,m.elements))}return {polys:r}}},
+    for(let i=0;i<n;i++){const m=new THREE.Matrix4().makeTranslation(c.x,c.y,c.z).multiply(new THREE.Matrix4().makeRotationAxis(ax,i*st*D2R)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z));matrices.push(m.elements)}return {polys:C.repeatUnion(S,matrices)}}},
  Mesh:{l:'Malla importada',cat:'part',b:'Me',kind:'solid',P:[{k:'file',l:'Archivo',t:'ro',d:''},{k:'scale',l:'Escala',t:'num',d:1},...PL],
    build:p=>{const P=meshData(p.blob),s2=pos(p.scale,'Escala');return {polys:C.xform(P,placeM(p).multiply(new THREE.Matrix4().makeScale(s2,s2,s2)).elements)}}},
  Wall:{l:'Muro',cat:'bim',b:'Mu',kind:'solid',P:[{k:'lin',l:'Trazado desde Línea (opcional)',t:'ref',kind:'linea',d:'',opt:true,show:p=>!p.src},{k:'src',l:'Trazado desde Sketch (opcional)',t:'ref',kind:'sketch',d:'',opt:true,show:p=>!p.lin},{k:'pts',l:'O puntos x,y;…',t:'area',d:'0,0; 4000,0; 4000,3000',show:p=>!p.src&&!p.lin},{k:'closed',l:'Cerrado',t:'bool',d:false,show:p=>!p.src&&!p.lin},{k:'t',l:'Espesor',t:'num',d:200},{k:'h',l:'Altura',t:'num',d:2800},{k:'align',l:'Alineación',t:'sel',o:[['center','Centro'],['left','Izquierda'],['right','Derecha']],d:'center'},{k:'layer',l:'Capa',t:'layer',d:'A-MUROS'},...PL],
@@ -2051,7 +2076,29 @@ function aiParseLoose(t){
 }
 // zona del objeto → capa de WebCAD (se crea si no existe, con el color de la zona)
 function aiLayer(name,color){name=String(name).trim().slice(0,60);if(!name)return '0';const L=layers();if(!L.some(x=>x.n===name))L.push({n:name,c:/^#[0-9a-f]{6}$/i.test(color||'')?color:'#e6e9f2',lt:'cont',vis:true});return name}
-function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
+// Preflight conservador: evita materializar matrices orgánicas muy densas en
+// el hilo de interfaz. Unidades de trabajo heurísticas, no polígonos medidos.
+// Conserva el JSON y todas sus resoluciones, sin simplificar ni omitir piezas.
+function aiPreflight(plan){
+ const cmds=Array.isArray(plan)?plan:(plan?.comandos||plan?.commands||[]),refs=new Map(),risks=[];
+ for(const c of cmds){
+  const tp=aiType(c.tipo||c.type||c.tipo_objeto),p=c.props||c.properties||c.propiedades||c.params||c.parametros||{};let cost=0;
+  if(tp==='Organico'){
+   let e=p.elems;if(typeof e==='string'){try{e=JSON.parse(e)}catch{e=[]}}
+   const n=Array.isArray(e)?Math.max(1,e.length):1,r=Math.max(16,Math.min(140,Number(p.res)||72));
+   cost=r*r*n;
+  }else if(tp==='Array'||tp==='Polar'){
+   const n=Number(p.count??(tp==='Array'?3:6)),source=refs.get(String(p.src||'').replace(/^@/,''))||0;cost=source*Math.max(1,n||1);
+   if(cost>400000)risks.push({ref:c.ref||c.etiqueta||tp,tipo:tp,estimacion:Math.round(cost),count:n});
+  }
+  const ref=c.ref||c.nombre||c.name;if(ref)refs.set(String(ref).replace(/^@/,''),cost);
+ }
+ return {ok:risks.length===0,risks};
+}
+function aiRequireBudget(plan){
+ const r=aiPreflight(plan);if(!r.ok)throw new Error('Modelo complejo: '+r.risks.map(x=>x.ref+' ('+x.count+' copias)').join(', ')+'. El JSON queda intacto; se necesita un motor por etapas para importar estos detalles sin bloquear la interfaz.');return r;
+}
+function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);aiRequireBudget(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
  if(!opt.noSnap){undo.push(snap());redo.length=0}const refs=Object.create(null),made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
@@ -2073,7 +2120,7 @@ function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, es
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 // ¿el resultado es un modelo 3D (objeto, animal, escena) y no un plano de planta?
 function aiIs3D(plan,r){const rep=aiRepresentation(plan);if(rep)return rep!=='2D';const PL=new Set(['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto']);const ts=(r?r.made:[]).map(id=>byId(id)&&byId(id).type);return ts.length>0&&!ts.some(t=>PL.has(t))}
-function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
+function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);aiRequireBudget(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
  $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p>${notes.length?'<p>'+esc(notes.join(' · '))+'</p>':''}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${aiIs3D(plan)?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
  $('aiok').onclick=()=>{let r;try{r=aiApply(AIPLAN)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;return}$('modal').classList.remove('on');if(aiIs3D(AIPLAN,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);sel=[];render();renderTree();renderProps();look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
 async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent='Escribí qué querés dibujar.';return}if(!SAMPLE){$('aio').textContent='El asistente automático funciona abriendo WebCAD desde el link de Claude. Desde acá usá “Copiar pedido para Claude”.';return}
@@ -2164,12 +2211,12 @@ async function phCall(input,images,out){AICTL&&AICTL.abort();AICTL=new AbortCont
  try{return await SAMPLE.json(input,{images,signal:AICTL.signal,cache:false,modelTier:PH.fine?'complex':'default'})}finally{clearInterval(tick)}}
 async function phRun(){phRead();const o=$('pho');if(!PH.files.length){o.textContent='Elegí al menos una foto del objeto.';return}if(!SAMPLE){o.textContent='Desde esta vista usá “Compartir con una IA” o “Copiar pedido”.';return}
  try{const plan=await phCall(photoPrompt(PH.info,PH.known),PH.files,'pho');phShow(plan,false)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
-function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
+function phShow(plan,refine){try{aiValidate3D(plan);aiRequireBudget(aiExpandAssets(plan))}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
  o.innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>${refine?'Corrección propuesta':'Propuesta'}</b><p style="margin:6px 0"></p><p style="margin:0" class="phm"></p><p style="margin:6px 0 0"><b>${cmds.length}</b> piezas y operaciones${Array.isArray(plan.zonas)?` · <b>${plan.zonas.length}</b> zonas (una capa cada una)`:''}${Array.isArray(plan.textos)&&plan.textos.length?` · <b>${plan.textos.length}</b> textos`:''}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="phok">${refine?'Reemplazar el modelo':'Crear en 3D'}</button><button type="button" class="btn g" id="phno">Descartar</button></div></div>`;
  o.querySelector('p').textContent=String(plan.explicacion||'');{const m=plan.medidas;o.querySelector('.phm').textContent=!m?'':typeof m==='string'?'Medidas: '+m:`Medidas: ${m.alto||'?'} alto × ${m.ancho||'?'} ancho × ${m.profundidad||'?'} prof. mm${m.referencia?' ('+m.referencia+')':''}`}
  $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
-function phApply(plan,replace){let r;try{aiValidate3D(aiExpandAssets(plan));const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
+function phApply(plan,replace){let r;try{const expanded=aiExpandAssets(plan);aiValidate3D(expanded);aiRequireBudget(expanded);const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
  PH.made=r.made;const parts=[],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of r.made){const o=byId(id),g=RT[id];if(!o?.vis||!g?.polys?.length||g.error)continue;const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite))continue;parts.push({nombre:o.label,limites:bb});for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3]);}}
  PH.report=aiGeometrySummary(parts,parts.length?bounds:null,plan.medidas);if(PH.report.medidasReales){log('Informe de foto a 3D: '+JSON.stringify(PH.report),1);}
  $('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
@@ -2204,7 +2251,7 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch(e){$('pho').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
+Object.assign(App,{_ia:{preflight:aiPreflight,schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
 function libSave(){try{localStorage.setItem('webcad-lib',JSON.stringify(LIB));return true}catch{say('La biblioteca no entra en el almacenamiento del navegador: exportala y borrá elementos que no uses');return false}}

@@ -179,6 +179,14 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   for(const bad of [{...industrial,proyecto:project('planta','2D')},{...industrial,modo:'modelo3d'},{...industrial,proyecto:{...industrial.proyecto,unidades:'cm'}}]){let rejected=false;try{A._ia.expand(bad)}catch{rejected=true}eq(rejected,true,'contrato v2 inválido rechazado');}
   const g=A._ia.geometrySummary([{nombre:'A',limites:[0,0,0,10,10,10]},{nombre:'B',limites:[5,5,5,15,15,15]}],[0,0,0,15,15,15],{alto:30});
   eq(g.totalSolapamientosAABB,1,'candidatos AABB');eq(g.desviaciones.length,1,'medidas declaradas vs reales');
+  // Caso exacto informado: 68 comandos, dos matrices orgánicas pesadas.
+  const jar=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','frasco-entrenuts.json'),'utf8'));
+  eq(jar.comandos.length,68,'fixture completo');
+  const cost=A._ia.preflight(jar);eq(cost.ok,false,'modelo complejo detectado antes de construir');
+  eq(cost.risks.map(x=>x.ref),['distribucion_cristales_01','distribucion_cristales_02'],'matrices que disparan protección');
+  const beforeJar=A.list().length,rawJar=JSON.stringify(jar);
+  eq(F.aplicar(jar).length,0,'importación excesiva no crea piezas');eq(A.list().length,beforeJar,'proyecto preservado');eq(JSON.stringify(jar),rawJar,'JSON y detalle intactos');
+  eq(A._ia.preflight({comandos:[{tipo:'Cylinder',ref:'rib',props:{}},{tipo:'Polar',props:{src:'@rib',count:96}}]}).ok,true,'estrías simples permitidas');
   const rawJson="{\"comandos\":[],\"texto\":\"Conservar &#x20; y literal ,} y URL https://example.com/a\"}";eq(A._ia.parse(rawJson),{"comandos":[],"texto":"Conservar &#x20; y literal ,} y URL https://example.com/a"},'no modificar entidades ni comas dentro de cadenas válidas');
   eq(A._ia.parse('{"comandos":[], "texto":"literal ,}", /* comentario */}').texto,'literal ,}','limpieza solo fuera de cadenas');
   const m3=F.aplicar(P);eq(m3.length,3,'respuesta de otra IA aplicada');eq(A.get(m3[0]).type,'Cylinder','tipo en español');eq(A.get(m3[0]).p.radius,30,'número escrito como texto');eq(A.get(m3[2]).p.a,m3[0],'referencia sin @');eq(A.get(m3[2]).p.b,m3[1],'referencia con @');

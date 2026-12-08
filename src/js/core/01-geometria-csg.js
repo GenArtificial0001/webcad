@@ -11,7 +11,9 @@ function mkPoly(vv){
  return {v,n:[nx,ny,nz],w:(nx*cx+ny*cy+nz*cz)/v.length};
 }
 function flipP(p){return {v:p.v.slice().reverse(),n:[-p.n[0],-p.n[1],-p.n[2]],w:-p.w}}
+let repeatBudget=null;
 function split(pl,p,cf,cb,f,b){
+ if(repeatBudget&&((++repeatBudget.splits>8000000)||((repeatBudget.splits&4095)===0&&Date.now()>repeatBudget.deadline)))throw new Error('Matriz demasiado costosa para unión booleana interactiva; conservá los datos originales y dividí el trabajo.');
  const n=pl.n,w=pl.w,L=p.v.length;let type=0;const ty=new Array(L);
  for(let i=0;i<L;i++){const v=p.v[i];const t=n[0]*v[0]+n[1]*v[1]+n[2]*v[2]-w;const k=t<-EPS?2:t>EPS?1:0;type|=k;ty[i]=k}
  if(type===0)(n[0]*p.n[0]+n[1]*p.n[1]+n[2]*p.n[2]>0?cf:cb).push(p);
@@ -32,6 +34,29 @@ class Node{
 function bbox(ps){const m=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of ps)for(const v of p.v)for(let k=0;k<3;k++){if(v[k]<m[k])m[k]=v[k];if(v[k]>m[k+3])m[k+3]=v[k]}return m}
 function overlap(a,b){for(let k=0;k<3;k++)if(a[k]>b[k+3]+EPS||b[k]>a[k+3]+EPS)return false;return true}
 function union(A,B){if(!A.length)return B.slice();if(!B.length)return A.slice();if(!overlap(bbox(A),bbox(B)))return A.concat(B);const a=new Node(A),b=new Node(B);a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());return a.all()}
+// La unión de sólidos separados no necesita BSP. Usar cajas por grupo, no la caja
+// global de todas las copias: evita procesar espacios vacíos entre ellas.
+// No sustituye una unión de piezas que se tocan: allí se ejecuta CSG normal.
+function repeatUnion(S,matrices){
+ const cap=250000;
+ if(S.length*matrices.length>cap)throw new Error('Matriz demasiado grande: más de '+cap+' polígonos de entrada; se necesita procesamiento por etapas.');
+ const prior=repeatBudget,groups=[];repeatBudget={splits:0,deadline:Date.now()+5000};
+ let total=0;
+ try{
+  for(const m of matrices){
+   let part=xform(S,m);if(!part.length)continue;
+   const bb=bbox(part),hits=[];
+   for(let i=0;i<groups.length;i++)if(overlap(groups[i].bb,bb))hits.push(i);
+   if(hits.length){
+    let joined=[];for(const i of hits){joined=union(joined,groups[i].part);if(joined.length>cap)throw new Error('Matriz: límite de polígonos intermedios');}
+    part=union(joined,part);for(let j=hits.length-1;j>=0;j--){total-=groups[hits[j]].part.length;groups.splice(hits[j],1);}
+   }
+   total+=part.length;if(total>cap)throw new Error('Matriz: límite de polígonos de salida');
+   groups.push({part,bb:bbox(part)});
+  }
+  const out=[];for(const g of groups)for(const p of g.part)out.push(p);return out;
+ }finally{repeatBudget=prior}
+}
 function subtract(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return A.slice();const a=new Node(A),b=new Node(B);a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
 function intersect(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return [];const a=new Node(A),b=new Node(B);a.invert();b.clipTo(a);b.invert();a.clipTo(b);b.clipTo(a);a.build(b.all());a.invert();return a.all()}
 function xform(ps,e){const det=e[0]*(e[5]*e[10]-e[9]*e[6])-e[4]*(e[1]*e[10]-e[9]*e[2])+e[8]*(e[1]*e[6]-e[5]*e[2]);const out=[];
