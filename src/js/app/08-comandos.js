@@ -9,7 +9,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'cone':return add('Cone',{r1:10,r2:0,height:20});
  case 'torus':return add('Torus',{R:15,r:4});
  case 'sketch':{const d=selOf('dxf')[0];if(d)return add('Sketch',{prof:'dxf',dxf:d.id,loop:-1,px:d.p.px,py:d.p.py,pz:d.p.pz,rx:d.p.rx,ry:d.p.ry,rz:d.p.rz});return add('Sketch',{prof:'rect',a:20,b:10})}
- case 'pad':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=selOf('solid')[0];return add('Pad',{sketch:s.id,length:10,base:b?b.id:''},null,[s.id,...(b?[b.id]:[])])}
+ case 'pushpull':return ppToggle();
+ case 'pad':{if(padOrPull())return;const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=selOf('solid')[0];return add('Pad',{sketch:s.id,length:10,base:b?b.id:''},null,[s.id,...(b?[b.id]:[])])}
  case 'pocket':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=need(selOf('solid')[0]||last('solid',doc.objects.indexOf(s)+1)||last('solid'),'Pocket necesita un sólido base');return add('Pocket',{base:b.id,sketch:s.id,depth:5},null,[s.id,b.id])}
  case 'rev':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch (con el perfil del lado positivo del eje)');return add('Revolution',{sketch:s.id,angle:360},null,[s.id])}
  case 'fuse':case 'cut':case 'common':{let s=selOf('solid');if(s.length<2){const l=doc.objects.filter(o=>kindOf(o)==='solid'&&o.vis&&!RT[o.id]?.error);s=l.slice(-2)}need(s.length>=2,'Seleccioná dos sólidos');return add('Boolean',{op:k,a:s[0].id,b:s[1].id},null,[s[0].id,s[1].id])}

@@ -1,6 +1,6 @@
 {
   "name": "webcad",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "description": "CAD paramétrico en el navegador, con la arquitectura de FreeCAD: abre DWG y DXF, dibuja plantas industriales y modela en 3D.",
   "private": true,
   "type": "module",

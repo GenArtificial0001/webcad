@@ -1,5 +1,5 @@
 /* ======= Gui::View3DInventor — visor ======= */
-let updHook=()=>{},DRAW=null,XF=null,XDRAG=null,cam3,ctl3,is2D=false,ANIM=null,HL=null,SCN=1000;const cv=$('cv'),canvas=$('c');let renderer,scene,camera,controls,group,grid,axes;
+let updHook=()=>{},DRAW=null,XF=null,XDRAG=null,PP=null,cam3,ctl3,is2D=false,ANIM=null,HL=null,SCN=1000;const cv=$('cv'),canvas=$('c');let renderer,scene,camera,controls,group,grid,axes;
 if(THREE){
  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,1,0.1,1e6);camera.up.set(0,0,1);camera.position.set(120,-160,110);
@@ -100,7 +100,7 @@ let fT=null;document.addEventListener('mousemove',e=>{const B=document.body;if(!
  if(onTop)B.classList.add('show-top');if(onSide)B.classList.add('show-side');clearTimeout(fT);fT=setTimeout(()=>{if(!onTop)B.classList.remove('show-top');if(!onSide&&!document.activeElement?.closest?.('.side'))B.classList.remove('show-side')},onTop||onSide?1200:350)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 function view(k){if(!THREE)return;if(k==='grid'){grid.visible=!grid.visible;axes.visible=grid.visible;return}
- if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='selm')return selCycle();if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
+ if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='selm')return selCycle();if(k==='pp')return ppToggle();if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
  if(['iso','front','right'].includes(k)&&is2D)setMode(false);
  const b=sceneBox();const c=b.isEmpty()?new THREE.Vector3():b.getCenter(new THREE.Vector3()),sz=b.isEmpty()?new THREE.Vector3(100,100,100):b.getSize(new THREE.Vector3()),s2=Math.max(sz.x,sz.y,sz.z,1e-3);
  const gs=Math.pow(10,Math.ceil(Math.log10(s2*2)));grid.scale.setScalar(gs/400);axes.scale.setScalar(Math.max(s2*.25,1)/30);SCN=s2;controls.maxDistance=s2*20;controls.minDistance=s2*1e-6;

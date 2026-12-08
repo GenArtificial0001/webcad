@@ -69,3 +69,20 @@ Pruebas: `npm test` (núcleo con 8 pruebas nuevas de Unir, interfaz en las tres 
 Limitaciones: el pinzamiento no acepta medida por teclado (se corrige en Propiedades); los vértices de Muro con puntos propios y de Zona no tienen pinzamientos todavía.
 
 Siguiente acción: medida exacta por teclado durante el pinzamiento y pinzamientos para Muro y Zona si el usuario los pide.
+
+## Entrega v38 — 2026-12-08 / Claude (Opus 5.5)
+Requisito: CAD-008 (nuevo; pedido del usuario: en una pieza sólida eligió Modelado 3D → Pad para subir su altura con el mouse y solo quedó el cursor de mover; pidió atajos y una forma de diseñar con el mouse). Versión objetivo: v38. Base: main `e7a4390` (v37). Rama: `claude/v38-empujar-tirar`.
+
+Causa del defecto: Pad exige un Sketch; sin uno seleccionado tomaba el último Sketch del modelo (`last('sketch')`), así que sobre un Volumen no cambiaba su altura. Ahora, con un sólido o una línea seleccionados y sin Sketch, Pad entra a Empujar / Tirar y lo explica.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-008 | Implementado; verificado en Chrome real | `src/js/app/26-empujar-tirar.js` (nuevo), `C.ppPlan` y `C.rotZYX` en `src/js/core/03-sketcher-cam-zip.js` (rotación idéntica a three.js: diferencia 9e-16 en 200 casos), `PP` en `03-visor.js`, guardas en `22-transformar.js` y `25-unir-lineas.js`, comandos `pushpull` y `pad`, botón `bPP`, grupo «Editar con el mouse». `26-inicio.js` pasa a `27-inicio.js`. |
+
+Pruebas: `npm test` (núcleo 132/132 con 14 nuevas de Empujar / Tirar; interfaz en las tres configuraciones con un bloque nuevo; menú Chromium PASS 600) y `npm run check`. `tests/navegador-empujar.test.mjs` en Chrome: 9/9 (Q activa, cara iluminada, arrastre sube el alto con cartel en vivo, clic + 1500 + Enter fija el largo, deshacer en un paso, tirar un contorno crea un Volumen, Esc sale, sin errores). `tests/navegador-iman.test.mjs` sigue 11/11. Ambas se corren en CI.
+
+Hallazgo del arnés (sin cambiar pruebas previas): en `smoke.test.cjs` el clic simulado `tb(k)` también responde al selector `[data-cat]`, así que el bucle «acción k» abre/cierra el menú y no llega a ejecutar `act(k)`. Las pruebas nuevas usan `App.accion(k)`. Corregir el bucle sería cambiar una prueba existente: queda para decisión del usuario.
+
+Limitaciones: caras de sólidos sin medida directa (booleanas, orgánicos, mallas, modelos importados, revoluciones) avisan y sugieren Escalar o Propiedades. Las caras laterales de un Muro no cambian su espesor.
+
+Siguiente acción: atajos para crear piezas básicas si el usuario los pide; ajuste de la medida a referencias de otras caras (inferencias de SketchUp).
