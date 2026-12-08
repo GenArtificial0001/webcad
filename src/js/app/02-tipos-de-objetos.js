@@ -114,9 +114,10 @@ function engine(){const ids=new Map(doc.objects.map(o=>[o.id,o])),labs=new Map(d
   const v=o.p[k];if(v===undefined)throw new Error(`${o.label} no tiene la propiedad "${k}"`);if(typeof v==='string'&&v.startsWith('='))return memo(o.id+'.'+k,()=>calc(v.slice(1)));return v}
  return {val,params,calc}}
 function resolve(o,E){const T=TYPES[o.type],rp={};for(const d of T.P){if(!(d.k in o.p))o.p[d.k]=d.d;const v=o.p[d.k];if((d.t==='num'||d.t==='int')&&typeof v==='string'&&v.startsWith('=')){try{rp[d.k]=E.val(o,d.k)}catch(e){throw new Error(d.l+': '+e.message)}}else rp[d.k]=v}rp.blob=o.p.blob;return rp}
-function recompute(){const rt={},t0=performance.now(),E=engine();
+function recompute(opt={}){const rt={},t0=performance.now(),E=engine();
  for(const o of doc.objects){const get=id=>{if(!id)throw new Error('Falta elegir una referencia');const r=rt[id];if(!r)throw new Error('Referencia inválida');if(r.error)throw new Error('Depende de un objeto con error');return r};
   try{const rp=resolve(o,E);rt[o.id]=TYPES[o.type].build(rp,get,o,E);rt[o.id].rp=rp}catch(e){rt[o.id]={error:e.message||String(e)}}}
+ if(opt.preview)return rt;
  RT=rt;render();renderTree();renderProps();save();
  const errs=doc.objects.filter(o=>RT[o.id].error).length;say(`Recalculado en ${fmt(performance.now()-t0,0)} ms · ${doc.objects.length} objetos`+(errs?` · ${errs} con error`:''))}
 const snap=()=>JSON.stringify(doc.objects);
