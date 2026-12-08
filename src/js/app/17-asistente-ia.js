@@ -72,6 +72,36 @@ function aiExpandAssets(plan){
  if(out.length>300)throw new Error('El modelo expandido supera las 300 piezas; dividí la escena');
  return Array.isArray(plan)?out:{...plan,comandos:out};
 }
+// Revisión estructural previa: no confundir un JSON válido con un modelo ejecutable.
+function aiValidate3D(plan){
+ if(!plan||Array.isArray(plan)||String(plan.modo||'').toLowerCase()!=='modelo3d')return [];
+ const refs=new Set(),notes=[],cmds=plan.comandos||plan.commands||[];let creates=0,solids=0;
+ for(const [i,c] of cmds.entries()){
+  const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
+  if(!['crear','create','modificar','update','borrar','delete','capa','layer'].includes(ac))throw new Error('Acción no soportada en comando '+(i+1)+': '+ac);
+  if(ac!=='crear'&&ac!=='create')continue;
+  creates++;const T=TYPES[tp];if(!T||['DXF','Mesh','Lib'].includes(tp))throw new Error('Tipo 3D no disponible: '+tp);
+  if(T.kind==='solid')solids++;
+  const props=c.props||c.properties||c.propiedades||c.params||c.parametros||{};
+  for(const [k,v] of Object.entries(props)){
+   const d=T.P.find(x=>x.k===k);if(!d)throw new Error(tp+': propiedad desconocida '+k);
+   if(d.t==='num'||d.t==='int'){if(!(typeof v==='string'&&v.startsWith('='))&&!(typeof v==='number'&&Number.isFinite(v))&&!(typeof v==='string'&&v.trim()&&Number.isFinite(Number(v.replace(',','.')))))throw new Error(tp+': valor numérico inválido para '+k)}
+   if(d.t==='ref'&&v&&(!refs.has(String(v).replace(/^@/,''))&&!byId(v)))throw new Error(tp+': referencia no encontrada o todavía no creada: '+v);
+   if(k==='color'&&!/^#[0-9a-f]{6}$/i.test(String(v)))throw new Error(tp+': color inválido');
+  }
+  const ref=c.ref||c.nombre||c.name;if(ref){const key=String(ref).replace(/^@/,'');if(refs.has(key))throw new Error('Referencia repetida: '+key);refs.add(key)}
+  if(['Dim','Texto','Linea','Zona','Grid'].includes(tp))notes.push('Hay elementos de plano en la escena: '+(c.etiqueta||tp));
+ }
+ if(creates&&!solids)notes.push('No se detectaron sólidos 3D; revisá si faltan volúmenes.');
+ return [...new Set(notes)];
+}
+function aiDemoScene(){return {modo:'modelo3d',explicacion:'Escena de demostración generada localmente, sin depender de una IA externa. Vaca anatómica bajo un árbol ramificado, sobre terreno con sombra geométrica aproximada. Las dimensiones son nominales y todas las piezas son editables.',comandos:[
+ {accion:'modelo',modelo:'suelo',ref:'terreno',zona:'Terreno',props:{largo:9200,ancho:7600}},
+ {accion:'modelo',modelo:'sombra',ref:'sombra',zona:'Sombra',props:{px:-650,py:50,largo:6800,ancho:6100}},
+ {accion:'modelo',modelo:'arbol_frondoso',ref:'arbol',zona:'Árbol',props:{px:-1100,py:500,altura:6300}},
+ {accion:'modelo',modelo:'vaca',ref:'vaca',zona:'Vaca',props:{px:650,py:-650,altura:1500,rz:180}}
+]}}
+
 function aiAssetDoc(){return `
 MODELOS SEMÁNTICOS DE ALTA CALIDAD (solo modelo3d): cuando el objeto coincide, usá el comando
 {"accion":"modelo","modelo":"vaca | arbol_frondoso | suelo | sombra","ref":"nombre_unico","zona":"Nombre","props":{"px":0,"py":0,"pz":0,"rz":0}}
@@ -121,7 +151,7 @@ function aiParseLoose(t){t=String(t||'');const f=t.match(/```(?:json)?\s*([\s\S]
  try{return JSON.parse(t)}catch{return JSON.parse(t.replace(/\/\/[^\n"]*$/gm,'').replace(/,\s*([}\]])/g,'$1'))}}
 // zona del objeto → capa de WebCAD (se crea si no existe, con el color de la zona)
 function aiLayer(name,color){name=String(name).trim().slice(0,60);if(!name)return '0';const L=layers();if(!L.some(x=>x.n===name))L.push({n:name,c:/^#[0-9a-f]{6}$/i.test(color||'')?color:'#e6e9f2',lt:'cont',vis:true});return name}
-function aiApply(plan,opt={}){plan=aiExpandAssets(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
+function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
  if(!opt.noSnap){undo.push(snap());redo.length=0}const refs={},made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
@@ -139,12 +169,12 @@ function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, es
  modal(`<h2>Asistente de IA</h2><p class="msg">Describí lo que querés dibujar. El asistente arma planos técnicos o modelos 3D detallados y editables. Revisá la propuesta antes de aplicarla. Todo queda editable y se puede deshacer.</p>
  <textarea id="aiq" style="width:100%;min-height:110px;font:16px/1.45 Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" placeholder="Por ejemplo: nave de 60 × 30 m con columnas cada 6 m…"></textarea>
  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${ex.map((t,i)=>`<button type="button" class="btn g" data-ex="${i}" style="font-size:12.5px;min-height:32px;padding:4px 8px">${esc(t.length>48?t.slice(0,46)+'…':t)}</button>`).join('')}</div><div id="aio" class="msg" aria-live="polite"></div>`,
-  [['Generar',()=>{aiRun();return false}],['Desde una foto…',()=>{setTimeout(photoDialog,0)}],['Copiar pedido para la IA',()=>{const q=$('aiq').value.trim();if(!q){say('Escribí el pedido primero');return false}try{navigator.clipboard.writeText(aiPrompt(q)).then(()=>{$('aio').textContent='Copiado. Pegalo en Claude, ChatGPT o Gemini y traé la respuesta completa con “Pegar respuesta”.'},()=>{$('aio').textContent='No se pudo copiar'})}catch{$('aio').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{aiPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
+  [['Generar',()=>{aiRun();return false}],['Probar escena 3D',()=>{aiShow(aiDemoScene());return false}],['Desde una foto…',()=>{setTimeout(photoDialog,0)}],['Copiar pedido para la IA',()=>{const q=$('aiq').value.trim();if(!q){say('Escribí el pedido primero');return false}try{navigator.clipboard.writeText(aiPrompt(q)).then(()=>{$('aio').textContent='Copiado. Pegalo en Claude, ChatGPT o Gemini y traé la respuesta completa con “Pegar respuesta”.'},()=>{$('aio').textContent='No se pudo copiar'})}catch{$('aio').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{aiPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 // ¿el resultado es un modelo 3D (objeto, animal, escena) y no un plano de planta?
 function aiIs3D(plan,r){if(plan&&String(plan.modo||'').toLowerCase().startsWith('modelo'))return true;if(plan&&String(plan.modo||'').toLowerCase()==='planta')return false;const PL=new Set(['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto']);const ts=(r?r.made:[]).map(id=>byId(id)&&byId(id).type);return ts.length>0&&!ts.some(t=>PL.has(t))}
-function aiShow(plan){try{plan=aiExpandAssets(plan)}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
- $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${String(plan.modo||'').toLowerCase().startsWith('modelo')?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
+function aiShow(plan){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan)}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
+ $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p>${notes.length?'<p>'+esc(notes.join(' · '))+'</p>':''}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${String(plan.modo||'').toLowerCase().startsWith('modelo')?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
  $('aiok').onclick=()=>{let r;try{r=aiApply(AIPLAN)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;return}$('modal').classList.remove('on');if(aiIs3D(AIPLAN,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);sel=[];render();renderTree();renderProps();look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
 async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent='Escribí qué querés dibujar.';return}if(!SAMPLE){$('aio').textContent='El asistente automático funciona abriendo WebCAD desde el link de Claude. Desde acá usá “Copiar pedido para Claude”.';return}
  AICTL&&AICTL.abort();AICTL=new AbortController();const t0=performance.now();$('aio').textContent='Pensando… (puede tardar hasta un minuto)';const tick=setInterval(()=>{const e=$('aio');if(e&&/^Pensando/.test(e.textContent))e.textContent=`Pensando… ${Math.round((performance.now()-t0)/1000)} s`},1000);
@@ -269,4 +299,4 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch{$('pho').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
+Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
