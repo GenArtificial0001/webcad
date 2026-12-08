@@ -50,7 +50,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `14-lista-materiales.js` | Lista de materiales | `Mod/Assembly` (BOM) |
 | `15-cnc.js` | Contorneado CNC | `Mod/CAM` |
 | `16-capas.js` | Capas propias | `Draft` / `BIM` layers |
-| `17-asistente-ia.js` | Asistente que traduce pedidos a comandos | — |
+| `17-asistente-ia.js` (incluye De foto a 3D) | Asistente que traduce pedidos a comandos | — |
 | `18-biblioteca.js` | Biblioteca de bloques y piezas | Parts Library, `BIM_Library` |
 | `19-modelo-ejemplo.js` | Modelo de ejemplo | — |
 | `20-menu.js` | Menú por categorías | Workbenches y barras |

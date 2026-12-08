@@ -22,6 +22,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'open':$('file').click();return;
  case 'search':return openSearch();
  case 'ai':return aiDialog();
+ case 'photo3d':return photoDialog();
  case 'layers':return layersDialog();
  case 'grid':return add('Grid',{});
  case 'cols':{const g2=selOf('draft').find(o=>o.type==='Grid')||[...doc.objects].reverse().find(o=>o.type==='Grid');need(g2,'Primero creá unos Ejes');return add('Columns',{grid:g2.id})}

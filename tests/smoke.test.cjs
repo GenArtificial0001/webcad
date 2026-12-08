@@ -34,7 +34,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  frames(3);
  const fire=(key,ev)=>{for(const f of H[key]||[])f(ev)};
  const tb=k=>({target:{closest:()=>({dataset:{a:k,v:k}})},shiftKey:false,ctrlKey:false,metaKey:false,preventDefault(){}});
- const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','xclip','selbox','selfence','selfence','selmulti','selmulti','selall','selinv','selnone','lock','unlockall','dimc','layers','ai','del','new','sample'];
+ const acts=['box','cyl','sph','cone','torus','sketch','pad','pocket','rev','groove','fuse','cut','common','array','polar','mirror','params','wall','measure','measure','mclear','search','bom','undo','redo','sample','skedit','lib','edxf','stl','grid','cols','wall','open2','equip','textp','zone','linep','rectp','linep','to3d','xmove','xcopy','xrot','xscale','xbox','xbox','xpaste','xclip','selbox','selfence','selfence','selmulti','selmulti','selall','selinv','selnone','lock','unlockall','photo3d','dimc','layers','ai','del','new','sample'];
  for(const c of ['archivo','planta','modelado','ops','herr','editar','planta']){await run('menú '+c,()=>{const ce=el('cat-'+c);ce.dataset.cat=c;fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:click',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseover',{target:{closest:s=>s==='[data-cat]'?ce:null}});fire('#tb:mouseleave',{})});frames(1)}
  for(const a of acts){await run('acción '+a,()=>fire('#tb:click',tb(a)));frames(2)}
  for(const v of ['full','full','mode','zin','zout','paper','paper','fit','iso','front','top','right','grid','grid','mode','search']){await run('vista '+v,()=>fire('.vb:click',{target:{closest:()=>({dataset:{v}})}}));frames(30)}
@@ -136,6 +136,23 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.bloquear(b,false);A.transformar(b,{op:'move',d:[500,0]});eq(A.get(b).p.px,500,'se movió al desbloquear');if(!A.todo().includes(b))throw new Error('Ctrl+A no tomó el objeto desbloqueado');
   // bloquear una capa bloquea lo que está en ella
   const t=A.add('Texto',{s:'X',x:0,y:0,layer:'TEXTOS'});eq(A.bloqueado(t),false,'texto libre');A.bloquearCapa('TEXTOS',true);eq(A.bloqueado(t),true,'bloqueado por su capa');if(A.todo().includes(t))throw new Error('Ctrl+A tomó un objeto de capa bloqueada');A.bloquearCapa('TEXTOS',false);eq(A.bloqueado(t),false,'capa desbloqueada');
+  frames(2)});
+ await run('de foto a 3D',()=>{const A=globalThis.App,F=A.fotoA3D,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const pr=F.prompt('Termo de acero','alto total 300 mm');for(const k of ['plane="XZ"','axis="v"','alto total 300 mm','Termo de acero','"comandos"','Revolution','Boolean'])if(!pr.includes(k))throw new Error('al pedido le falta: '+k);
+  // un plan como el que devolvería Claude: cuerpo de revolución, tapa, manija con agujero
+  const plan={explicacion:'Termo',medidas:'90 × 90 × 300 mm',comandos:[
+   {accion:'crear',ref:'perfil',tipo:'Sketch',etiqueta:'Perfil del cuerpo',props:{plane:'XZ',prof:'pts',pts:'0,0; 45,0; 45,250; 35,270; 0,270'}},
+   {accion:'crear',ref:'cuerpo',tipo:'Revolution',etiqueta:'Cuerpo',props:{sketch:'@perfil',axis:'v',angle:360,color:'#9aa4ad',mat:'inox'}},
+   {accion:'crear',ref:'tapa',tipo:'Cylinder',etiqueta:'Tapa',props:{radius:36,height:30,pz:270,color:'#222222'}},
+   {accion:'crear',ref:'manija',tipo:'Box',etiqueta:'Manija',props:{length:20,width:12,height:120,px:45,py:-6,pz:80}},
+   {accion:'crear',ref:'hueco',tipo:'Box',etiqueta:'Hueco',props:{length:10,width:14,height:90,px:50,py:-7,pz:95}},
+   {accion:'crear',ref:'asa',tipo:'Boolean',etiqueta:'Asa',props:{op:'cut',a:'@manija',b:'@hueco'}}]};
+  const made=F.aplicar(plan);eq(made.length,6,'piezas creadas');const L=A.list(),bad=L.filter(x=>made.slice(0,5).includes(x.split(' ')[0])&&x.includes('ERROR'));// el corte se verifica en el núcleo: aquí three.js es simulado
+  if(bad.length)throw new Error('piezas con error: '+bad.join(' | '));
+  eq(A.get(made[1]).p.sketch,made[0],'la revolución usa su perfil');eq(A.get(made[4]).vis,false,'la herramienta del corte queda oculta');eq(A.get(made[1]).p.mat,'inox','material');
+  // corregir comparando reemplaza el modelo anterior
+  const n0=A.list().length,made2=F.reemplazar({comandos:[{accion:'crear',ref:'c',tipo:'Cylinder',etiqueta:'Cuerpo',props:{radius:45,height:300}}]});
+  eq(made2.length,1,'modelo corregido');eq(A.list().length,n0-6+1,'el modelo anterior se reemplazó');eq(F.piezas(),made2,'piezas actuales');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);

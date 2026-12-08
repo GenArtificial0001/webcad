@@ -1,7 +1,7 @@
 /* ======= Asistente de IA: traduce pedidos en palabras a comandos de WebCAD ======= */
 let SAMPLE=null;setTimeout(async()=>{try{SAMPLE=window.claude?await window.claude.use('sample'):null}catch{SAMPLE=null}},0);
 const AI_TYPES=['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto','Params','Box','Cylinder','Sketch','Pad','Pocket','Boolean','Array','Polar','Mirror'];
-function aiTypesDoc(){return AI_TYPES.map(k=>{const T=TYPES[k];return `- ${k} (${T.l}): `+T.P.filter(d=>d.t!=='hid'&&d.t!=='ro').map(d=>`${d.k}=${d.t==='sel'?d.o.map(o=>o[0]).join('|'):d.t==='ref'?'ref:'+d.kind:d.t==='layer'?'capa':d.t}${d.d!==''&&d.d!==undefined?' ('+JSON.stringify(d.d)+')':''}`).join(', ')}).join('\n')}
+function aiTypesDoc(list=AI_TYPES){return list.map(k=>{const T=TYPES[k];return `- ${k} (${T.l}): `+T.P.filter(d=>d.t!=='hid'&&d.t!=='ro').map(d=>`${d.k}=${d.t==='sel'?d.o.map(o=>o[0]).join('|'):d.t==='ref'?'ref:'+d.kind:d.t==='layer'?'capa':d.t}${d.d!==''&&d.d!==undefined?' ('+JSON.stringify(d.d)+')':''}`).join(', ')}).join('\n')}
 function aiDocSummary(){const L=doc.objects.slice(-120).map(o=>{const r=RT[o.id]||{},pp=Object.entries(o.p).filter(([k,v])=>k!=='blob'&&k!=='geo'&&k!=='hidden'&&(typeof v==='number'||(typeof v==='string'&&v.length<80))).map(([k,v])=>k+'='+JSON.stringify(v)).join(' ');
   let ex='';if(r.dxf){const b=r.dxf.bb,sc=r.scale||1,o2=r.dxf.off;ex=` [plano importado: X ${fmt((b[0]+o2[0])*sc,0)}…${fmt((b[3]+o2[0])*sc,0)}, Y ${fmt((b[1]+o2[1])*sc,0)}…${fmt((b[4]+o2[1])*sc,0)} mm antes de su ubicación]`}
   return `${o.id} (${o.type}, "${o.label}")${r.error?' ERROR':''}: ${pp}${ex}`});return L.length?L.join('\n'):'(vacío)'}
@@ -27,8 +27,8 @@ Objetos que ya hay en el documento:
 ${aiDocSummary()}
 Pedido del ingeniero:
 ${req}`}
-function aiApply(plan){const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
- undo.push(snap());redo.length=0;const refs={},made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
+function aiApply(plan,opt={}){const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
+ if(!opt.noSnap){undo.push(snap());redo.length=0}const refs={},made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const ac=String(c.accion||c.action||'').toLowerCase(),tp=c.tipo||c.type;
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
    for(const [k,v] of Object.entries(c.props||{})){const d=T.P.find(x=>x.k===k);if(!d){warn.push(`${tp}: propiedad “${k}” ignorada`);continue}let val=rv(v);if((d.t==='num'||d.t==='int')&&typeof val==='string'&&!val.startsWith('='))val=parseFloat(val.replace(',','.'));if(d.t==='bool')val=!!val;p[k]=val}
@@ -44,7 +44,7 @@ function aiDialog(){const ex=['Nave industrial de 48 × 24 m con ejes cada 6 m e
  modal(`<h2>Asistente de IA</h2><p class="msg">Describí lo que querés dibujar. El asistente arma los objetos de WebCAD (ejes, columnas, muros, aberturas, equipos, locales, cotas) y te los muestra antes de aplicarlos. Todo queda editable y se puede deshacer.</p>
  <textarea id="aiq" style="width:100%;min-height:110px;font:16px/1.45 Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" placeholder="Por ejemplo: nave de 60 × 30 m con columnas cada 6 m…"></textarea>
  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${ex.map((t,i)=>`<button type="button" class="btn g" data-ex="${i}" style="font-size:12.5px;min-height:32px;padding:4px 8px">${esc(t.length>48?t.slice(0,46)+'…':t)}</button>`).join('')}</div><div id="aio" class="msg" aria-live="polite"></div>`,
-  [['Generar',()=>{aiRun();return false}],['Copiar pedido para Claude',async()=>{const q=$('aiq').value.trim();if(!q){say('Escribí el pedido primero');return false}try{await navigator.clipboard.writeText(aiPrompt(q));$('aio').textContent='Copiado. Pegalo en un chat de Claude y pegá acá su respuesta JSON con “Pegar respuesta”.'}catch{$('aio').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{aiPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
+  [['Generar',()=>{aiRun();return false}],['Desde una foto…',()=>{setTimeout(photoDialog,0)}],['Copiar pedido para Claude',async()=>{const q=$('aiq').value.trim();if(!q){say('Escribí el pedido primero');return false}try{await navigator.clipboard.writeText(aiPrompt(q));$('aio').textContent='Copiado. Pegalo en un chat de Claude y pegá acá su respuesta JSON con “Pegar respuesta”.'}catch{$('aio').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{aiPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 function aiShow(plan){AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
  $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">Aplicar al plano</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
@@ -56,3 +56,74 @@ async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent
 function aiPaste(){modal(`<h2>Pegar respuesta de Claude</h2><p class="msg">Pegá el JSON que te dio Claude.</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="aio" class="msg"></div>`,
  [['Revisar',()=>{const t=$('aip').value;let j;try{const a=t.indexOf('{'),b=t.lastIndexOf('}');j=JSON.parse(t.slice(a,b+1))}catch{$('aio').textContent='No es un JSON válido.';return false}aiShow(j);return false}],['Cerrar']])}
 
+
+/* ======= De foto a 3D =======
+   Como CAD-Coder (MIT) y los sistemas de imagen → código CAD: Claude mira las fotos y arma el objeto con piezas paramétricas
+   de WebCAD (no una malla), así queda editable. Después WebCAD captura el modelo y Claude lo compara con la foto para
+   corregirlo, la vuelta de verificación que usan Zero-to-CAD y GIFT. */
+const PHOTO_TYPES=['Box','Cylinder','Cone','Sphere','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
+let PH={files:[],plan:null,made:[],shot:null,info:'',known:'',fine:false};
+function photoPrompt(info,known,refine){return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
+ ?`Las primeras ${refine.n} imágenes son fotos de un objeto real; la última es una captura del modelo 3D que armaste antes en WebCAD, vista en perspectiva desde adelante, a la derecha y arriba (fondo oscuro, piezas con su color). Compará la captura con las fotos y devolvé el plan COMPLETO corregido: proporciones, partes que faltan o sobran, posiciones, orientación y colores.`
+ :`Te paso ${PH.files.length>1?PH.files.length+' fotos':'una foto'} de un objeto real${PH.files.length>1?' desde distintos lados':''}. Reconstruilo como un modelo 3D paramétrico y editable armado con piezas de WebCAD, como hacen los sistemas que generan código CAD a partir de imágenes.`}
+${info?'Lo que dice el usuario del objeto: '+info:''}
+Respondé SOLO con un objeto JSON, sin texto alrededor:
+{"explicacion":"2 a 4 oraciones en español: qué objeto es, cómo lo descompusiste y qué supusiste","medidas":"tamaño total estimado (largo × ancho × alto en mm) y en qué te basaste","comandos":[...]}
+Cada comando: {"accion":"crear","ref":"nombre_corto","tipo":"<Tipo>","etiqueta":"Nombre de la pieza en español","props":{...}}
+Cómo funciona WebCAD (respetalo exactamente):
+- Milímetros y grados. Z hacia arriba. El objeto apoya sobre z=0, centrado en x=0, y=0, con su frente mirando hacia −Y.
+- Box: largo (length, en X) × ancho (width, en Y) × alto (height, en Z) desde su esquina mínima; px, py, pz ubican esa esquina.
+- Cylinder y Cone: la base es un círculo centrado en px, py, pz y la pieza crece hacia +Z; Cone tiene r1 abajo y r2 arriba (r2=0 es una punta).
+- Sphere: centro en px, py, pz. Torus: centro en px, py, pz, acostado en el plano XY; R es el radio mayor y r el del tubo.
+- rx, ry, rz giran la pieza en grados alrededor de su propio origen. Cilindro acostado a lo largo de X: ry=90 (crece hacia +X). A lo largo de Y: rx=-90 (crece hacia +Y).
+- Piezas de revolución (botellas, tanques, perillas, ruedas, poleas, mangos): Sketch con plane="XZ", prof="pts" y pts "u,v; u,v; …" donde u es el radio (u ≥ 0) y v la altura; empezá y terminá sobre el eje (u=0). Después Revolution con sketch="@ese_sketch", axis="v", angle=360: gira alrededor de un eje vertical que pasa por px, py del sketch.
+- Perfiles extruidos: Sketch plane="XY" (prof rect, circle, ring, poly, slot o pts) y Pad con length (sube en +Z desde pz del sketch).
+- Agujeros y vaciados: Boolean op="cut" con a="@pieza" y b="@herramienta" (la herramienta deja de verse). Unir: op="fuse". Repeticiones: Array (count, dx, dy, dz) o Polar (count, angle, cx, cy, cz).
+- Cada sólido lleva color="#rrggbb" con el color que se ve en la foto, y mat (steel, inox, al, cu, brass, pla, abs…) si se reconoce el material.
+- Descomponé en entre 5 y 60 piezas. Priorizá la silueta y las proporciones generales sobre los detalles chicos. Nombrá cada pieza.
+- Escala: ${known?'el usuario dice “'+known+'”. Usalo como referencia para todas las medidas.':'si no hay referencia, estimá el tamaño real habitual de ese tipo de objeto y decilo en "medidas".'}
+${refine?'Plan anterior (corregilo y devolvelo completo, en el mismo formato):\n'+JSON.stringify(refine.plan.comandos||[]).slice(0,60000):''}
+Tipos disponibles (propiedad=tipo (valor por defecto)):
+${aiTypesDoc(PHOTO_TYPES)}`}
+async function phLimits(){try{return SAMPLE&&SAMPLE.limits?await SAMPLE.limits():null}catch{return null}}
+async function photoDialog(){const lim=await phLimits(),img=lim&&lim.images,types=img?img.mediaTypes.join(','):'image/jpeg,image/png,image/webp',max=img?img.maxCount:4;
+ modal(`<h2>De foto a 3D</h2><p class="msg">Subí una o varias fotos del mismo objeto, mejor desde distintos lados. Claude lo reconstruye con piezas de WebCAD (cubos, cilindros, revoluciones, cortes) que después podés editar, medir y exportar. Funciona mejor con formas geométricas: equipos, tanques, piezas mecánicas, muebles.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="phb">Elegir fotos</button><span class="msg" id="phn" style="margin:0">Hasta ${max} fotos</span><input type="file" id="phf" accept="${esc(types)}" multiple hidden></div>
+ <div id="phv" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"></div>
+ <div class="props" style="padding:0"><div class="row"><label for="phd">Qué es (opcional)</label><input id="phd" placeholder="Bomba centrífuga, tablero…" value="${esc(PH.info)}"></div>
+ <div class="row"><label for="phm">Una medida conocida</label><input id="phm" placeholder="Alto total 1200 mm" value="${esc(PH.known)}"></div>
+ <div class="row"><label for="phx">Más preciso (tarda más)</label><input type="checkbox" id="phx" ${PH.fine?'checked':''}></div></div>
+ <div id="pho" class="msg" aria-live="polite"></div>`,[['Generar 3D',()=>{phRun();return false}],['Copiar pedido para Claude',async()=>{phRead();try{await navigator.clipboard.writeText(photoPrompt(PH.info,PH.known));$('pho').textContent='Copiado. Pegalo en un chat de Claude, adjuntá las fotos y pegá acá su respuesta JSON con “Pegar respuesta”.'}catch{$('pho').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{phPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
+ $('phb').onclick=()=>$('phf').click();$('phf').onchange=e=>{PH.files=[...e.target.files].slice(0,max);phThumbs();if(e.target.files.length>max)$('pho').textContent=`Se usan las primeras ${max} fotos.`};phThumbs();
+ if(!SAMPLE)$('pho').textContent='Para que Claude reciba las fotos directamente, abrí WebCAD desde el link de Claude. Desde acá: “Copiar pedido para Claude”, pegalo en un chat con las fotos adjuntas y traé la respuesta con “Pegar respuesta”.';
+ else if(!img)$('pho').textContent='Esta vista no puede mandar imágenes a Claude. Usá “Copiar pedido para Claude” y adjuntá las fotos en un chat.'}
+function phThumbs(){const v=$('phv');if(!v)return;v.innerHTML='';for(const f of PH.files){const im=document.createElement('img');im.src=URL.createObjectURL(f);im.alt=f.name;im.style.cssText='width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid var(--line)';v.appendChild(im)}
+ const n=$('phn');if(n&&PH.files.length)n.textContent=PH.files.length===1?'1 foto':PH.files.length+' fotos'}
+function phRead(){const d=$('phd'),m=$('phm'),x=$('phx');if(d)PH.info=d.value.trim().slice(0,300);if(m)PH.known=m.value.trim().slice(0,200);if(x)PH.fine=x.checked}
+const phErr=e=>({not_granted:'No se dio permiso para usar Claude desde esta página.',sampling_disabled:'Claude no está disponible para esta cuenta.',rate_limited:'Demasiados pedidos seguidos. Probá en un rato.',invalid_json:'La respuesta no vino en el formato esperado. Probá de nuevo.',cancelled:'Cancelado.',refused:'Claude no pudo responder con esas fotos. Probá con otras.',images_unavailable:'Esta vista no puede mandar imágenes a Claude. Usá “Copiar pedido para Claude”.',image_rejected:'Alguna foto no se pudo usar (formato o tamaño). Probá con JPG o PNG más livianos.'}[e&&e.code]||('No se pudo completar ('+(e&&(e.code||e.message)||'error')+').'));
+async function phCall(input,images,out){AICTL&&AICTL.abort();AICTL=new AbortController();const t0=performance.now(),tick=setInterval(()=>{const e=$(out);if(e&&/^Mirando/.test(e.textContent))e.textContent=`Mirando ${images.length>1?'las fotos':'la foto'} y armando las piezas… ${Math.round((performance.now()-t0)/1000)} s`},1000);
+ $(out).textContent='Mirando las fotos y armando las piezas… (puede tardar uno o dos minutos)';
+ try{return await SAMPLE.json(input,{images,signal:AICTL.signal,cache:false,modelTier:PH.fine?'complex':'default'})}finally{clearInterval(tick)}}
+async function phRun(){phRead();const o=$('pho');if(!PH.files.length){o.textContent='Elegí al menos una foto del objeto.';return}if(!SAMPLE){o.textContent='Desde esta vista usá “Copiar pedido para Claude”.';return}
+ try{const plan=await phCall(photoPrompt(PH.info,PH.known),PH.files,'pho');phShow(plan,false)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
+function phShow(plan,refine){PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
+ o.innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>${refine?'Corrección propuesta':'Propuesta'}</b><p style="margin:6px 0"></p><p style="margin:0" class="phm"></p><p style="margin:6px 0 0"><b>${cmds.length}</b> piezas y operaciones</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="phok">${refine?'Reemplazar el modelo':'Crear en 3D'}</button><button type="button" class="btn g" id="phno">Descartar</button></div></div>`;
+ o.querySelector('p').textContent=String(plan.explicacion||'');o.querySelector('.phm').textContent=plan.medidas?'Medidas: '+plan.medidas:'';
+ $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
+// crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
+function phApply(plan,replace){let r;try{if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true})}else r=aiApply(plan)}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
+ PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=sol.slice();render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
+ log('De foto a 3D: '+r.made.length+' objetos'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`De foto a 3D: ${r.made.length} piezas creadas`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:'')+' · podés compararlo con la foto y corregirlo');
+ if(THREE&&SAMPLE)setTimeout(phCompare,1000);return r}
+// captura del visor tal como se ve
+function phShot(){return new Promise(res=>{try{renderer.render(scene,camera);renderer.domElement.toBlob(b=>res(b),'image/png')}catch{res(null)}})}
+async function phCompare(){PH.shot=await phShot();if(!PH.shot)return;const url=URL.createObjectURL(PH.shot);
+ modal(`<h2>Comparar con la foto</h2><p class="msg">Así quedó el modelo. Si algo no se parece, Claude puede compararlo con tu foto y corregir proporciones, piezas que faltan, posiciones y colores. Todo queda editable y se deshace con Ctrl+Z.</p>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><figure style="margin:0"><img id="phc1" alt="Foto" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">Tu foto</figcaption></figure><figure style="margin:0"><img id="phc2" alt="Modelo" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">El modelo en WebCAD</figcaption></figure></div><div id="pho" class="msg" aria-live="polite"></div>`,
+  [['Corregir comparando',()=>{phRefine();return false}],['Listo']]);
+ $('phc2').src=url;if(PH.files[0])$('phc1').src=URL.createObjectURL(PH.files[0])}
+async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await phLimits(),max=lim&&lim.images?lim.images.maxCount:4,photos=PH.files.slice(0,Math.max(1,max-1));
+ if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
+function phPaste(){modal(`<h2>Pegar respuesta de Claude</h2><p class="msg">Pegá el JSON que te dio Claude para las fotos.</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
+ [['Revisar',()=>{const t=$('aip').value;let j;try{const a=t.indexOf('{'),b=t.lastIndexOf('}');j=JSON.parse(t.slice(a,b+1))}catch{$('pho').textContent='No es un JSON válido.';return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
+Object.assign(App,{fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
