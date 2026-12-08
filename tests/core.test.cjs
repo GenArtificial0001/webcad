@@ -68,5 +68,8 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],man=C.xform(C.box(20,12,120),T(45,-6,80)),hue=C.xform(C.box(10,14,90),T(50,-7,95)),asa=C.subtract(man,hue);
  t('foto a 3D: corte del asa',Math.abs(C.volume(asa)-(28800-10800))<1);
 }
+{ // elipsoide: esfera unitaria escalada en tres ejes; volumen ≈ 4/3·π·a·b·c (la malla queda apenas por debajo)
+ const e=C.xform(C.sphere(1,48,24),[30,0,0,0,0,20,0,0,0,0,10,0,0,0,0,1]),v=C.volume(e),ref=4/3*Math.PI*30*20*10;t('elipsoide: volumen',v>ref*.97&&v<ref*1.001);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

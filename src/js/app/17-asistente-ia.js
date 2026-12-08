@@ -61,27 +61,31 @@ function aiPaste(){modal(`<h2>Pegar respuesta de Claude</h2><p class="msg">Pegá
    Como CAD-Coder (MIT) y los sistemas de imagen → código CAD: Claude mira las fotos y arma el objeto con piezas paramétricas
    de WebCAD (no una malla), así queda editable. Después WebCAD captura el modelo y Claude lo compara con la foto para
    corregirlo, la vuelta de verificación que usan Zero-to-CAD y GIFT. */
-const PHOTO_TYPES=['Box','Cylinder','Cone','Sphere','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
+const PHOTO_TYPES=['Box','Cylinder','Cone','Sphere','Ellipsoid','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
 let PH={files:[],plan:null,made:[],shot:null,info:'',known:'',fine:false};
-function photoPrompt(info,known,refine){return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
- ?`Las primeras ${refine.n} imágenes son fotos de un objeto real; la última es una captura del modelo 3D que armaste antes en WebCAD, vista en perspectiva desde adelante, a la derecha y arriba (fondo oscuro, piezas con su color). Compará la captura con las fotos y devolvé el plan COMPLETO corregido: proporciones, partes que faltan o sobran, posiciones, orientación y colores.`
- :`Te paso ${PH.files.length>1?PH.files.length+' fotos':'una foto'} de un objeto real${PH.files.length>1?' desde distintos lados':''}. Reconstruilo como un modelo 3D paramétrico y editable armado con piezas de WebCAD, como hacen los sistemas que generan código CAD a partir de imágenes.`}
-${info?'Lo que dice el usuario del objeto: '+info:''}
-Respondé SOLO con un objeto JSON, sin texto alrededor:
-{"explicacion":"2 a 4 oraciones en español: qué objeto es, cómo lo descompusiste y qué supusiste","medidas":"tamaño total estimado (largo × ancho × alto en mm) y en qué te basaste","comandos":[...]}
+function photoPrompt(info,known,refine){const nf=refine?refine.n:PH.files.length;return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
+ ?`Las primeras ${nf} imágenes son fotos de un objeto real; la última es una captura del modelo 3D que armaste antes en WebCAD (vista en perspectiva desde adelante, a la derecha y arriba, fondo oscuro, cada pieza con su color). Compará la captura con las fotos punto por punto —silueta, proporciones, partes que faltan o sobran, posiciones, curvas y colores— y devolvé el plan COMPLETO corregido.`
+ :`Te paso ${nf>1?nf+' fotos de un mismo objeto real, desde distintos lados':'una foto de un objeto real'}. Reconstruilo como un modelo 3D paramétrico y editable, armado con piezas de WebCAD.`}
+${info?'Qué es, según el usuario: '+info:''}
+TRABAJÁ EN DOS PASOS, en este orden dentro del JSON:
+1) "analisis": mirá las fotos y MEDÍ antes de construir. Elegí la foto más de perfil y recorré la silueta de abajo hacia arriba. Anotá cada cambio de forma como [altura, ancho] en mm (para piezas redondas, el ancho es el diámetro), escalados con la medida conocida. Indicá qué es redondo (de revolución), qué es plano o prismático y qué es orgánico. Si hay varias fotos, usalas para entender el fondo y la parte de arriba, y verificá que las medidas sean coherentes entre ellas.
+2) "comandos": construí respetando EXACTAMENTE esas medidas.
+Respondé SOLO con este objeto JSON, sin texto alrededor:
+{"analisis":{"vista_de_perfil":"qué foto usaste","silueta":[[0,ancho],[altura,ancho],…],"partes":["nombre: forma, medidas, color"]},"explicacion":"2 a 4 oraciones en español","medidas":"largo × ancho × alto total en mm y en qué te basaste","comandos":[...]}
 Cada comando: {"accion":"crear","ref":"nombre_corto","tipo":"<Tipo>","etiqueta":"Nombre de la pieza en español","props":{...}}
 Cómo funciona WebCAD (respetalo exactamente):
 - Milímetros y grados. Z hacia arriba. El objeto apoya sobre z=0, centrado en x=0, y=0, con su frente mirando hacia −Y.
-- Box: largo (length, en X) × ancho (width, en Y) × alto (height, en Z) desde su esquina mínima; px, py, pz ubican esa esquina.
+- Box: length (X) × width (Y) × height (Z) desde su esquina mínima; px, py, pz ubican esa esquina.
 - Cylinder y Cone: la base es un círculo centrado en px, py, pz y la pieza crece hacia +Z; Cone tiene r1 abajo y r2 arriba (r2=0 es una punta).
-- Sphere: centro en px, py, pz. Torus: centro en px, py, pz, acostado en el plano XY; R es el radio mayor y r el del tubo.
-- rx, ry, rz giran la pieza en grados alrededor de su propio origen. Cilindro acostado a lo largo de X: ry=90 (crece hacia +X). A lo largo de Y: rx=-90 (crece hacia +Y).
-- Piezas de revolución (botellas, tanques, perillas, ruedas, poleas, mangos): Sketch con plane="XZ", prof="pts" y pts "u,v; u,v; …" donde u es el radio (u ≥ 0) y v la altura; empezá y terminá sobre el eje (u=0). Después Revolution con sketch="@ese_sketch", axis="v", angle=360: gira alrededor de un eje vertical que pasa por px, py del sketch.
-- Perfiles extruidos: Sketch plane="XY" (prof rect, circle, ring, poly, slot o pts) y Pad con length (sube en +Z desde pz del sketch).
+- Sphere: centro en px, py, pz. Ellipsoid: centro en px, py, pz, con radios a (X), b (Y), c (Z); sirve para volúmenes redondeados y orgánicos (talones, dedos, almohadillas, perillas, bordes abombados). Torus: acostado en XY, R radio mayor y r del tubo.
+- rx, ry, rz giran la pieza en grados alrededor de su propio origen. Cilindro acostado a lo largo de X: ry=90 (crece hacia +X); a lo largo de Y: rx=-90 (crece hacia +Y).
+- TODO LO REDONDO VISTO DE COSTADO (frascos, botellas, tapas, tanques, perillas, ruedas, poleas, mangos) va como UNA Revolution de su perfil real, no como cilindros apilados: Sketch con plane="XZ", prof="pts" y pts "u,v; u,v; …" con u = radio (≥ 0) y v = altura, empezando y terminando sobre el eje (u=0). Seguí la silueta medida en el paso 1. Para cada curva (hombros, cúpulas, tapas abombadas, bordes redondeados) poné al menos 6 puntos que la sigan. Después Revolution con sketch="@ese_sketch", axis="v", angle=360. Gira alrededor de un eje vertical que pasa por px, py del sketch. Si dos partes tienen distinto color (por ejemplo cuerpo y tapa), hacé una Revolution para cada una, con su propio perfil.
+- Perfiles extruidos: Sketch plane="XY" (prof rect, circle, ring, poly, slot o pts; fil redondea esquinas) y Pad con length (sube en +Z desde pz del sketch).
 - Agujeros y vaciados: Boolean op="cut" con a="@pieza" y b="@herramienta" (la herramienta deja de verse). Unir: op="fuse". Repeticiones: Array (count, dx, dy, dz) o Polar (count, angle, cx, cy, cz).
-- Cada sólido lleva color="#rrggbb" con el color que se ve en la foto, y mat (steel, inox, al, cu, brass, pla, abs…) si se reconoce el material.
-- Descomponé en entre 5 y 60 piezas. Priorizá la silueta y las proporciones generales sobre los detalles chicos. Nombrá cada pieza.
-- Escala: ${known?'el usuario dice “'+known+'”. Usalo como referencia para todas las medidas.':'si no hay referencia, estimá el tamaño real habitual de ese tipo de objeto y decilo en "medidas".'}
+- COLOR OBLIGATORIO: cada sólido visible lleva color="#rrggbb" con el color real que se ve en la foto (blanco #f2f2f0, piel, azul de la tapa, metal…). Si reconocés el material, agregá mat (steel, inox, al, cu, brass, pla, abs…).
+- Usá las piezas necesarias, normalmente entre 4 y 40. La silueta, las proporciones y los colores importan más que los detalles chicos; no agregues detalles que no se vean en la foto.
+- Escala: ${known?'el usuario dice “'+known+'”. Todas las medidas salen de esa referencia.':'si no hay referencia, estimá el tamaño real habitual de ese tipo de objeto y decilo en "medidas".'}
+- Antes de responder, revisá que la altura total y el ancho máximo de los comandos coincidan con tu análisis.
 ${refine?'Plan anterior (corregilo y devolvelo completo, en el mismo formato):\n'+JSON.stringify(refine.plan.comandos||[]).slice(0,60000):''}
 Tipos disponibles (propiedad=tipo (valor por defecto)):
 ${aiTypesDoc(PHOTO_TYPES)}`}
@@ -112,15 +116,16 @@ function phShow(plan,refine){PH.plan=plan;const cmds=(plan&&(plan.comandos||plan
  $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
 function phApply(plan,replace){let r;try{if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true})}else r=aiApply(plan)}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
- PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=sol.slice();render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
+ PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
  log('De foto a 3D: '+r.made.length+' objetos'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`De foto a 3D: ${r.made.length} piezas creadas`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:'')+' · podés compararlo con la foto y corregirlo');
- if(THREE&&SAMPLE)setTimeout(phCompare,1000);return r}
+ if(THREE&&PH.files.length)setTimeout(phCompare,1000);return r}
 // captura del visor tal como se ve
 function phShot(){return new Promise(res=>{try{renderer.render(scene,camera);renderer.domElement.toBlob(b=>res(b),'image/png')}catch{res(null)}})}
 async function phCompare(){PH.shot=await phShot();if(!PH.shot)return;const url=URL.createObjectURL(PH.shot);
- modal(`<h2>Comparar con la foto</h2><p class="msg">Así quedó el modelo. Si algo no se parece, Claude puede compararlo con tu foto y corregir proporciones, piezas que faltan, posiciones y colores. Todo queda editable y se deshace con Ctrl+Z.</p>
+ modal(`<h2>Comparar con la foto</h2><p class="msg">Así quedó el modelo. Si algo no se parece, Claude lo compara con tu foto y corrige silueta, proporciones, piezas que faltan, posiciones y colores. Podés repetirlo; todo queda editable y se deshace con Ctrl+Z.</p>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><figure style="margin:0"><img id="phc1" alt="Foto" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">Tu foto</figcaption></figure><figure style="margin:0"><img id="phc2" alt="Modelo" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">El modelo en WebCAD</figcaption></figure></div><div id="pho" class="msg" aria-live="polite"></div>`,
-  [['Corregir comparando',()=>{phRefine();return false}],['Listo']]);
+  SAMPLE?[['Corregir comparando',()=>{phRefine();return false}],['Descargar captura',()=>{offer('modelo-webcad.png',PH.shot,'la captura');return false}],['Listo']]
+  :[['Descargar captura',()=>{offer('modelo-webcad.png',PH.shot,'la captura');return false}],['Copiar pedido de corrección',async()=>{try{await navigator.clipboard.writeText(photoPrompt(PH.info,PH.known,{n:PH.files.length,plan:PH.plan}));$('pho').textContent='Copiado. En el mismo chat de Claude, adjuntá tus fotos y la captura (descargala con “Descargar captura”), pegá el pedido y traé la respuesta con “Pegar respuesta”.'}catch{$('pho').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{phPaste();return false}],['Listo']]);
  $('phc2').src=url;if(PH.files[0])$('phc1').src=URL.createObjectURL(PH.files[0])}
 async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await phLimits(),max=lim&&lim.images?lim.images.maxCount:4,photos=PH.files.slice(0,Math.max(1,max-1));
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}

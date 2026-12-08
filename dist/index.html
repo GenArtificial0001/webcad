@@ -53,7 +53,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-row:1/3;grid-column:3;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v28</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v29</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -561,7 +561,7 @@ G.Core={dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundL
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v28';const ERRS=[];let errSeen=new Set();
+const VER='v29';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -662,6 +662,7 @@ const TYPES={
  Box:{l:'Cubo',cat:'part',b:'Pr',kind:'solid',P:[{k:'length',l:'Largo (X)',t:'num',d:10},{k:'width',l:'Ancho (Y)',t:'num',d:10},{k:'height',l:'Alto (Z)',t:'num',d:10},...PL],build:p=>({polys:C.xform(C.box(pos(p.length,'Largo'),pos(p.width,'Ancho'),pos(p.height,'Alto')),placeM(p).elements)})},
  Cylinder:{l:'Cilindro',cat:'part',b:'Pr',kind:'solid',P:[{k:'radius',l:'Radio',t:'num',d:5},{k:'height',l:'Altura',t:'num',d:10},...PL],build:p=>({polys:C.xform(C.cone(pos(p.radius,'Radio'),+p.radius,pos(p.height,'Altura')),placeM(p).elements)})},
  Sphere:{l:'Esfera',cat:'part',b:'Pr',kind:'solid',P:[{k:'radius',l:'Radio',t:'num',d:5},...PL],build:p=>({polys:C.xform(C.sphere(pos(p.radius,'Radio')),placeM(p).elements)})},
+ Ellipsoid:{l:'Elipsoide',cat:'part',b:'Pr',kind:'solid',P:[{k:'a',l:'Radio en X',t:'num',d:20},{k:'b',l:'Radio en Y',t:'num',d:10},{k:'c',l:'Radio en Z',t:'num',d:8},...PL],build:p=>{const a=pos(p.a,'Radio en X'),b=pos(p.b,'Radio en Y'),c=pos(p.c,'Radio en Z');return {polys:C.xform(C.xform(C.sphere(1,48,24),[a,0,0,0,0,b,0,0,0,0,c,0,0,0,0,1]),placeM(p).elements)}}},
  Cone:{l:'Cono',cat:'part',b:'Pr',kind:'solid',P:[{k:'r1',l:'Radio base',t:'num',d:5},{k:'r2',l:'Radio superior',t:'num',d:0},{k:'height',l:'Altura',t:'num',d:10},...PL],build:p=>{if(!(+p.r1>0)&&!(+p.r2>0))throw new Error('Algún radio debe ser mayor que 0');if(+p.r1<0||+p.r2<0)throw new Error('Radios negativos');return {polys:C.xform(C.cone(+p.r1,+p.r2,pos(p.height,'Altura')),placeM(p).elements)}}},
  Torus:{l:'Toroide',cat:'part',b:'Pr',kind:'solid',P:[{k:'R',l:'Radio mayor',t:'num',d:10},{k:'r',l:'Radio menor',t:'num',d:2},...PL],build:p=>{if(+p.r>=+p.R)throw new Error('El radio menor debe ser menor que el mayor');return {polys:C.xform(C.torus(pos(p.R,'Radio mayor'),pos(p.r,'Radio menor')),placeM(p).elements)}}},
  Sketch:{l:'Sketch',cat:'sk',b:'Sk',kind:'sketch',P:[{k:'plane',l:'Plano',t:'sel',o:[['XY','XY'],['XZ','XZ'],['YZ','YZ']],d:'XY'},{k:'prof',l:'Perfil',t:'sel',o:[['rect','Rectángulo'],['circle','Círculo'],['ring','Anillo'],['poly','Polígono regular'],['slot','Ranura'],['pts','Puntos'],['dxf','Contorno de DXF'],['draw','Dibujo con restricciones']],d:'rect'},{k:'geo',l:'',t:'hid',d:''},
@@ -779,7 +780,7 @@ if(THREE){
 const SEL=0x1cad1c;
 function meshOf(polys,id,on,colr){const pos=[],nor=[];for(const p of polys){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);for(let k=0;k<3;k++)nor.push(...p.n)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?SEL:(colr||0xcfd4dc),metalness:.08,roughness:.55,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?new THREE.Color(colr||0xcfd4dc).lerp(new THREE.Color(SEL),.45):(colr||0xcfd4dc),metalness:.08,roughness:.55,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
 function render(){if(!THREE)return;try{render0();lockFade()}finally{afterRender()}}
 function render0(){for(const c of [...group.children]){group.remove(c);if(!c.userData.keep)dispose(c)}for(const [k,c] of DXFR)if(!doc.objects.some(o=>o.type==='DXF'&&o.p.blob===k)){dispose(c.G);DXFR.delete(k)}
@@ -1040,7 +1041,7 @@ function need(x,msg){if(!x){say(msg);throw 0}return x}
 function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!=='linep'&&k!=='rectp'&&k!=='to3d'){if(k==='undo')return drawUndo();drawFinish(false)}switch(k){
  case 'box':return add('Box',{length:20,width:20,height:20});
  case 'cyl':return add('Cylinder',{radius:8,height:20});
- case 'sph':return add('Sphere',{radius:10});
+ case 'sph':return add('Sphere',{radius:10});case 'ellip':return add('Ellipsoid',{a:20,b:10,c:8});
  case 'cone':return add('Cone',{r1:10,r2:0,height:20});
  case 'torus':return add('Torus',{R:15,r:4});
  case 'sketch':{const d=selOf('dxf')[0];if(d)return add('Sketch',{prof:'dxf',dxf:d.id,loop:-1,px:d.p.px,py:d.p.py,pz:d.p.pz,rx:d.p.rx,ry:d.p.ry,rz:d.p.rz});return add('Sketch',{prof:'rect',a:20,b:10})}
@@ -1465,27 +1466,31 @@ function aiPaste(){modal(`<h2>Pegar respuesta de Claude</h2><p class="msg">Pegá
    Como CAD-Coder (MIT) y los sistemas de imagen → código CAD: Claude mira las fotos y arma el objeto con piezas paramétricas
    de WebCAD (no una malla), así queda editable. Después WebCAD captura el modelo y Claude lo compara con la foto para
    corregirlo, la vuelta de verificación que usan Zero-to-CAD y GIFT. */
-const PHOTO_TYPES=['Box','Cylinder','Cone','Sphere','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
+const PHOTO_TYPES=['Box','Cylinder','Cone','Sphere','Ellipsoid','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
 let PH={files:[],plan:null,made:[],shot:null,info:'',known:'',fine:false};
-function photoPrompt(info,known,refine){return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
- ?`Las primeras ${refine.n} imágenes son fotos de un objeto real; la última es una captura del modelo 3D que armaste antes en WebCAD, vista en perspectiva desde adelante, a la derecha y arriba (fondo oscuro, piezas con su color). Compará la captura con las fotos y devolvé el plan COMPLETO corregido: proporciones, partes que faltan o sobran, posiciones, orientación y colores.`
- :`Te paso ${PH.files.length>1?PH.files.length+' fotos':'una foto'} de un objeto real${PH.files.length>1?' desde distintos lados':''}. Reconstruilo como un modelo 3D paramétrico y editable armado con piezas de WebCAD, como hacen los sistemas que generan código CAD a partir de imágenes.`}
-${info?'Lo que dice el usuario del objeto: '+info:''}
-Respondé SOLO con un objeto JSON, sin texto alrededor:
-{"explicacion":"2 a 4 oraciones en español: qué objeto es, cómo lo descompusiste y qué supusiste","medidas":"tamaño total estimado (largo × ancho × alto en mm) y en qué te basaste","comandos":[...]}
+function photoPrompt(info,known,refine){const nf=refine?refine.n:PH.files.length;return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
+ ?`Las primeras ${nf} imágenes son fotos de un objeto real; la última es una captura del modelo 3D que armaste antes en WebCAD (vista en perspectiva desde adelante, a la derecha y arriba, fondo oscuro, cada pieza con su color). Compará la captura con las fotos punto por punto —silueta, proporciones, partes que faltan o sobran, posiciones, curvas y colores— y devolvé el plan COMPLETO corregido.`
+ :`Te paso ${nf>1?nf+' fotos de un mismo objeto real, desde distintos lados':'una foto de un objeto real'}. Reconstruilo como un modelo 3D paramétrico y editable, armado con piezas de WebCAD.`}
+${info?'Qué es, según el usuario: '+info:''}
+TRABAJÁ EN DOS PASOS, en este orden dentro del JSON:
+1) "analisis": mirá las fotos y MEDÍ antes de construir. Elegí la foto más de perfil y recorré la silueta de abajo hacia arriba. Anotá cada cambio de forma como [altura, ancho] en mm (para piezas redondas, el ancho es el diámetro), escalados con la medida conocida. Indicá qué es redondo (de revolución), qué es plano o prismático y qué es orgánico. Si hay varias fotos, usalas para entender el fondo y la parte de arriba, y verificá que las medidas sean coherentes entre ellas.
+2) "comandos": construí respetando EXACTAMENTE esas medidas.
+Respondé SOLO con este objeto JSON, sin texto alrededor:
+{"analisis":{"vista_de_perfil":"qué foto usaste","silueta":[[0,ancho],[altura,ancho],…],"partes":["nombre: forma, medidas, color"]},"explicacion":"2 a 4 oraciones en español","medidas":"largo × ancho × alto total en mm y en qué te basaste","comandos":[...]}
 Cada comando: {"accion":"crear","ref":"nombre_corto","tipo":"<Tipo>","etiqueta":"Nombre de la pieza en español","props":{...}}
 Cómo funciona WebCAD (respetalo exactamente):
 - Milímetros y grados. Z hacia arriba. El objeto apoya sobre z=0, centrado en x=0, y=0, con su frente mirando hacia −Y.
-- Box: largo (length, en X) × ancho (width, en Y) × alto (height, en Z) desde su esquina mínima; px, py, pz ubican esa esquina.
+- Box: length (X) × width (Y) × height (Z) desde su esquina mínima; px, py, pz ubican esa esquina.
 - Cylinder y Cone: la base es un círculo centrado en px, py, pz y la pieza crece hacia +Z; Cone tiene r1 abajo y r2 arriba (r2=0 es una punta).
-- Sphere: centro en px, py, pz. Torus: centro en px, py, pz, acostado en el plano XY; R es el radio mayor y r el del tubo.
-- rx, ry, rz giran la pieza en grados alrededor de su propio origen. Cilindro acostado a lo largo de X: ry=90 (crece hacia +X). A lo largo de Y: rx=-90 (crece hacia +Y).
-- Piezas de revolución (botellas, tanques, perillas, ruedas, poleas, mangos): Sketch con plane="XZ", prof="pts" y pts "u,v; u,v; …" donde u es el radio (u ≥ 0) y v la altura; empezá y terminá sobre el eje (u=0). Después Revolution con sketch="@ese_sketch", axis="v", angle=360: gira alrededor de un eje vertical que pasa por px, py del sketch.
-- Perfiles extruidos: Sketch plane="XY" (prof rect, circle, ring, poly, slot o pts) y Pad con length (sube en +Z desde pz del sketch).
+- Sphere: centro en px, py, pz. Ellipsoid: centro en px, py, pz, con radios a (X), b (Y), c (Z); sirve para volúmenes redondeados y orgánicos (talones, dedos, almohadillas, perillas, bordes abombados). Torus: acostado en XY, R radio mayor y r del tubo.
+- rx, ry, rz giran la pieza en grados alrededor de su propio origen. Cilindro acostado a lo largo de X: ry=90 (crece hacia +X); a lo largo de Y: rx=-90 (crece hacia +Y).
+- TODO LO REDONDO VISTO DE COSTADO (frascos, botellas, tapas, tanques, perillas, ruedas, poleas, mangos) va como UNA Revolution de su perfil real, no como cilindros apilados: Sketch con plane="XZ", prof="pts" y pts "u,v; u,v; …" con u = radio (≥ 0) y v = altura, empezando y terminando sobre el eje (u=0). Seguí la silueta medida en el paso 1. Para cada curva (hombros, cúpulas, tapas abombadas, bordes redondeados) poné al menos 6 puntos que la sigan. Después Revolution con sketch="@ese_sketch", axis="v", angle=360. Gira alrededor de un eje vertical que pasa por px, py del sketch. Si dos partes tienen distinto color (por ejemplo cuerpo y tapa), hacé una Revolution para cada una, con su propio perfil.
+- Perfiles extruidos: Sketch plane="XY" (prof rect, circle, ring, poly, slot o pts; fil redondea esquinas) y Pad con length (sube en +Z desde pz del sketch).
 - Agujeros y vaciados: Boolean op="cut" con a="@pieza" y b="@herramienta" (la herramienta deja de verse). Unir: op="fuse". Repeticiones: Array (count, dx, dy, dz) o Polar (count, angle, cx, cy, cz).
-- Cada sólido lleva color="#rrggbb" con el color que se ve en la foto, y mat (steel, inox, al, cu, brass, pla, abs…) si se reconoce el material.
-- Descomponé en entre 5 y 60 piezas. Priorizá la silueta y las proporciones generales sobre los detalles chicos. Nombrá cada pieza.
-- Escala: ${known?'el usuario dice “'+known+'”. Usalo como referencia para todas las medidas.':'si no hay referencia, estimá el tamaño real habitual de ese tipo de objeto y decilo en "medidas".'}
+- COLOR OBLIGATORIO: cada sólido visible lleva color="#rrggbb" con el color real que se ve en la foto (blanco #f2f2f0, piel, azul de la tapa, metal…). Si reconocés el material, agregá mat (steel, inox, al, cu, brass, pla, abs…).
+- Usá las piezas necesarias, normalmente entre 4 y 40. La silueta, las proporciones y los colores importan más que los detalles chicos; no agregues detalles que no se vean en la foto.
+- Escala: ${known?'el usuario dice “'+known+'”. Todas las medidas salen de esa referencia.':'si no hay referencia, estimá el tamaño real habitual de ese tipo de objeto y decilo en "medidas".'}
+- Antes de responder, revisá que la altura total y el ancho máximo de los comandos coincidan con tu análisis.
 ${refine?'Plan anterior (corregilo y devolvelo completo, en el mismo formato):\n'+JSON.stringify(refine.plan.comandos||[]).slice(0,60000):''}
 Tipos disponibles (propiedad=tipo (valor por defecto)):
 ${aiTypesDoc(PHOTO_TYPES)}`}
@@ -1516,15 +1521,16 @@ function phShow(plan,refine){PH.plan=plan;const cmds=(plan&&(plan.comandos||plan
  $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
 function phApply(plan,replace){let r;try{if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true})}else r=aiApply(plan)}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
- PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=sol.slice();render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
+ PH.made=r.made;$('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
  log('De foto a 3D: '+r.made.length+' objetos'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`De foto a 3D: ${r.made.length} piezas creadas`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:'')+' · podés compararlo con la foto y corregirlo');
- if(THREE&&SAMPLE)setTimeout(phCompare,1000);return r}
+ if(THREE&&PH.files.length)setTimeout(phCompare,1000);return r}
 // captura del visor tal como se ve
 function phShot(){return new Promise(res=>{try{renderer.render(scene,camera);renderer.domElement.toBlob(b=>res(b),'image/png')}catch{res(null)}})}
 async function phCompare(){PH.shot=await phShot();if(!PH.shot)return;const url=URL.createObjectURL(PH.shot);
- modal(`<h2>Comparar con la foto</h2><p class="msg">Así quedó el modelo. Si algo no se parece, Claude puede compararlo con tu foto y corregir proporciones, piezas que faltan, posiciones y colores. Todo queda editable y se deshace con Ctrl+Z.</p>
+ modal(`<h2>Comparar con la foto</h2><p class="msg">Así quedó el modelo. Si algo no se parece, Claude lo compara con tu foto y corrige silueta, proporciones, piezas que faltan, posiciones y colores. Podés repetirlo; todo queda editable y se deshace con Ctrl+Z.</p>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><figure style="margin:0"><img id="phc1" alt="Foto" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">Tu foto</figcaption></figure><figure style="margin:0"><img id="phc2" alt="Modelo" style="width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px"><figcaption class="msg">El modelo en WebCAD</figcaption></figure></div><div id="pho" class="msg" aria-live="polite"></div>`,
-  [['Corregir comparando',()=>{phRefine();return false}],['Listo']]);
+  SAMPLE?[['Corregir comparando',()=>{phRefine();return false}],['Descargar captura',()=>{offer('modelo-webcad.png',PH.shot,'la captura');return false}],['Listo']]
+  :[['Descargar captura',()=>{offer('modelo-webcad.png',PH.shot,'la captura');return false}],['Copiar pedido de corrección',async()=>{try{await navigator.clipboard.writeText(photoPrompt(PH.info,PH.known,{n:PH.files.length,plan:PH.plan}));$('pho').textContent='Copiado. En el mismo chat de Claude, adjuntá tus fotos y la captura (descargala con “Descargar captura”), pegá el pedido y traé la respuesta con “Pegar respuesta”.'}catch{$('pho').textContent='No se pudo copiar'}return false}],['Pegar respuesta',()=>{phPaste();return false}],['Listo']]);
  $('phc2').src=url;if(PH.files[0])$('phc1').src=URL.createObjectURL(PH.files[0])}
 async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await phLimits(),max=lim&&lim.images?lim.images.maxCount:4,photos=PH.files.slice(0,Math.max(1,max-1));
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
@@ -1570,7 +1576,7 @@ function loadSample(){DXFC.clear();doc={objects:[],blobs:{bsample:sampleDXF()}};
 /* ======= barra de herramientas ======= */
 const I=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 const TB=[['Archivo',[['open','Abrir','<path d="M3 7h6l2 2h10v10H3z"/>'],['conv','Preparar DWG','<path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6M8 15l3 3 5-6"/>'],['save','Guardar','<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>'],['stl','STL','<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'],['edxf','DXF','<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/><path d="M4 16v4"/>'],['sample','Ejemplo','<path d="M4 4h16v16H4z"/><path d="M4 10h16M10 10v10"/>'],['new','Nuevo','<path d="M6 3h9l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/>']]],
- ['Part',[['box','Cubo','<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>'],['cyl','Cilindro','<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>'],['sph','Esfera','<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3"/>'],['cone','Cono','<path d="M12 3L5 18c0 1.7 3.1 3 7 3s7-1.3 7-3z"/>'],['torus','Toroide','<ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="4" ry="1.8"/>']]],
+ ['Part',[['box','Cubo','<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>'],['cyl','Cilindro','<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>'],['sph','Esfera','<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3"/>'],['ellip','Elipsoide','<ellipse cx="12" cy="12" rx="10" ry="6"/><ellipse cx="12" cy="12" rx="10" ry="2.5"/>'],['cone','Cono','<path d="M12 3L5 18c0 1.7 3.1 3 7 3s7-1.3 7-3z"/>'],['torus','Toroide','<ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="4" ry="1.8"/>']]],
  ['Diseño',[['skedit','Dibujar sketch','<path d="M4 20l4-1 11-11-3-3L5 16z"/><circle cx="18" cy="18" r="2"/><path d="M14 7l3 3"/>'],['sketch','Sketch','<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>'],['pad','Pad','<path d="M5 15l7 3 7-3M5 15V9l7-3 7 3v6"/><path d="M12 12v-9M9 6l3-3 3 3"/>'],['pocket','Pocket','<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><ellipse cx="12" cy="9" rx="3" ry="1.5"/><path d="M9 9v4c0 .8 1.3 1.5 3 1.5s3-.7 3-1.5V9"/>'],['groove','Ranura','<path d="M12 3v18"/><path d="M5 8a7 3 0 0 0 14 0M5 16a7 3 0 0 0 14 0"/><path d="M5 8v8M19 8v8" stroke-dasharray="2 2"/>'],['loft','Loft','<path d="M6 19h12M8 5h8M6 19L8 5M18 19L16 5"/>'],['rev','Revolución','<path d="M12 3v18"/><path d="M5 9a7 3 0 0 0 14 0M5 15a7 3 0 0 0 14 0"/><path d="M17 6l2 3-3 1"/>']]],
  ['Herram.',[['lib','Biblioteca','<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16 5l3.5-1 3 15-3.5 1z"/>'],['search','Buscar','<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>'],['measure','Medir','<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>'],['mclear','Borrar medidas','<path d="M3 17L17 3l4 4L7 21z"/><path d="M14 14l6 6M20 14l-6 6"/>'],['draw','Plano 2D','<rect x="3" y="4" width="18" height="16"/><path d="M14 15h7M14 15v5M6 8h5v5H6z"/>'],['params','Parámetros','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>']]],
  ['IA',[['ai','Asistente IA','<path d="M12 3l2.2 5.3L20 10l-5.8 1.7L12 17l-2.2-5.3L4 10l5.8-1.7z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>']]],
@@ -1584,7 +1590,7 @@ const IC2={photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx=
 const MENU=[
  {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, STL, OBJ o proyecto','Ctrl+O'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
  {k:'planta',l:'Planta',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
- {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
+ {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
  {k:'herr',l:'Herramientas',ic:'tool',g:[['Consultar',[['search','Buscar','Textos, bloques y capas','Ctrl+F'],['measure','Medir','Distancia entre dos puntos','M'],['mclear','Borrar medidas','Quita las medidas del visor']]],['Datos',[['lib','Biblioteca','Bloques y piezas reutilizables'],['params','Parámetros','Valores para usar en expresiones'],['bom','Lista de materiales','Cantidades, volumen y masa'],['cnc','CNC','G-code de contorneado']]]]},
  {k:'editar',l:'Editar',ic:'edit',g:[['Transformar',[['xmove','Mover','Punto base y destino · o arrastrá lo seleccionado','D'],['xcopy','Copiar','Varias copias seguidas · o Alt al arrastrar','C'],['xrot','Girar','Centro y ángulo · Shift de a 15°','G'],['xscale','Escalar / ampliar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Portapapeles',[['xclip','Copiar al portapapeles','Lo seleccionado','Ctrl+C'],['xpaste','Pegar','Donde toques','Ctrl+V']]],['Edición',[['undo','Deshacer','Vuelve un paso atrás','Ctrl+Z'],['redo','Rehacer','Vuelve a aplicar','Ctrl+Y'],['del','Borrar','Lo seleccionado','Supr']]]]},
