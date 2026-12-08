@@ -168,6 +168,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const P21=[[0,0,0],[-22,-6,18],[-45,-12,45],[-64,-15,70],[-80,-16,92],[-26,0,95],[-32,-2,137],[-36,-3,162],[-39,-3,182],[-6,0,100],[-7,-2,146],[-8,-3,174],[-8,-3,196],[14,0,97],[19,-2,140],[22,-3,166],[25,-3,186],[32,0,88],[42,-2,121],[47,-3,141],[51,-3,158]];
   const mh=F.aplicar({objeto:{nombre:'Mano'},comandos:[{accion:'crear',tipo:'Organico',zona:'Piel',props:{elems:[{t:'mano',p:P21}],suave:6,res:40,color:'#d9a38a'}}]});eq(mh.length,1,'mano por puntos');
   A._ia.reset();eq(F.piezas().length,0,'nuevo pedido vacía el estado');
+  // El motor expande modelos semánticos a geometría nativa y conserva dimensiones, colores y posición.
+  const assets={modo:'modelo3d',comandos:[{accion:'modelo',modelo:'vaca',zona:'Vaca',props:{px:1800,altura:1500,rz:90}},{accion:'modelo',modelo:'arbol_frondoso',zona:'Árbol',props:{}},{accion:'modelo',modelo:'sombra',props:{largo:6500,ancho:6000}}]};
+  const expanded=A._ia.expand(assets).comandos;
+  if(expanded.length<30)throw new Error('faltan detalles de la escena');
+  eq(expanded[0].tipo,'Organico','cuerpo orgánico');eq(expanded[0].props.px,1800,'ubicación');
+  eq(expanded[0].props.rz,90,'rotación');eq(expanded.filter(c=>c.etiqueta.includes('Pezuña')).length,8,'pezuñas hendidas');
+  if(!expanded.some(c=>c.etiqueta.includes('Tronco y ramificación'))||expanded.filter(c=>c.etiqueta.includes('Follaje')).length!==9)throw new Error('árbol sin ramas o follaje');
+  let rejected=false;try{A._ia.expand({comandos:[{accion:'modelo',modelo:'inexistente'}]})}catch{rejected=true}eq(rejected,true,'modelo desconocido rechazado');
+  const simple=A._ia.expand({comandos:[{accion:'modelo',modelo:'vaca',props:{altura:750,px:300}}]}).comandos;
+  eq(simple[0].props.elems[0].r[0],382.5,'escala anatómica');eq(simple[0].props.px,300,'traslación independiente');
   // asistente de texto: decide entre plano de planta y modelo 3D; una vaca bajo un árbol es un modelo 3D
   const q=A._ia.prompt('una vaca bajo la sombra de un árbol');for(const k of ['"modo"','modelo3d','REGLAS 3D','ANIMALES','ÁRBOLES','ESCENAS','Organico','Wall'])if(!q.includes(k))throw new Error('al pedido de texto le falta: '+k);
   eq(A._ia.is3D({modo:'modelo3d'}),true,'modo 3D declarado');eq(A._ia.is3D({modo:'planta'}),false,'modo planta declarado');
