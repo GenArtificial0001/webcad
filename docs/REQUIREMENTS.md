@@ -27,3 +27,10 @@ Documento vivo. Los identificadores son estables; los requisitos se agregan, no 
 - Criterio de terminado: código integrado, pruebas asociadas aprobadas y evidencia disponible; declarar explícitamente cobertura parcial.
 - Para agregar requisitos: asignar ID, describir criterio verificable y prueba prevista; no modificar el sentido de otro ID sin aprobación del usuario.
 - Registrar incompatibilidades y decisiones en PROGRESS; no inventar resultados ni sustituir pruebas existentes.
+
+## Rendimiento y estabilidad
+- PERF-001 (alta prioridad): importar el fixture completo del frasco (68 comandos, resolución original) sin congelar la interfaz ni perder detalle, tanto en escritorio como móvil; matriz con geometría separada no debe llamar BSP innecesariamente; límite/cancelación deben preservar documento y JSON; registrar tiempos por operación, CPU, memoria y pruebas anteriores completas. Estado v39: fixture completo aprobado en Chromium escritorio y móvil emulado; prueba en dispositivos físicos pendiente.
+
+- PERF-002: cálculo asíncrono de modelos IA nuevos autónomos, progreso real por pieza, cancelación, límite de tiempo, no modificar documento ante fallos, detectar cambios concurrentes y conservar propiedades editables. Prueba en navegador real. Estado v39: implementado y aprobado en navegador real Chromium; recálculo general aún síncrono.
+
+- PERF-003: matrices compactas sólo de unión disjunta certificada, conservar cantidad, resolución, posiciones, límites, volumen y área, sin materializar copias; representación GPU por instancias, propiedades editables, guardas de operaciones que requieren expansión. No usar aproximaciones cuando existe contacto/intersección. Probar fixture completo y regresiones, incluida malla abierta/contacto. Estado v39: prueba exacta y fixture completo aprobados; GLB completo y expansión de exportaciones planas pesadas pendientes.

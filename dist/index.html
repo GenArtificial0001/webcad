@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v38</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v39</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -238,6 +238,9 @@ body.noside:not(.focus) .sidetab{display:block}
  <div class="skc" id="skc"><canvas id="skcv"></canvas><form class="skin" id="skin"><label id="skinl" for="skinv">Valor</label><input id="skinv" inputmode="decimal" autocomplete="off"><button class="btn" type="submit">Aplicar</button><button class="btn g" type="button" id="skinx">Cancelar</button></form></div>
  <div class="skst"><span id="skst">Listo</span><span id="skdof"></span></div>
 </div>
+<div id="cadjob" hidden role="region" aria-label="Construcción de modelo" style="position:fixed;bottom:12px;right:12px;left:auto;max-width:calc(100vw - 24px);width:360px;z-index:40;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);color:var(--ink);box-shadow:0 8px 28px #0005">
+ <b>Construyendo modelo 3D</b><p id="cadjobtext" aria-live="polite" style="margin:6px 0;overflow-wrap:anywhere"></p><progress id="cadjobprogress" value="0" max="1" style="width:100%" aria-label="Avance por pieza"></progress><button id="cadjobcancel" type="button" class="btn g" style="margin-top:8px">Cancelar</button>
+</div>
 <input type="file" id="file" multiple hidden>
 
 <script id="core">
@@ -254,7 +257,9 @@ function mkPoly(vv){
  return {v,n:[nx,ny,nz],w:(nx*cx+ny*cy+nz*cz)/v.length};
 }
 function flipP(p){return {v:p.v.slice().reverse(),n:[-p.n[0],-p.n[1],-p.n[2]],w:-p.w}}
+let repeatBudget=null;
 function split(pl,p,cf,cb,f,b){
+ if(repeatBudget&&((++repeatBudget.splits>8000000)||((repeatBudget.splits&4095)===0&&Date.now()>repeatBudget.deadline)))throw new Error('Matriz demasiado costosa para unión booleana interactiva; conservá los datos originales y dividí el trabajo.');
  const n=pl.n,w=pl.w,L=p.v.length;let type=0;const ty=new Array(L);
  for(let i=0;i<L;i++){const v=p.v[i];const t=n[0]*v[0]+n[1]*v[1]+n[2]*v[2]-w;const k=t<-EPS?2:t>EPS?1:0;type|=k;ty[i]=k}
  if(type===0)(n[0]*p.n[0]+n[1]*p.n[1]+n[2]*p.n[2]>0?cf:cb).push(p);
@@ -272,15 +277,114 @@ class Node{
  all(){let a=this.ps.slice();if(this.f)a=a.concat(this.f.all());if(this.b)a=a.concat(this.b.all());return a}
  build(ps){if(!ps.length)return;if(!this.pl)this.pl={n:ps[0].n,w:ps[0].w};const f=[],b=[];for(const p of ps)split(this.pl,p,this.ps,this.ps,f,b);if(f.length){if(!this.f)this.f=new Node();this.f.build(f)}if(b.length){if(!this.b)this.b=new Node();this.b.build(b)}}
 }
-function bbox(ps){const m=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of ps)for(const v of p.v)for(let k=0;k<3;k++){if(v[k]<m[k])m[k]=v[k];if(v[k]>m[k+3])m[k+3]=v[k]}return m}
+// Matriz compacta EXACTA: sólo cuando se prueba separación estricta de cada
+// componente cerrado y orientado. No simplifica, no finge una booleana.
+// El runtime conserva una sola malla y transformaciones rígidas, no N mallas.
+function isCompact(p){return !!p&&p.kind==='disjoint-matrix-v1'}
+class CompactPolys{
+ constructor(source,matrices,bounds,proof){
+  this.kind='disjoint-matrix-v1';this.source=source;this.matrices=matrices;
+  this.bounds=bounds;this.proof=proof;this.length=source.length*matrices.length;
+  this.triangles=triangleCount(source)*matrices.length;this.vol=volume(source)*matrices.length;this.ar=area(source)*matrices.length;
+ }
+ *[Symbol.iterator](){for(const m of this.matrices)yield* xform(this.source,m)}
+}
+function reviveCompact(p){if(isCompact(p))Object.setPrototypeOf(p,CompactPolys.prototype);return p}
+function materialize(p){if(!isCompact(p))return p;if(p.length>250000)throw new Error('La operación exige expandir '+p.length+' caras de una matriz compacta; supera el presupuesto seguro. Conservá la matriz o dividí la operación.');const out=[];for(const q of p)out.push(q);return out}
+function triangleCount(p){return isCompact(p)?p.triangles:p.reduce((a,q)=>a+Math.max(0,q.v.length-2),0)}
+function repeatCompact(source,matrices){
+ const fail=m=>{throw new Error('Matriz compacta: '+m+'. No se modificó ni simplificó la geometría.')};
+ if(!Array.isArray(source)||!source.length||source.length>100000||!matrices.length||matrices.length>360)fail('fuente o cantidad fuera del presupuesto de certificación');
+ const deadline=Date.now()+10000;
+ const checkTime=()=>{if(Date.now()>deadline)fail('límite de tiempo de certificación')};
+ // Transformaciones propias rígidas, como Array y Polar. No aceptar escala.
+ for(const m of matrices){
+  if(m.length!==16||!Array.from(m).every(Number.isFinite)||Math.abs(m[3])+Math.abs(m[7])+Math.abs(m[11])+Math.abs(m[15]-1)>1e-9)fail('transformación inválida');
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){let d=0;for(let k=0;k<3;k++)d+=m[4*i+k]*m[4*j+k];if(Math.abs(d-(i===j?1:0))>1e-8)fail('la transformación no es rígida')}
+  const d=m[0]*(m[5]*m[10]-m[9]*m[6])-m[4]*(m[1]*m[10]-m[9]*m[2])+m[8]*(m[1]*m[6]-m[5]*m[2]);if(Math.abs(d-1)>1e-8)fail('orientación de la transformación inválida');
+ }
+ // Componentes por vértices compartidos EXACTAMENTE. Comprobar que cada
+ // arista esté recorrida una vez en cada sentido: malla cerrada orientada.
+ const parent=Array.from({length:source.length},(_,i)=>i),vertices=[],keys=new Map(),first=[],edges=new Map(),faces=[];
+ const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+ const join=(i,j)=>{i=root(i);j=root(j);if(i!==j)parent[i]=j};
+ for(let i=0;i<source.length;i++){
+  if((i&2047)===0)checkTime();
+  const face=source[i];if(!face.v||face.v.length<3)fail('cara degenerada');
+  const ids=face.v.map(v=>{if(v.length!==3||!v.every(Number.isFinite))fail('vértice inválido');const k=v.join(',');let j=keys.get(k);if(j===undefined){j=vertices.length;keys.set(k,j);vertices.push(v);first.push(i)}else join(i,first[j]);return j});
+  faces.push(ids);
+  for(let j=0;j<ids.length;j++){const a=ids[j],b=ids[(j+1)%ids.length];if(a===b)fail('arista degenerada');const k=a<b?a+','+b:b+','+a;let e=edges.get(k);if(!e)edges.set(k,e=[0,0]);e[a<b?0:1]++}
+ }
+ for(const e of edges.values())if(e[0]!==1||e[1]!==1)fail('la fuente no tiene aristas cerradas y orientadas');
+ const components=new Map();
+ for(let i=0;i<source.length;i++){const k=root(i);let c=components.get(k);if(!c)components.set(k,c={ids:new Set(),polys:[]});for(const j of faces[i])c.ids.add(j);c.polys.push(source[i])}
+ // Una cavidad (componente con orientación negativa) no es un sólido
+ // separado. En ese caso no certificar ni sumar volúmenes.
+ for(const c of components.values()){if(!(volume(c.polys)>EPS*EPS*EPS))fail('componente con volumen no positivo');c.points=[...c.ids].map(i=>vertices[i]);}
+ if(components.size*matrices.length>2000||vertices.length*matrices.length>5e6)fail('demasiados componentes para verificar');
+ const boxes=[],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ const world=(v,m)=>[m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]];
+ for(const m of matrices)for(const c of components.values()){
+  checkTime();const bb=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+  for(const v of c.points){const w=world(v,m);for(let k=0;k<3;k++){bb[k]=Math.min(bb[k],w[k]);bb[k+3]=Math.max(bb[k+3],w[k])}}
+  for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3])}
+  boxes.push({c,m,bb,center:[0,1,2].map(k=>(bb[k]+bb[k+3])/2)});
+ }
+ let projected=0,pairs=0,minGap=Infinity;
+ // Si las AABB se cruzan, buscar un plano separador entre las envolventes
+ // convexas mediante un eje candidato. Sólo aceptar si TODAS las posiciones
+ // de ambos componentes quedan estrictamente a lados opuestos. Esto prueba
+ // separación incluso de sólidos no convexos; no es una prueba heurística.
+ const range=(b,u)=>{const m=b.m,ux=m[0]*u[0]+m[1]*u[1]+m[2]*u[2],uy=m[4]*u[0]+m[5]*u[1]+m[6]*u[2],uz=m[8]*u[0]+m[9]*u[1]+m[10]*u[2],t=m[12]*u[0]+m[13]*u[1]+m[14]*u[2];let lo=Infinity,hi=-Infinity;for(const v of b.c.points){const d=ux*v[0]+uy*v[1]+uz*v[2]+t;lo=Math.min(lo,d);hi=Math.max(hi,d)}return [lo,hi]};
+ for(let i=0;i<boxes.length;i++){
+  if((i&15)===0)checkTime();
+  for(let j=i+1;j<boxes.length;j++){
+   pairs++;const a=boxes[i],b=boxes[j],tol=EPS+1e-12*Math.max(...a.bb.map(Math.abs),...b.bb.map(Math.abs),1);
+   let gap=-Infinity;for(let k=0;k<3;k++)gap=Math.max(gap,b.bb[k]-a.bb[k+3],a.bb[k]-b.bb[k+3]);
+   if(gap<=tol){
+    const d=b.center.map((v,k)=>v-a.center[k]),L=Math.hypot(...d);if(!(L>tol))fail('no se certifica separación de copias');
+    const u=d.map(v=>v/L),x=range(a,u),y=range(b,u);gap=Math.max(y[0]-x[1],x[0]-y[1]);
+    if(!(gap>tol))fail('hay contacto o posible intersección: se requiere una unión CSG verdadera');
+    projected++;
+   }
+   minGap=Math.min(minGap,gap);
+  }
+ }
+ return new CompactPolys(source,matrices.map(m=>Array.from(m)),bounds,{components:components.size,copies:matrices.length,boxes:boxes.length,pairs,projected,minGap:Number.isFinite(minGap)?minGap:null});
+}
+
+function bbox(ps){if(isCompact(ps))return ps.bounds.slice();const m=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of ps)for(const v of p.v)for(let k=0;k<3;k++){if(v[k]<m[k])m[k]=v[k];if(v[k]>m[k+3])m[k+3]=v[k]}return m}
 function overlap(a,b){for(let k=0;k<3;k++)if(a[k]>b[k+3]+EPS||b[k]>a[k+3]+EPS)return false;return true}
-function union(A,B){if(!A.length)return B.slice();if(!B.length)return A.slice();if(!overlap(bbox(A),bbox(B)))return A.concat(B);const a=new Node(A),b=new Node(B);a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());return a.all()}
-function subtract(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return A.slice();const a=new Node(A),b=new Node(B);a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
-function intersect(A,B){if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return [];const a=new Node(A),b=new Node(B);a.invert();b.clipTo(a);b.invert();a.clipTo(b);b.clipTo(a);a.build(b.all());a.invert();return a.all()}
-function xform(ps,e){const det=e[0]*(e[5]*e[10]-e[9]*e[6])-e[4]*(e[1]*e[10]-e[9]*e[2])+e[8]*(e[1]*e[6]-e[5]*e[2]);const out=[];
+function union(A,B){A=materialize(A);B=materialize(B);if(!A.length)return B.slice();if(!B.length)return A.slice();if(!overlap(bbox(A),bbox(B)))return A.concat(B);const a=new Node(A),b=new Node(B);a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());return a.all()}
+// La unión de sólidos separados no necesita BSP. Usar cajas por grupo, no la caja
+// global de todas las copias: evita procesar espacios vacíos entre ellas.
+// No sustituye una unión de piezas que se tocan: allí se ejecuta CSG normal.
+function repeatUnion(S,matrices){S=materialize(S);
+ const cap=250000;
+ if(S.length*matrices.length>cap)throw new Error('Matriz demasiado grande: más de '+cap+' polígonos de entrada; se necesita procesamiento por etapas.');
+ const prior=repeatBudget,groups=[];repeatBudget={splits:0,deadline:Date.now()+5000};
+ let total=0;
+ try{
+  for(const m of matrices){
+   let part=xform(S,m);if(!part.length)continue;
+   const bb=bbox(part),hits=[];
+   for(let i=0;i<groups.length;i++)if(overlap(groups[i].bb,bb))hits.push(i);
+   if(hits.length){
+    let joined=[];for(const i of hits){joined=union(joined,groups[i].part);if(joined.length>cap)throw new Error('Matriz: límite de polígonos intermedios');}
+    part=union(joined,part);for(let j=hits.length-1;j>=0;j--){total-=groups[hits[j]].part.length;groups.splice(hits[j],1);}
+   }
+   total+=part.length;if(total>cap)throw new Error('Matriz: límite de polígonos de salida');
+   groups.push({part,bb:bbox(part)});
+  }
+  const out=[];for(const g of groups)for(const p of g.part)out.push(p);return out;
+ }finally{repeatBudget=prior}
+}
+function subtract(A,B){A=materialize(A);B=materialize(B);if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return A.slice();const a=new Node(A),b=new Node(B);a.invert();a.clipTo(b);b.clipTo(a);b.invert();b.clipTo(a);b.invert();a.build(b.all());a.invert();return a.all()}
+function intersect(A,B){A=materialize(A);B=materialize(B);if(!A.length||!B.length||!overlap(bbox(A),bbox(B)))return [];const a=new Node(A),b=new Node(B);a.invert();b.clipTo(a);b.invert();a.clipTo(b);b.clipTo(a);a.build(b.all());a.invert();return a.all()}
+function xform(ps,e){ps=materialize(ps);const det=e[0]*(e[5]*e[10]-e[9]*e[6])-e[4]*(e[1]*e[10]-e[9]*e[2])+e[8]*(e[1]*e[6]-e[5]*e[2]);const out=[];
  for(const p of ps){let v=p.v.map(q=>[e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+e[12],e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+e[13],e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+e[14]]);if(det<0)v.reverse();const r=mkPoly(v);if(r){if(p.vn&&r.v.length===p.vn.length){let vn=p.vn.map(n=>{const x=e[0]*n[0]+e[4]*n[1]+e[8]*n[2],y=e[1]*n[0]+e[5]*n[1]+e[9]*n[2],z=e[2]*n[0]+e[6]*n[1]+e[10]*n[2],L=Math.hypot(x,y,z)||1;return [x/L,y/L,z/L]});if(det<0)vn=vn.reverse();r.vn=vn}out.push(r)}}return out}
-function volume(ps){let s=0;for(const p of ps){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){const b=p.v[i],c=p.v[i+1];s+=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])}}return s/6}
-function area(ps){let s=0;for(const p of ps){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){const b=p.v[i],c=p.v[i+1];const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];s+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2}}return s}
+function volume(ps){if(isCompact(ps))return ps.vol;let s=0;for(const p of ps){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){const b=p.v[i],c=p.v[i+1];s+=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])}}return s/6}
+function area(ps){if(isCompact(ps))return ps.ar;let s=0;for(const p of ps){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){const b=p.v[i],c=p.v[i+1];const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];s+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2}}return s}
 function orient(ps){return volume(ps)<0?ps.map(flipP):ps}
 function outward(ps,c){return ps.map(p=>{let m=[0,0,0];for(const v of p.v){m[0]+=v[0];m[1]+=v[1];m[2]+=v[2]}const k=p.v.length;return (p.n[0]*(m[0]/k-c[0])+p.n[1]*(m[1]/k-c[1])+p.n[2]*(m[2]/k-c[2]))<0?flipP(p):p})}
 function polys(faces){const o=[];for(const f of faces){const p=mkPoly(f);if(p)o.push(p)}return o}
@@ -672,7 +776,7 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 /* ===== Exportadores 3D sin dependencias =====
    Entrada común: lista de mallas {name, c:[r,g,b] (0 a 1), op (opacidad 0 a 1), polys:[{v:[[x,y,z]…], n:[…]}]} en milímetros con Z hacia arriba.
@@ -831,7 +935,7 @@ Object.assign(C,{exp3D:{indexed,obj:toOBJ,ply:toPLY,tmf:to3MF,amf:toAMF,dae:toDA
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v38';const ERRS=[];let errSeen=new Set();
+const VER='v39';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -844,6 +948,7 @@ const C=window.Core,D2R=Math.PI/180,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=2)=>Number.isFinite(x)?(+x.toFixed(d)).toLocaleString('es-AR'):'—';
 
+/* CAD_WORKER_MODEL_START */
 /* ======= App::Document — objetos, propiedades, recálculo ======= */
 let doc={objects:[],blobs:{}};
 let RT={};const DXFC=new Map();let sel=[];const undo=[],redo=[];
@@ -952,18 +1057,18 @@ const TYPES={
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
    build:(p,get)=>{const A=solid(get(p.a)),B=solid(get(p.b));const r=p.op==='cut'?C.subtract(A,B):p.op==='common'?C.intersect(A,B):C.union(A,B);if(!r.length)throw new Error('El resultado está vacío');return {polys:r}}},
- Array:{l:'Matriz lineal',cat:'dr',b:'Ar',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:3},{k:'dx',l:'Paso X',t:'num',d:20},{k:'dy',l:'Paso Y',t:'num',d:0},{k:'dz',l:'Paso Z',t:'num',d:0}],
-   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>200)throw new Error('Cantidad entre 1 y 200');let r=[];for(let i=0;i<n;i++)r=C.union(r,C.xform(S,new THREE.Matrix4().makeTranslation(i*p.dx,i*p.dy,i*p.dz).elements));return {polys:r}}},
+ Array:{l:'Matriz lineal',cat:'dr',b:'Ar',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:3},{k:'dx',l:'Paso X',t:'num',d:20},{k:'dy',l:'Paso Y',t:'num',d:0},{k:'dz',l:'Paso Z',t:'num',d:0},{k:'compacto',l:'Matriz compacta (sólo sólidos separados)',t:'bool',d:false}],
+   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>200)throw new Error('Cantidad entre 1 y 200');const matrices=[];for(let i=0;i<n;i++)matrices.push(new THREE.Matrix4().makeTranslation(i*p.dx,i*p.dy,i*p.dz).elements);return {polys:p.compacto?C.repeatCompact(S,matrices):C.repeatUnion(S,matrices)}}},
  Mirror:{l:'Simetría',cat:'dr',b:'Mi',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'plane',l:'Plano espejo',t:'sel',o:[['YZ','YZ (invierte X)'],['XZ','XZ (invierte Y)'],['XY','XY (invierte Z)']],d:'YZ'},{k:'off',l:'Posición del plano',t:'num',d:0},{k:'keep',l:'Incluir original',t:'bool',d:true}],
    build:(p,get)=>{const S=solid(get(p.src)),o=+p.off||0,m=p.plane==='YZ'?new THREE.Matrix4().set(-1,0,0,2*o,0,1,0,0,0,0,1,0,0,0,0,1):p.plane==='XZ'?new THREE.Matrix4().set(1,0,0,0,0,-1,0,2*o,0,0,1,0,0,0,0,1):new THREE.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-1,2*o,0,0,0,1);const M=C.xform(S,m.elements);return {polys:p.keep?C.union(S,M):M}}},
  Groove:{l:'Ranura de revolución',cat:'pd',b:'Gr',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'}],
    build:(p,get)=>{const B=solid(get(p.base)),s2=sketchOf(get(p.sketch));return {polys:C.subtract(B,C.xform(revolve(s2.shapes,pos(p.angle,'Ángulo'),p.axis==='u'),s2.M.elements))}}},
  Loft:{l:'Loft (transición)',cat:'pd',b:'Lo',kind:'solid',P:[{k:'s1',l:'Sketch inicial',t:'ref',kind:'sketch',d:''},{k:'s2',l:'Sketch final',t:'ref',kind:'sketch',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{let r=loft(sketchOf(get(p.s1)),sketchOf(get(p.s2)));if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
- Polar:{l:'Matriz polar',cat:'dr',b:'Po',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:6},{k:'angle',l:'Ángulo total (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['z','Z'],['y','Y'],['x','X']],d:'z'},{k:'cx',l:'Centro X',t:'num',d:0},{k:'cy',l:'Centro Y',t:'num',d:0},{k:'cz',l:'Centro Z',t:'num',d:0}],
-   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>360)throw new Error('Cantidad entre 1 y 360');const A=+p.angle,st=Math.abs(A)>=359.999?A/n:(n>1?A/(n-1):0);let r=[];
+ Polar:{l:'Matriz polar',cat:'dr',b:'Po',kind:'solid',P:[{k:'src',l:'Sólido',t:'ref',kind:'solid',d:''},{k:'count',l:'Cantidad',t:'int',d:6},{k:'angle',l:'Ángulo total (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['z','Z'],['y','Y'],['x','X']],d:'z'},{k:'cx',l:'Centro X',t:'num',d:0},{k:'cy',l:'Centro Y',t:'num',d:0},{k:'cz',l:'Centro Z',t:'num',d:0},{k:'compacto',l:'Matriz compacta (sólo sólidos separados)',t:'bool',d:false}],
+   build:(p,get)=>{const S=solid(get(p.src)),n=Math.round(+p.count);if(n<1||n>360)throw new Error('Cantidad entre 1 y 360');const A=+p.angle,st=Math.abs(A)>=359.999?A/n:(n>1?A/(n-1):0);const matrices=[];
     const ax=p.axis==='x'?new THREE.Vector3(1,0,0):p.axis==='y'?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1),c=new THREE.Vector3(+p.cx||0,+p.cy||0,+p.cz||0);
-    for(let i=0;i<n;i++){const m=new THREE.Matrix4().makeTranslation(c.x,c.y,c.z).multiply(new THREE.Matrix4().makeRotationAxis(ax,i*st*D2R)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z));r=C.union(r,C.xform(S,m.elements))}return {polys:r}}},
+    for(let i=0;i<n;i++){const m=new THREE.Matrix4().makeTranslation(c.x,c.y,c.z).multiply(new THREE.Matrix4().makeRotationAxis(ax,i*st*D2R)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z));matrices.push(m.elements)}return {polys:p.compacto?C.repeatCompact(S,matrices):C.repeatUnion(S,matrices)}}},
  Mesh:{l:'Malla importada',cat:'part',b:'Me',kind:'solid',P:[{k:'file',l:'Archivo',t:'ro',d:''},{k:'scale',l:'Escala',t:'num',d:1},...PL],
    build:p=>{const P=meshData(p.blob),s2=pos(p.scale,'Escala');return {polys:C.xform(P,placeM(p).multiply(new THREE.Matrix4().makeScale(s2,s2,s2)).elements)}}},
  Wall:{l:'Muro',cat:'bim',b:'Mu',kind:'solid',P:[{k:'lin',l:'Trazado desde Línea (opcional)',t:'ref',kind:'linea',d:'',opt:true,show:p=>!p.src},{k:'src',l:'Trazado desde Sketch (opcional)',t:'ref',kind:'sketch',d:'',opt:true,show:p=>!p.lin},{k:'pts',l:'O puntos x,y;…',t:'area',d:'0,0; 4000,0; 4000,3000',show:p=>!p.src&&!p.lin},{k:'closed',l:'Cerrado',t:'bool',d:false,show:p=>!p.src&&!p.lin},{k:'t',l:'Espesor',t:'num',d:200},{k:'h',l:'Altura',t:'num',d:2800},{k:'align',l:'Alineación',t:'sel',o:[['center','Centro'],['left','Izquierda'],['right','Derecha']],d:'center'},{k:'layer',l:'Capa',t:'layer',d:'A-MUROS'},...PL],
@@ -1025,9 +1130,12 @@ function engine(){const ids=new Map(doc.objects.map(o=>[o.id,o])),labs=new Map(d
   const v=o.p[k];if(v===undefined)throw new Error(`${o.label} no tiene la propiedad "${k}"`);if(typeof v==='string'&&v.startsWith('='))return memo(o.id+'.'+k,()=>calc(v.slice(1)));return v}
  return {val,params,calc}}
 function resolve(o,E){const T=TYPES[o.type],rp={};for(const d of T.P){if(!(d.k in o.p))o.p[d.k]=d.d;const v=o.p[d.k];if((d.t==='num'||d.t==='int')&&typeof v==='string'&&v.startsWith('=')){try{rp[d.k]=E.val(o,d.k)}catch(e){throw new Error(d.l+': '+e.message)}}else rp[d.k]=v}rp.blob=o.p.blob;return rp}
+// Solo se reutiliza geometría calculada por el Worker cuando las propiedades
+// resueltas y todas las referencias son idénticas. No cachear errores ni previews.
+const CAD_WORKER_CACHE=new WeakMap();
 function recompute(opt={}){const rt={},t0=performance.now(),E=engine();
  for(const o of doc.objects){const get=id=>{if(!id)throw new Error('Falta elegir una referencia');const r=rt[id];if(!r)throw new Error('Referencia inválida');if(r.error)throw new Error('Depende de un objeto con error');return r};
-  try{const rp=resolve(o,E);rt[o.id]=TYPES[o.type].build(rp,get,o,E);rt[o.id].rp=rp}catch(e){rt[o.id]={error:e.message||String(e)}}}
+  try{const rp=resolve(o,E),old=RT[o.id],cached=!opt.preview&&old&&CAD_WORKER_CACHE.get(old),same=cached&&cached.type===o.type&&cached.key===JSON.stringify(rp)&&TYPES[o.type].P.filter(d=>d.t==='ref'&&rp[d.k]).every(d=>rt[rp[d.k]]===RT[rp[d.k]]&&!!rt[rp[d.k]]);rt[o.id]=same?old:TYPES[o.type].build(rp,get,o,E);rt[o.id].rp=rp}catch(e){rt[o.id]={error:e.message||String(e)}}}
  if(opt.preview)return rt;
  RT=rt;render();renderTree();renderProps();save();
  const errs=doc.objects.filter(o=>RT[o.id].error).length;say(`Recalculado en ${fmt(performance.now()-t0,0)} ms · ${doc.objects.length} objetos`+(errs?` · ${errs} con error`:''))}
@@ -1039,6 +1147,7 @@ function add(type,props={},label,hide=[]){const T=TYPES[type];if(!T)throw new Er
  log('App.add('+JSON.stringify(type)+','+JSON.stringify(Object.fromEntries(Object.entries(props).filter(([k])=>k!=='blob')))+')');return o}
 const byId=id=>doc.objects.find(o=>o.id===id);
 
+/* CAD_WORKER_MODEL_END */
 /* ======= Gui::View3DInventor — visor ======= */
 let updHook=()=>{},DRAW=null,XF=null,XDRAG=null,PP=null,cam3,ctl3,is2D=false,ANIM=null,HL=null,SCN=1000;const cv=$('cv'),canvas=$('c');let renderer,scene,camera,controls,group,grid,axes;
 if(THREE){
@@ -1054,10 +1163,17 @@ if(THREE){
 }
 const SEL=0x1cad1c;
 const ACAB={mate:{roughness:.92,metalness:0},satin:{roughness:.55,metalness:.08},brillo:{roughness:.18,metalness:.04},metal:{roughness:.3,metalness:.85},trans:{roughness:.25,metalness:0,transparent:true,opacity:.55,depthWrite:false}};
-function meshOf(polys,id,on,colr,acab){const pos=[],nor=[];let smooth=false;for(const p of polys){const a=p.v[0],vn=p.vn;if(vn)smooth=true;for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);if(vn)nor.push(...vn[0],...vn[i],...vn[i+1]);else for(let k=0;k<3;k++)nor.push(...p.n)}}
+function meshOf(polys,id,on,colr,acab){if(C.isCompact(polys))return compactMeshOf(polys,id,on,colr,acab);const pos=[],nor=[];let smooth=false;for(const p of polys){const a=p.v[0],vn=p.vn;if(vn)smooth=true;for(let i=1;i<p.v.length-1;i++){pos.push(...a,...p.v[i],...p.v[i+1]);if(vn)nor.push(...vn[0],...vn[i],...vn[i+1]);else for(let k=0;k<3;k++)nor.push(...p.n)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:on?new THREE.Color(colr||0xcfd4dc).lerp(new THREE.Color(SEL),.45):(colr||0xcfd4dc),metalness:.08,roughness:.55,...(ACAB[acab]||{}),polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,side:THREE.DoubleSide}));m.userData.id=id;
  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,smooth?60:24),new THREE.LineBasicMaterial({color:on?0x0b4d0b:0x12151c}));e.userData.id=id;const G=new THREE.Group();G.add(m,e);return G}
+// Reutiliza atributos de malla y aristas: no crea polígonos ni vértices por copia.
+function compactMeshOf(P,id,on,colr,acab){
+ const src=meshOf(P.source,id,on,colr,acab),base=src.children[0],edge=src.children[1],G=new THREE.Group(),I=new THREE.InstancedMesh(base.geometry,base.material,P.matrices.length),E=new THREE.Group();
+ I.userData.id=id;
+ for(let i=0;i<P.matrices.length;i++){const M=new THREE.Matrix4().fromArray(P.matrices[i]);I.setMatrixAt(i,M);const line=new THREE.LineSegments(edge.geometry,edge.material);line.userData.id=id;line.matrixAutoUpdate=false;line.matrix.copy(M);E.add(line)}
+ I.instanceMatrix.needsUpdate=true;I.computeBoundingBox();I.computeBoundingSphere();G.add(I,E);return G;
+}
 // Rótulo 3D: el texto se dibuja en un lienzo y se pega a una lámina vertical que mira a −Y (se curva si tiene radio)
 function labelObj(r,o,on){const L=r.label,lines=(L.text||' ').split(/\n/).slice(0,8),fs=96,pad=fs*.25,cv=document.createElement('canvas'),g=cv.getContext('2d'),font=`${L.bold?'700':'500'} ${fs}px Inter, Arial, sans-serif`;g.font=font;
  const tw=Math.max(1,...lines.map(s=>+g.measureText(s).width||fs*s.length*.6));cv.width=Math.min(4096,Math.ceil(tw+pad*2));cv.height=Math.min(2048,Math.ceil(lines.length*fs*1.15+pad*2));
@@ -1088,7 +1204,7 @@ function annObj(r,o,on){const A=r.ann,G=new THREE.Group(),Ly=LAY(o.p.layer)||{c:
  G.matrixAutoUpdate=false;G.matrix.copy(r.annM||r.M||new THREE.Matrix4());return G}
 const hidSet=o=>{try{return new Set(JSON.parse(o.p.hidden||'[]'))}catch{return new Set()}};
 const DXFR=new Map();
-function dispose(o){o.traverse(x=>{x.geometry&&x.geometry.dispose();if(x.material){if(x.material.map&&!x.material.userData.shared)x.material.map.dispose();x.material.dispose()}})}
+function dispose(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(x=>{if(x.geometry&&!gs.has(x.geometry)){gs.add(x.geometry);x.geometry.dispose()}for(const m of (Array.isArray(x.material)?x.material:x.material?[x.material]:[])){if(ms.has(m))continue;ms.add(m);if(m.map&&!m.userData?.shared&&!ts.has(m.map)){ts.add(m.map);m.map.dispose()}m.dispose()}if(x.isInstancedMesh&&typeof x.dispose==='function')x.dispose()})}
 const dispRGB=c=>{const v=C.colorRGB(c),l=C.lum(v);return !(l>=70)?[235,238,245]:v};
 const rgb01=c=>new THREE.Color(...dispRGB(c).map(x=>x/255));
 function dxfObj(blob,g){let c=DXFR.get(blob);if(c&&c.g===g)return c;if(c)dispose(c.G);
@@ -1195,11 +1311,11 @@ function pickables(){const L=[];group.traverseVisible(x=>{if((x.isMesh||x.isLine
 function rayAt(e){const r=canvas.getBoundingClientRect(),ray=new THREE.Raycaster(),ndc=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
  const d=camera.position.distanceTo(controls.target),px=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom/r.height:2*d*Math.tan(camera.fov*D2R/2)/r.height;ray.params.Line.threshold=px*8;ray.params.Points={threshold:px*8};return {ray,r,px}}
 function toScr(v,r){const q=v.clone().project(camera);return [(q.x+1)/2*r.width,(1-q.y)/2*r.height]}
-function measurePt(e){const {ray,r}=rayAt(e);const hits=ray.intersectObjects(pickables(),false);if(!hits.length)return null;const h=hits[0],o=h.object,pa=o.geometry.attributes.position,c=[];
+function measurePt(e){const {ray,r}=rayAt(e);const hits=ray.intersectObjects(pickables(),false);if(!hits.length)return null;const h=hits[0],o=h.object,pa=o.geometry.attributes.position,c=[];let world=o.matrixWorld;if(o.isInstancedMesh&&h.instanceId!=null){const M=new THREE.Matrix4();o.getMatrixAt(h.instanceId,M);world=o.matrixWorld.clone().multiply(M)}
  if(o.isLineSegments&&h.index!=null){c.push(h.index,h.index+1)}else if(o.isLine&&h.index!=null){c.push(h.index,Math.min(h.index+1,pa.count-1))}else if(h.face){c.push(h.face.a,h.face.b,h.face.c)}
  const sp=[e.clientX-r.left,e.clientY-r.top];let best=h.point.clone(),bd=14,snap=false;
- for(const k of c){const v=new THREE.Vector3().fromBufferAttribute(pa,k).applyMatrix4(o.matrixWorld),q=toScr(v,r),dd=Math.hypot(q[0]-sp[0],q[1]-sp[1]);if(dd<bd){bd=dd;best=v;snap=true}}
- if(c.length===2&&!snap){const a=new THREE.Vector3().fromBufferAttribute(pa,c[0]).applyMatrix4(o.matrixWorld),b=new THREE.Vector3().fromBufferAttribute(pa,c[1]).applyMatrix4(o.matrixWorld),m=a.clone().add(b).multiplyScalar(.5),q=toScr(m,r);if(Math.hypot(q[0]-sp[0],q[1]-sp[1])<14){best=m;snap=true}}
+ for(const k of c){const v=new THREE.Vector3().fromBufferAttribute(pa,k).applyMatrix4(world),q=toScr(v,r),dd=Math.hypot(q[0]-sp[0],q[1]-sp[1]);if(dd<bd){bd=dd;best=v;snap=true}}
+ if(c.length===2&&!snap){const a=new THREE.Vector3().fromBufferAttribute(pa,c[0]).applyMatrix4(world),b=new THREE.Vector3().fromBufferAttribute(pa,c[1]).applyMatrix4(world),m=a.clone().add(b).multiplyScalar(.5),q=toScr(m,r);if(Math.hypot(q[0]-sp[0],q[1]-sp[1])<14){best=m;snap=true}}
  return {p:best,snap}}
 function mDot(p){const g=new THREE.BufferGeometry().setFromPoints([p]);const pt=new THREE.Points(g,new THREE.PointsMaterial({color:0xffd23f,size:9,sizeAttenuation:false,depthTest:false}));pt.renderOrder=10;MG.add(pt);return pt}
 function measureClick(e){const m=measurePt(e);if(!m)return say('Tocá sobre una línea o una cara');
@@ -1481,8 +1597,8 @@ async function offer(filename,data,what){if(data instanceof Blob)data=new Uint8A
  if(typeof data==='string'&&data.length<3e6){modal(`<h2>${esc(what)}</h2><p>Esta vista no permite descargar archivos. Copiá el contenido y guardalo como <code>${esc(filename)}</code>.</p><textarea id="mt" readonly></textarea>`,[['Copiar',async()=>{try{await navigator.clipboard.writeText(data);say('Copiado')}catch{$('mt').select()}return false}],['Cerrar']]);$('mt').value=data}
  else say('El archivo es demasiado grande para copiarlo; abrí esta página en un navegador de escritorio')}
 /* ===== Plano 2D (TechDraw básico): vistas ISO E con cotas generales y rótulo ===== */
-function drawing(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para el plano');const E=[];
- for(const o of S){const m=meshOf(RT[o.id].polys,o.id,false);const a=m.children[1].geometry.attributes.position.array;for(let i=0;i<a.length;i+=6)E.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],a[i+5]]);dispose(m)}
+function drawing(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para el plano');if(!cadFlatBudget(S,'Plano 2D'))return;const E=[];
+ for(const o of S){const m=meshOf(C.materialize(RT[o.id].polys),o.id,false);const a=m.children[1].geometry.attributes.position.array;for(let i=0;i<a.length;i+=6)E.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],a[i+5]]);dispose(m)}
  const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const e of E)for(let k=0;k<6;k++){const q=k%3;if(e[k]<b[q])b[q]=e[k];if(e[k]>b[q+3])b[q+3]=e[k]}
  const W=b[3]-b[0],D=b[4]-b[1],H=b[5]-b[2],gap=22,AW=250,AH=140,SC=[10,5,2,1,.5,.2,.1,.05,.02,.01,.005,.002,.001];const sc=SC.find(k=>(W+D)*k+gap<=AW&&(H+D)*k+gap<=AH)||.0005;
  const ox=20+(AW-((W+D)*sc+gap))/2,oy=14+(AH-((H+D)*sc+gap))/2+H*sc,f=x=>x.toFixed(2),seg=(x1,y1,x2,y2)=>`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`;
@@ -1498,11 +1614,14 @@ ${lb(200,177,'Pieza',2.2)}${lb(200,183,esc2(title).slice(0,32),3.6)}${lb(245,177
 ${lb(ox,oy+3.5,'Frente',2.4)}${lb(ox,oy+gap+D*sc+3.5,'Planta',2.4)}${lb(ox+W*sc+gap,oy+3.5,'Lateral izquierda',2.4)}${lb(14,206,'WebCAD · aristas ocultas dibujadas con trazo continuo',2)}</svg>`;
  modal(`<h2>Plano 2D · escala ${scs}</h2><div style="background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden">${svg.replace('width="297mm" height="210mm"','width="100%"')}</div><p class="msg">Vistas en sistema ISO E (frente, planta debajo y lateral izquierda a la derecha) con cotas generales. Todavía no oculta aristas no visibles.</p>`,
   [['Descargar SVG',async()=>{await offer(title.replace(/[^\w\- ]/g,'_')+' plano.svg',svg,'Plano');return false}],['Cerrar']])}
+// Los formatos planos antiguos expanden polígonos en el hilo de interfaz.
+ // No omitir matrices grandes ni generar archivos incompletos silenciosamente.
+function cadFlatBudget(objects,label){const compact=objects.map(o=>RT[o.id]?.polys).filter(C.isCompact);if(compact.reduce((n,p)=>n+p.length,0)>250000){say(label+': la matriz compacta requiere expansión por etapas. Guardá el proyecto o exportá GLB; no se generó un archivo incompleto.');return false}return true}
 function targets(kind){const s=selOf(kind);return s.length?s:doc.objects.filter(o=>o.vis&&kindOf(o)===kind&&!RT[o.id]?.error)}
-function exportSTL(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');const o=[];
+function exportSTL(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');if(!cadFlatBudget(S,'STL'))return;const o=[];
  for(const x of S){o.push('solid '+x.id);for(const p of RT[x.id].polys){const a=p.v[0];for(let i=1;i<p.v.length-1;i++){o.push(` facet normal ${p.n.map(n=>n.toFixed(6)).join(' ')}`,'  outer loop',...[a,p.v[i],p.v[i+1]].map(v=>'   vertex '+v.map(n=>n.toFixed(5)).join(' ')),'  endloop',' endfacet')}}o.push('endsolid '+x.id)}
  offer((S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_')+'.stl',o.join('\n')+'\n','STL')}
-function exportDXF(withPlans){const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&&RT[o.id].dxf);
+function exportDXF(withPlans){if(!cadFlatBudget(doc.objects.filter(o=>o.vis&&!RT[o.id]?.error),'DXF'))return;const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&&RT[o.id].dxf);
  if(withPlans===undefined&&plans.length){const n=plans.reduce((a,o)=>a+RT[o.id].dxf.nseg,0);return modal(`<h2>Exportar DXF</h2><p>El modelo incluye ${plans.length===1?'un plano importado':plans.length+' planos importados'} con ${n.toLocaleString('es-AR')} segmentos.</p><p class="msg">Para tener el plano de AutoCAD completo, con sus capas, bloques y textos, usá <b>Descargar como DXF</b> en las propiedades del plano: es el archivo original convertido. Acá se exporta lo que dibujaste en WebCAD.</p>`,
   [['Exportar solo lo dibujado',()=>{setTimeout(()=>exportDXF(false),0)}],['Incluir los planos (más pesado)',()=>{setTimeout(()=>exportDXF(true),0)}],['Cancelar']]);}
  const L=[],T=[],ap=(m,p)=>new THREE.Vector3(...p).applyMatrix4(m).toArray(),push=(a,b,lay,c)=>L.push([...a,...b,lay,c]),I=new THREE.Matrix4(),hex2aci=h=>{const v=parseInt(String(h||'#ffffff').slice(1),16),r=(v>>16)&255,g=(v>>8)&255,b=v&255;let best=7,bd=1e9;for(let i=1;i<=9;i++){const q=C.colorRGB(i),d=(q[0]-r)**2+(q[1]-g)**2+(q[2]-b)**2;if(d<bd){bd=d;best=i}}return best};
@@ -1514,7 +1633,7 @@ function exportDXF(withPlans){const plans=doc.objects.filter(o=>o.vis&&RT[o.id]&
   else if(r.lib){for(const pt of r.lib){const q=pt.pos;for(let i=0;i<q.length;i+=6)push(ap(r.M,[q[i],q[i+1],q[i+2]]),ap(r.M,[q[i+3],q[i+4],q[i+5]]),lay,pt.c<256?pt.c:7)}}
   else if(r.dxf){if(!withPlans)continue;const H=hidSet(o);for(const b of r.dxf.lb){const ln=r.dxf.lnames[b.l].n;if(H.has(ln))continue;const s2=b.pos,cc=b.c<256?b.c:7;for(let i=0;i<s2.length;i+=6){if(L.length>=MAXL){cut=true;break}push(ap(r.M,[s2[i],s2[i+1],s2[i+2]]),ap(r.M,[s2[i+3],s2[i+4],s2[i+5]]),ln,cc)}}
    if(withPlans)for(const t of r.dxf.texts){if(T.length>200000||H.has(r.dxf.lnames[t.l].n))continue;const P=ap(r.M,t.p);T.push([P[0],P[1],P[2],t.h*(r.scale||1),t.r/D2R,t.s,r.dxf.lnames[t.l].n,t.c<256?t.c:7])}}
-  else if(r.polys){const mm=meshOf(r.polys,o.id,false),m=mm.children[1].geometry.attributes.position.array;for(let i=0;i<m.length;i+=6)push(ap(I,[m[i],m[i+1],m[i+2]]),ap(I,[m[i+3],m[i+4],m[i+5]]),lay,o.p.color?hex2aci(o.p.color):5);dispose(mm)}}
+  else if(r.polys){const mm=meshOf(C.materialize(r.polys),o.id,false),m=mm.children[1].geometry.attributes.position.array;for(let i=0;i<m.length;i+=6)push(ap(I,[m[i],m[i+1],m[i+2]]),ap(I,[m[i+3],m[i+4],m[i+5]]),lay,o.p.color?hex2aci(o.p.color):5);dispose(mm)}}
  if(!L.length&&!T.length)return say('No hay nada visible para exportar');const txt=C.writeDXF(L,T);offer('modelo.dxf',txt,'DXF');
  say(`DXF: ${L.length.toLocaleString('es-AR')} líneas, ${T.length.toLocaleString('es-AR')} textos, ${fmt(txt.length/1048576,1)} MB`+(cut?' · recortado a 1,5 millones de líneas: para el plano completo usá Descargar como DXF':''))}
 
@@ -1899,7 +2018,7 @@ function aiInspect(plan,visual=false){
    if(!g.polys){if(TYPES[o.type].kind==='solid')errors.push(o.label+': sin geometría');continue}
    if(!g.polys.length){errors.push(o.label+': sólido vacío');continue}
    const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite)){errors.push(o.label+': límites no finitos');continue}
-   const n=g.polys.reduce((a,p)=>a+Math.max(0,p.v.length-2),0);triangles+=n;
+   const n=C.triangleCount(g.polys);triangles+=n;
    for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3])}
    parts.push({id,tipo:o.type,zona:o.p.layer,nombre:o.label,limites:bb.map(x=>Math.round(x*100)/100),triangulos:n});
   }
@@ -1917,7 +2036,7 @@ function aiInspectViews(parts,rt){
   temp.background=new THREE.Color(0x303846);
   const hemi=new THREE.HemisphereLight(0xffffff,0x667788,1.65);temp.add(hemi);
   const light=new THREE.DirectionalLight(0xffffff,2.1);light.position.set(2,-3,5);temp.add(light);
-  for(const p of parts){const o=byId(p.id);temp.add(meshOf(rt[p.id].polys,p.id,false,o.p.color,o.p.acab));for(const q of rt[p.id].polys)for(const x of q.v)all.expandByPoint(v.set(...x))}
+  for(const p of parts){const o=byId(p.id);temp.add(meshOf(rt[p.id].polys,p.id,false,o.p.color,o.p.acab));const bb=C.bbox(rt[p.id].polys);all.expandByPoint(v.set(...bb.slice(0,3)));all.expandByPoint(v.set(...bb.slice(3,6)))}
   if(all.isEmpty())return [];
   const center=all.getCenter(new THREE.Vector3()),size=Math.max(...all.getSize(new THREE.Vector3()).toArray(),1);
   const cam=new THREE.PerspectiveCamera(40,1,Math.max(.01,size/10000),size*20);cam.up.set(0,0,1);
@@ -2051,7 +2170,29 @@ function aiParseLoose(t){
 }
 // zona del objeto → capa de WebCAD (se crea si no existe, con el color de la zona)
 function aiLayer(name,color){name=String(name).trim().slice(0,60);if(!name)return '0';const L=layers();if(!L.some(x=>x.n===name))L.push({n:name,c:/^#[0-9a-f]{6}$/i.test(color||'')?color:'#e6e9f2',lt:'cont',vis:true});return name}
-function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
+// Preflight conservador: evita materializar matrices orgánicas muy densas en
+// el hilo de interfaz. Unidades de trabajo heurísticas, no polígonos medidos.
+// Conserva el JSON y todas sus resoluciones, sin simplificar ni omitir piezas.
+function aiPreflight(plan){
+ const cmds=Array.isArray(plan)?plan:(plan?.comandos||plan?.commands||[]),refs=new Map(),risks=[];
+ for(const c of cmds){
+  const tp=aiType(c.tipo||c.type||c.tipo_objeto),p=c.props||c.properties||c.propiedades||c.params||c.parametros||{};let cost=0;
+  if(tp==='Organico'){
+   let e=p.elems;if(typeof e==='string'){try{e=JSON.parse(e)}catch{e=[]}}
+   const n=Array.isArray(e)?Math.max(1,e.length):1,r=Math.max(16,Math.min(140,Number(p.res)||72));
+   cost=r*r*n;
+  }else if(tp==='Array'||tp==='Polar'){
+   const n=Number(p.count??(tp==='Array'?3:6)),source=refs.get(String(p.src||'').replace(/^@/,''))||0;cost=source*Math.max(1,n||1);
+   if(cost>400000)risks.push({ref:c.ref||c.etiqueta||tp,tipo:tp,estimacion:Math.round(cost),count:n});
+  }
+  const ref=c.ref||c.nombre||c.name;if(ref)refs.set(String(ref).replace(/^@/,''),cost);
+ }
+ return {ok:risks.length===0,risks};
+}
+function aiRequireBudget(plan){
+ const r=aiPreflight(plan);if(!r.ok)throw new Error('Modelo complejo: '+r.risks.map(x=>x.ref+' ('+x.count+' copias)').join(', ')+'. El JSON queda intacto; se necesita un motor por etapas para importar estos detalles sin bloquear la interfaz.');return r;
+}
+function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);if(!(opt.prepare&&opt.compact))aiRequireBudget(plan);const cmds=Array.isArray(plan)?plan:plan&&(plan.comandos||plan.commands);if(!Array.isArray(cmds))throw new Error('La respuesta no trae una lista de comandos');
  if(!opt.noSnap){undo.push(snap());redo.length=0}const refs=Object.create(null),made=[],warn=[],rv=v=>typeof v==='string'&&v.startsWith('@')?(refs[v.slice(1)]||v):v;
  for(const c of cmds.slice(0,300)){try{const tp=aiType(c.tipo||c.type||c.tipo_objeto),ac=String(c.accion||c.action||(tp?'crear':'')).toLowerCase();
   if(ac==='crear'||ac==='create'){const T=TYPES[tp];if(!T||tp==='DXF'||tp==='Mesh'||tp==='Lib'){warn.push('Tipo no disponible: '+tp);continue}const p={};for(const d of T.P)p[d.k]=d.d;
@@ -2063,7 +2204,130 @@ function aiApply(plan,opt={}){plan=aiExpandAssets(plan);aiValidate3D(plan);const
   else if(ac==='borrar'||ac==='delete'){const id=rv(c.id);doc.objects=doc.objects.filter(o=>o.id!==id)}
   else if(ac==='capa'||ac==='layer'){const L=layers(),x=L.find(y=>y.n===c.nombre);if(x){if(c.color)x.c=c.color;if(c.tipo_linea)x.lt=c.tipo_linea}else L.push({n:String(c.nombre||'CAPA'),c:c.color||'#e6e9f2',lt:c.tipo_linea||'cont',vis:true})}
   else warn.push('Acción desconocida: '+ac)}catch(e){warn.push(String(e.message||e))}}
+ if(opt.prepare)return {made,warn};
  const runtime=opt.preview?recompute({preview:true}):(sel=made.slice(-1),recompute(),RT);const errs=made.filter(id=>runtime[id]&&runtime[id].error).map(id=>byId(id).label+': '+runtime[id].error);return {made,warn:warn.concat(errs),...(opt.preview?{runtime}:{})}}
+// PERF-001: cálculo cancelable y transaccional de nuevos modelos autónomos.
+// No usa un segundo motor: toma las mismas definiciones de documento/TYPES de
+// la página, el mismo Core y la misma versión de three.js del importmap.
+const CAD_WORKER_TYPES=new Set(['Box','Cylinder','Sphere','Cone','Torus','Ellipsoid','Organico','Rotulo','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror','Loft','Groove']);
+let CAD_JOB=null;
+function aiWorkerEligible(plan){
+ if(!aiCanInspect(plan))return false;
+ const refs=new Set();
+ for(const c of plan.comandos||plan.commands||[]){
+  const tp=aiType(c.tipo||c.type||c.tipo_objeto),T=TYPES[tp],p=c.props||c.properties||c.propiedades||c.params||c.parametros||{};
+  if(!CAD_WORKER_TYPES.has(tp)||!T)return false;
+  for(const d of T.P)if(d.t==='ref'&&p[d.k]&&!refs.has(String(p[d.k]).replace(/^@/,'')))return false;
+  if(tp==='Sketch'&&p.prof==='dxf')return false;
+  const ref=c.ref||c.nombre||c.name;if(ref)refs.add(String(ref).replace(/^@/,''));
+ }
+ return true;
+}
+function cadWorkerSource(){
+ const script=document.querySelector('script[type="module"]').textContent;
+ const begin='/* CAD_WORKER_MODEL_'+'START */',end='/* CAD_WORKER_MODEL_'+'END */';
+ const a=script.indexOf(begin),b=script.indexOf(end);
+ if(a<0||b<=a)throw new Error('No se encontró el módulo de geometría del Worker');
+ const imports=JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+ const three=new URL(imports.three,document.baseURI).href;
+ const model=script.slice(a+begin.length,b);
+ return 'import * as THREE from '+JSON.stringify(three)+';\n'+$('core').textContent+'\nconst C=globalThis.Core,D2R=Math.PI/180;\n'+model+'\n'+
+ '('+function(){
+  self.onmessage=e=>{
+   const started=performance.now();
+   try{
+    doc={objects:e.data.objects,blobs:{},layers:[]};
+    const rt=Object.create(null),E=engine(),stats=[],storage=new Set();let polys=0,logicalPolys=0;
+    const get=id=>{if(!id||!rt[id]||rt[id].error)throw new Error('Referencia de geometría no disponible: '+id);return rt[id]};
+    for(const [i,o] of doc.objects.entries()){
+     self.postMessage({kind:'progress',done:i,total:doc.objects.length,label:o.label});
+     const t=performance.now(),rp=resolve(o,E),r=TYPES[o.type].build(rp,get,o,E);
+     if(!r||r.error||r.polys&&!r.polys.length)throw new Error(o.label+': geometría vacía o inválida');
+     const P=r.polys,stored=C.isCompact(P)?P.source:P;if(stored&&!storage.has(stored)){storage.add(stored);polys+=stored.length}logicalPolys+=P?.length||0;
+     if(logicalPolys>2500000)throw new Error('Presupuesto de 2.500.000 caras lógicas superado');
+     if(polys>250000)throw new Error('Presupuesto total de 250.000 polígonos superado; no se redujo la resolución.');
+     r.rp=rp;rt[o.id]=r;stats.push({id:o.id,label:o.label,polygons:r.polys?.length||0,compact:C.isCompact(r.polys),ms:Math.round(performance.now()-t)});
+    }
+    self.postMessage({kind:'progress',done:doc.objects.length,total:doc.objects.length,label:'Transfiriendo geometría'});
+    self.postMessage({kind:'result',rt,stats,polys,logicalPolys,ms:Math.round(performance.now()-started)});
+   }catch(err){self.postMessage({kind:'error',message:String(err.message||err)})}
+  };
+ }.toString()+')();';
+}
+function cadJobProgress(p){
+ const bar=$('cadjob');bar.hidden=false;$('cadjobprogress').max=Math.max(1,p.total);$('cadjobprogress').value=p.done;
+ $('cadjobtext').textContent=p.done+'/'+p.total+' · '+p.label;
+}
+function cadCancelJob(){if(!CAD_JOB)return false;CAD_JOB.cancel();return true}
+function cadBuildInWorker(objects,onProgress){
+ if(CAD_JOB)return Promise.reject(new Error('Ya hay una construcción en curso'));
+ if(typeof Worker!=='function')return Promise.reject(new Error('Este navegador no admite Web Workers; no se inició el cálculo.'));
+ return new Promise((resolve,reject)=>{
+  let w,url,timer,settled=false;
+  const finish=(err,data)=>{if(settled)return;settled=true;clearTimeout(timer);try{w?.terminate()}catch{}if(url)URL.revokeObjectURL(url);CAD_JOB=null;$('cadjob').hidden=true;err?reject(err):resolve(data)};
+  try{
+   url=URL.createObjectURL(new Blob([cadWorkerSource()],{type:'text/javascript'}));w=new Worker(url,{type:'module'});
+   CAD_JOB={cancel:()=>finish(new Error('Construcción cancelada; el proyecto no cambió.'))};
+   $('cadjobcancel').onclick=cadCancelJob;
+   const progress=p=>{cadJobProgress(p);if(onProgress)onProgress({done:p.done,total:p.total,label:p.label})};
+   w.onmessage=e=>{const p=e.data;if(p.kind==='progress'){try{progress(p)}catch(err){finish(err)}}else if(p.kind==='result')finish(null,p);else if(p.kind==='error')finish(new Error(p.message));};
+   w.onerror=e=>{e.preventDefault();finish(new Error('Worker: '+(e.message||'no se pudo iniciar el motor')))};
+   w.onmessageerror=()=>finish(new Error('No se pudo transferir la geometría del Worker'));
+   timer=setTimeout(()=>finish(new Error('Tiempo máximo de construcción (90 s). El proyecto no cambió.')),90000);
+   progress({done:0,total:objects.length,label:'Iniciando motor de geometría'});
+   if(!settled)w.postMessage({objects});
+  }catch(e){finish(e)}
+ });
+}
+async function aiApplyAsync(plan,opt={}){
+ if(CAD_JOB)throw new Error('Ya hay una construcción en curso');
+ let expanded=aiExpandAssets(plan);aiValidate3D(expanded);
+ if(!opt.compact)aiRequireBudget(expanded);
+ else{
+  // No tocar el JSON original. Sólo habilitar compactación en las matrices
+  // identificadas como costosas; el Worker exige prueba exacta de separación.
+  const risks=new Set(aiPreflight(expanded).risks.map(x=>x.ref));
+  expanded=JSON.parse(JSON.stringify(expanded));
+  for(const c of expanded.comandos||expanded.commands||[]){const tp=aiType(c.tipo||c.type||c.tipo_objeto);if((tp==='Array'||tp==='Polar')&&risks.has(c.ref||c.etiqueta||tp)){const p=c.props||c.properties||c.propiedades||c.params||c.parametros||(c.props={});p.compacto=true}}
+ }
+ if(!aiWorkerEligible(expanded))throw new Error('El Worker admite modelos 3D nuevos, autónomos y sin expresiones; no se modificó el proyecto.');
+ const original=doc,signature=JSON.stringify([doc.objects,doc.layers]);
+ const remove=new Set(opt.replaceIds||[]);
+ for(const o of doc.objects)if(!remove.has(o.id)&&TYPES[o.type].P.some(d=>d.t==='ref'&&remove.has(o.p[d.k])))throw new Error('El modelo tiene referencias externas; no se puede reemplazar de forma aislada.');
+ const draft={...doc,objects:JSON.parse(JSON.stringify(doc.objects)).filter(o=>!remove.has(o.id)),layers:doc.layers?JSON.parse(JSON.stringify(doc.layers)):undefined};
+ let staged;
+ try{doc=draft;staged=aiApply(expanded,{noSnap:true,prepare:true,compact:!!opt.compact,prefix:opt.prefix||''})}finally{doc=original}
+ if(staged.warn.length)throw new Error(staged.warn.join(' · '));
+ const ids=new Set(staged.made),objects=draft.objects.filter(o=>ids.has(o.id));
+ if(!objects.length)throw new Error('El modelo no contiene objetos nuevos');
+ const built=await cadBuildInWorker(objects,opt.onProgress);
+ if(doc!==original||JSON.stringify([doc.objects,doc.layers])!==signature)throw new Error('El documento cambió durante la construcción; no se aplicó el modelo.');
+ // Reusar geometría existente, incluyendo archivos importados y sus prototipos.
+ const rt={};for(const o of draft.objects){
+  if(ids.has(o.id)){
+   const g=built.rt[o.id];if(!g||g.error)throw new Error('Resultado incompleto del Worker: '+o.label);
+   if(g.M)g.M=new THREE.Matrix4().fromArray(g.M.elements);if(C.isCompact(g.polys))C.reviveCompact(g.polys);
+   CAD_WORKER_CACHE.set(g,{type:o.type,key:JSON.stringify(g.rp)});rt[o.id]=g;
+  }else if(RT[o.id])rt[o.id]=RT[o.id];
+ }
+ const oldSel=sel,priorRT=RT,priorUndo=undo.slice(),priorRedo=redo.slice();
+ try{
+  undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;doc=draft;RT=rt;sel=[];
+  render();renderTree();renderProps();save();
+ }catch(err){doc=original;RT=priorRT;sel=oldSel;undo.splice(0,undo.length,...priorUndo);redo.splice(0,redo.length,...priorRedo);try{render();renderTree();renderProps()}catch{}throw err}
+ return {...staged,stats:built.stats,polys:built.polys,logicalPolys:built.logicalPolys,ms:built.ms};
+}
+
+function aiCompactOffer(el,plan,photo,replace,error){
+ if(!el)return;el.textContent='No se inició la construcción: '+error.message;
+ let eligible=false;try{eligible=aiWorkerEligible(aiExpandAssets(plan))}catch{}
+ if(!eligible)return;
+ const p=document.createElement('p');p.textContent='Podés intentar la construcción con matrices compactas. Conserva todas las copias, medidas y resolución. Sólo se aplica si el motor certifica que los componentes son sólidos cerrados separados; si no, se cancela sin cambiar el proyecto.';
+ const b=document.createElement('button');b.type='button';b.className='btn';b.id=photo?'phcompact':'aicompact';b.textContent='Crear con matrices compactas (sin reducir detalle)';
+ b.onclick=async()=>{try{$('modal').classList.remove('on');if(photo)await phApplyAsync(plan,replace,null,true);else{const r=await aiApplyAsync(plan,{compact:true});look3D(r.made.filter(id=>RT[id]?.polys&&byId(id)?.vis));say('Asistente: '+r.made.length+' objetos creados con matrices compactas')}}catch(e){say('No se pudo aplicar: '+e.message);el.textContent='No se pudo aplicar: '+e.message}};
+ el.append(p,b);
+}
+function aiCompactStats(id){const P=RT[id]?.polys;if(!P)return null;return {compact:C.isCompact(P),polygons:P.length,sourcePolygons:C.isCompact(P)?P.source.length:P.length,triangles:C.triangleCount(P),bounds:C.bbox(P),volume:C.volume(P),proof:C.isCompact(P)?{...P.proof}:null}}
 let AIPLAN=null,AICTL=null;
 function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, escena 3D detallada','Nave industrial de 48 × 24 m con ejes cada 6 m en X y 8 m en Y, columnas de 400 × 400 y muro perimetral de 200 mm','Agregá 2 portones de 4 m en el muro sur y una puerta peatonal cerca de la esquina','Ubicá 6 equipos de 3 × 2 m en dos filas con pasillo central de 4 m y acotalos','Dividí la planta en zona de producción, depósito y oficinas, con nombres y superficies'];
  modal(`<h2>Asistente de IA</h2><p class="msg">Describí lo que querés dibujar. El asistente arma planos técnicos o modelos 3D detallados y editables. Revisá la propuesta antes de aplicarla. Todo queda editable y se puede deshacer.</p>
@@ -2073,9 +2337,9 @@ function aiDialog(){const ex=['Una vaca bajo la sombra de un árbol frondoso, es
  $('mbody').querySelector('[data-ex]')&&($('mbody').onclick=e=>{const b=e.target.closest('[data-ex]');if(b)$('aiq').value=ex[+b.dataset.ex]});if(!SAMPLE)$('aio').textContent='Para que el asistente responda solo, abrí WebCAD desde el link de Claude. Desde el archivo del escritorio podés usar “Copiar pedido para Claude” y “Pegar respuesta”.'}
 // ¿el resultado es un modelo 3D (objeto, animal, escena) y no un plano de planta?
 function aiIs3D(plan,r){const rep=aiRepresentation(plan);if(rep)return rep!=='2D';const PL=new Set(['Grid','Columns','Wall','Opening','Equipo','Zona','Linea','Dim','Texto']);const ts=(r?r.made:[]).map(id=>byId(id)&&byId(id).type);return ts.length>0&&!ts.some(t=>PL.has(t))}
-function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
+function aiShow(plan,quality=null){let notes=[];try{plan=aiExpandAssets(plan);if(Array.isArray(plan))plan={comandos:plan};notes=aiValidate3D(plan);if(quality){const r=quality.inspection&&quality.inspection.report;if(r)notes.push('Evaluación: '+r.piezas+' sólidos; '+r.errores.length+' errores geométricos.',...r.errores);if(quality.reviewed)notes.push('Revisión visual por IA realizada.');if(quality.notice)notes.push(quality.notice)}}catch(e){$('aio').textContent='Propuesta inválida: '+e.message;return}AIPLAN=plan;try{aiRequireBudget(plan)}catch(e){aiCompactOffer($('aio'),plan,false,false,e);return}const cmds=(plan&&(plan.comandos||plan.commands))||[],cnt={};for(const c of cmds){const k=(c.accion||'')+' '+(c.tipo||'');cnt[k]=(cnt[k]||0)+1}
  $('aio').innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>Propuesta</b><p style="margin:6px 0">${esc(plan.explicacion||'')}</p><p style="margin:0">${Object.entries(cnt).map(([k,v])=>esc(v+' × '+k)).join(' · ')}</p>${notes.length?'<p>'+esc(notes.join(' · '))+'</p>':''}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="aiok">${aiIs3D(plan)?'Crear en 3D':'Aplicar al plano'}</button><button type="button" class="btn g" id="ainot">Descartar</button></div></div>`;
- $('aiok').onclick=()=>{let r;try{r=aiApply(AIPLAN)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;return}$('modal').classList.remove('on');if(aiIs3D(AIPLAN,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);sel=[];render();renderTree();renderProps();look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
+ $('aiok').onclick=async()=>{let r,asyncBuild=false;const plan=AIPLAN;try{asyncBuild=aiWorkerEligible(plan);if(asyncBuild){$('modal').classList.remove('on');r=await aiApplyAsync(plan)}else r=aiApply(plan)}catch(e){$('aio').textContent='No se pudo aplicar: '+e.message;say('No se pudo aplicar: '+e.message);return}$('modal').classList.remove('on');if(aiIs3D(plan,r)){const sol=r.made.filter(id=>RT[id]&&(RT[id].polys||RT[id].label)&&byId(id).vis);if(!asyncBuild){sel=[];render();renderTree();renderProps()}look3D(sol.length?sol:r.made)}else{setMode(true);view('fit')}log('Asistente: '+r.made.length+' objetos creados'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`Asistente: ${r.made.length} objetos creados`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:''))};$('ainot').onclick=()=>{AIPLAN=null;$('aio').textContent='Descartado.'}}
 async function aiRun(){const q=$('aiq').value.trim();if(!q){$('aio').textContent='Escribí qué querés dibujar.';return}if(!SAMPLE){$('aio').textContent='El asistente automático funciona abriendo WebCAD desde el link de Claude. Desde acá usá “Copiar pedido para Claude”.';return}
  AICTL&&AICTL.abort();AICTL=new AbortController();const t0=performance.now();$('aio').textContent='Pensando… (puede tardar hasta un minuto)';const tick=setInterval(()=>{const e=$('aio');if(e&&/^Pensando/.test(e.textContent))e.textContent=`Pensando… ${Math.round((performance.now()-t0)/1000)} s`},1000);
  try{const signal=AICTL.signal,plan=await SAMPLE.json(aiPrompt(q),{signal,cache:false,modelTier:'complex'});const quality=await aiRefineGenerated(q,plan,signal,t=>{const el=$('aio');if(el)el.textContent=t});if(!signal.aborted)aiShow(quality.plan,quality)}catch(e){const m={not_granted:'No se dio permiso para usar Claude desde esta página.',sampling_disabled:'Claude no está disponible para esta cuenta.',rate_limited:'Demasiados pedidos seguidos. Probá en un rato.',invalid_json:'La respuesta no vino en el formato esperado. Probá de nuevo o reformulá el pedido.',cancelled:'Cancelado.',refused:'Claude no pudo responder ese pedido. Reformulalo.'}[e&&e.code]||('No se pudo completar ('+(e&&(e.code||e.message)||'error')+').');const el=$('aio');if(el)el.textContent=m}
@@ -2122,7 +2386,7 @@ ${rules3D()}
 ${refine?'Plantilla anterior (corregila y devolvela completa):\n'+JSON.stringify(refine.plan).slice(0,60000):''}
 Tipos disponibles (propiedad=tipo (valor por defecto)):
 ${aiTypesDoc(PHOTO_TYPES)}`}
-function phReset(){PH.report=null;PH={files:[],views:[],plan:null,made:[],shot:null,shotURL:null,info:'',known:'',fine:PH.fine}}
+function phReset(){cadCancelJob();PH.report=null;PH={files:[],views:[],plan:null,made:[],shot:null,shotURL:null,info:'',known:'',fine:PH.fine}}
 const PH_COW="[{\"t\":\"elipsoide\",\"c\":[0,0,1050],\"r\":[800,330,380]},{\"t\":\"elipsoide\",\"c\":[560,0,1010],\"r\":[380,290,380]},{\"t\":\"elipsoide\",\"c\":[-600,0,1080],\"r\":[380,320,360]},{\"t\":\"elipsoide\",\"c\":[0,0,880],\"r\":[620,310,240]},{\"t\":\"capsula\",\"a\":[650,0,1100],\"b\":[950,0,1230],\"r\":[250,180]},{\"t\":\"capsula\",\"a\":[960,0,1240],\"b\":[1260,0,1060],\"r\":[150,110]},{\"t\":\"elipsoide\",\"c\":[1290,0,1030],\"r\":[110,100,90]},{\"t\":\"elipsoide\",\"c\":[-350,0,700],\"r\":[170,140,110]},{\"t\":\"capsula\",\"a\":[-960,0,1250],\"b\":[-1010,0,700],\"r\":[35,22]},{\"t\":\"capsula\",\"a\":[560,-170,900],\"b\":[570,-180,470],\"r\":[115,72]},{\"t\":\"capsula\",\"a\":[570,-180,470],\"b\":[580,-180,70],\"r\":[66,56]},{\"t\":\"capsula\",\"a\":[-620,-175,960],\"b\":[-560,-190,520],\"r\":[175,82]},{\"t\":\"capsula\",\"a\":[-560,-190,520],\"b\":[-600,-190,70],\"r\":[66,56]},{\"t\":\"elipsoide\",\"c\":[1000,-170,1250],\"r\":[40,110,70],\"rot\":[-20,0,0]},{\"t\":\"capsula\",\"a\":[560,170,900],\"b\":[570,180,470],\"r\":[115,72]},{\"t\":\"capsula\",\"a\":[570,180,470],\"b\":[580,180,70],\"r\":[66,56]},{\"t\":\"capsula\",\"a\":[-620,175,960],\"b\":[-560,190,520],\"r\":[175,82]},{\"t\":\"capsula\",\"a\":[-560,190,520],\"b\":[-600,190,70],\"r\":[66,56]},{\"t\":\"elipsoide\",\"c\":[1000,170,1250],\"r\":[40,110,70],\"rot\":[20,0,0]}]";
 function rules3D(){return `REGLAS DE CONSTRUCCIÓN (cómo funciona WebCAD)
 - Cada comando lleva "zona": WebCAD crea una capa por zona, así se pueden ocultar o bloquear por separado. Los textos van a la capa de textos automáticamente.
@@ -2164,15 +2428,18 @@ async function phCall(input,images,out){AICTL&&AICTL.abort();AICTL=new AbortCont
  try{return await SAMPLE.json(input,{images,signal:AICTL.signal,cache:false,modelTier:PH.fine?'complex':'default'})}finally{clearInterval(tick)}}
 async function phRun(){phRead();const o=$('pho');if(!PH.files.length){o.textContent='Elegí al menos una foto del objeto.';return}if(!SAMPLE){o.textContent='Desde esta vista usá “Compartir con una IA” o “Copiar pedido”.';return}
  try{const plan=await phCall(photoPrompt(PH.info,PH.known),PH.files,'pho');phShow(plan,false)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
-function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
+function phShow(plan,refine){try{aiValidate3D(plan)}catch(e){phMsg('Propuesta inválida: '+e.message);return}PH.plan=plan;try{aiRequireBudget(aiExpandAssets(plan))}catch(e){aiCompactOffer($('pho'),plan,true,refine,e);return}const cmds=(plan&&(plan.comandos||plan.commands))||[],o=$('pho');if(!o)return;if(!cmds.length){o.textContent='La respuesta no trajo piezas. Probá con otra foto o agregá qué es el objeto.';return}
  o.innerHTML=`<div style="background:var(--cobs);border-radius:6px;padding:10px;color:var(--ink)"><b>${refine?'Corrección propuesta':'Propuesta'}</b><p style="margin:6px 0"></p><p style="margin:0" class="phm"></p><p style="margin:6px 0 0"><b>${cmds.length}</b> piezas y operaciones${Array.isArray(plan.zonas)?` · <b>${plan.zonas.length}</b> zonas (una capa cada una)`:''}${Array.isArray(plan.textos)&&plan.textos.length?` · <b>${plan.textos.length}</b> textos`:''}</p><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="phok">${refine?'Reemplazar el modelo':'Crear en 3D'}</button><button type="button" class="btn g" id="phno">Descartar</button></div></div>`;
  o.querySelector('p').textContent=String(plan.explicacion||'');{const m=plan.medidas;o.querySelector('.phm').textContent=!m?'':typeof m==='string'?'Medidas: '+m:`Medidas: ${m.alto||'?'} alto × ${m.ancho||'?'} ancho × ${m.profundidad||'?'} prof. mm${m.referencia?' ('+m.referencia+')':''}`}
- $('phok').onclick=()=>phApply(plan,refine);$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
+ $('phok').onclick=async()=>{try{$('modal').classList.remove('on');await phApplyAsync(plan,refine)}catch(e){phMsg('No se pudo aplicar: '+e.message);say('No se pudo aplicar: '+e.message)}};$('phno').onclick=()=>{PH.plan=null;o.textContent='Descartado.'}}
 // crea el modelo (o reemplaza el anterior) en un solo paso de Deshacer
-function phApply(plan,replace){let r;try{aiValidate3D(aiExpandAssets(plan));const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
+function phApply(plan,replace){let r;try{const expanded=aiExpandAssets(plan);aiValidate3D(expanded);aiRequireBudget(expanded);const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);if(replace&&PH.made.length){undo.push(snap());redo.length=0;const old=new Set(PH.made);doc.objects=doc.objects.filter(o=>!old.has(o.id));r=aiApply(plan,{noSnap:true,prefix})}else r=aiApply(plan,{prefix})}catch(e){const o=$('pho');if(o)o.textContent='No se pudo aplicar: '+e.message;return null}
+ return phComplete(plan,r,false)}
+async function phApplyAsync(plan,replace,onProgress,compact=false){const prefix=String(plan?.objeto?.nombre||plan?.proyecto?.nombre||'').trim().slice(0,30);const r=await aiApplyAsync(plan,{prefix,replaceIds:replace?PH.made.slice():[],onProgress,compact});return phComplete(plan,r,true)}
+function phComplete(plan,r,alreadyRendered){
  PH.made=r.made;const parts=[],bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of r.made){const o=byId(id),g=RT[id];if(!o?.vis||!g?.polys?.length||g.error)continue;const bb=C.bbox(g.polys);if(!bb.every(Number.isFinite))continue;parts.push({nombre:o.label,limites:bb});for(let k=0;k<3;k++){bounds[k]=Math.min(bounds[k],bb[k]);bounds[k+3]=Math.max(bounds[k+3],bb[k+3]);}}
  PH.report=aiGeometrySummary(parts,parts.length?bounds:null,plan.medidas);if(PH.report.medidasReales){log('Informe de foto a 3D: '+JSON.stringify(PH.report),1);}
- $('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];render();renderTree();renderProps();if(typeof look3D==='function')look3D(sol.length?sol:r.made);
+ $('modal').classList.remove('on');const sol=r.made.filter(id=>RT[id]&&RT[id].polys&&byId(id).vis);sel=[];if(!alreadyRendered){render();renderTree();renderProps()}if(typeof look3D==='function')look3D(sol.length?sol:r.made);
  log('De foto a 3D: '+r.made.length+' objetos'+(r.warn.length?' · avisos: '+r.warn.join(' | '):''),1);say(`De foto a 3D: ${r.made.length} piezas creadas`+(r.warn.length?` · ${r.warn.length} avisos (ver consola)`:'')+' · podés compararlo con la foto y corregirlo');
  if(THREE&&PH.files.length)setTimeout(phCompare,1000);return r}
 // captura del visor tal como se ve
@@ -2204,7 +2471,7 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch(e){$('pho').textContent='No encontré un JSON válido. Verificá que esté completo. Detalle: '+e.message;return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
+Object.assign(App,{_ia:{compactStats:aiCompactStats,applyAsync:aiApplyAsync,cancel:cadCancelJob,workerEligible:aiWorkerEligible,preflight:aiPreflight,schema:aiSchema, schemaV2:()=>aiSchema(AI_TYPES,2),representation:aiRepresentation,geometrySummary:aiGeometrySummary,parse:aiParseLoose,type:aiType,reset:()=>phReset(),prompt:q=>aiPrompt(q),expand:aiExpandAssets,validate:aiValidate3D,demo:aiDemoScene,inspect:aiInspect,canInspect:aiCanInspect,is3D:(plan,made)=>aiIs3D(plan,{made:made||[]})},fotoA3D:{aplicarCompactoAsync:async(plan,onProgress)=>(await phApplyAsync(plan,false,onProgress,true)).made,aplicarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,false,onProgress)).made,reemplazarAsync:async(plan,onProgress)=>(await phApplyAsync(plan,true,onProgress)).made,cancelar:cadCancelJob,prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice(),informe:()=>PH.report||null}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
 function libSave(){try{localStorage.setItem('webcad-lib',JSON.stringify(LIB));return true}catch{say('La biblioteca no entra en el almacenamiento del navegador: exportala y borrá elementos que no uses');return false}}
@@ -2220,7 +2487,7 @@ function libSplitBlocks(o){const g=RT[o.id].dxf,seen=new Map();g.ents.forEach((e
  if(!seen.size)return say('Este plano no tiene bloques');const have=new Set(LIB.map(x=>x.name+'|'+x.src)),src=o.p.file||o.label;let add=0,skip=0;
  for(const [n,v] of seen){if(have.has(n+'|'+src)){skip++;continue}if(add>=400)break;const x=libExtract(o,v.i);if(!x)continue;LIB.push({id:'L'+Date.now().toString(36)+(add++).toString(36),name:n,kind:'2d',cat:g.lnames[g.ents[v.i].l].n,src,uses:v.n,date:new Date().toLocaleDateString('es-AR'),...x})}
  const ok=libSave();modal(`<h2>Bloques separados</h2><p>${add} tipos de bloque nuevos en la biblioteca${skip?`, ${skip} ya estaban`:''}. El plano tiene ${seen.size} tipos de bloque distintos.</p>${ok?'':'<p class="msg">No entraron todos en el almacenamiento del navegador: exportá la biblioteca.</p>'}`,[['Ver biblioteca',()=>{setTimeout(libDialog,0)}],['Cerrar']])}
-function libAddSolid(o){const P=RT[o.id]?.polys;if(!P)return;const b=C.bbox(P),T=C.xform(P,[1,0,0,0,0,1,0,0,0,0,1,0,-b[0],-b[1],-b[2],1]),st=stlBytes(T);
+function libAddSolid(o){const P=RT[o.id]?.polys;if(!P)return;if(C.isCompact(P)&&P.length>250000)return say('La matriz compacta supera el presupuesto de biblioteca; guardá el proyecto paramétrico.');const b=C.bbox(P),T=C.xform(P,[1,0,0,0,0,1,0,0,0,0,1,0,-b[0],-b[1],-b[2],1]),st=stlBytes(T);
  LIB.push({id:'L'+Date.now().toString(36),name:o.label,kind:'3d',cat:'Piezas',src:'modelo',date:new Date().toLocaleDateString('es-AR'),stl:b64e(st),size:[b[3]-b[0],b[4]-b[1],b[5]-b[2]],color:o.p.color,mat:o.p.mat});if(libSave())say('Pieza agregada a la biblioteca: '+o.label)}
 function libInsert(id){const it=LIB.find(x=>x.id===id);if(!it)return;const t=controls?controls.target:{x:0,y:0,z:0},sz=it.size||[0,0];
  if(it.kind==='3d'){const blob='m'+Date.now().toString(36);doc.blobs[blob]='stl:'+it.stl;MESHC.delete(blob);return add('Mesh',{blob,file:it.name,scale:1,px:t.x-sz[0]/2,py:t.y-sz[1]/2,pz:0,color:it.color||'#cfd4dc',mat:it.mat||'none'},it.name)}
@@ -2407,7 +2674,7 @@ function make3D(ls,{k='wall',t=200,h=3000,align='center',hide=true}={}){const ty
  mut(()=>{for(const L of use){const p={};for(const d of T.P)p[d.k]=d.d;Object.assign(p,type==='Wall'?{lin:L.id,t:+t,h:+h,align}:{lin:L.id,h:+h,layer:L.p.layer||'0'});
   const o={id:uniq(type),type,label:uniq(type==='Wall'?'Muro':'Volumen'),vis:true,p};doc.objects.push(o);made.push(o.id);if(hide)L.vis=false}sel=made.slice()});
  log('App.convertir3D('+JSON.stringify(use.map(o=>o.id))+','+JSON.stringify({k,t:+t,h:+h,align,hide})+')');return made}
-function look3D(ids){if(!THREE)return;const b=new THREE.Box3(),v=new THREE.Vector3();for(const id of ids){const r=RT[id];if(r&&r.polys)for(const p of r.polys)for(const q of p.v)b.expandByPoint(v.set(q[0],q[1],q[2]))}if(b.isEmpty())return;
+function look3D(ids){if(!THREE)return;const b=new THREE.Box3(),v=new THREE.Vector3();for(const id of ids){const r=RT[id];if(r&&r.polys){const bb=C.bbox(r.polys);b.expandByPoint(v.set(bb[0],bb[1],bb[2]));b.expandByPoint(v.set(bb[3],bb[4],bb[5]))}}if(b.isEmpty())return;
  if(is2D)setMode(false);const c=b.getCenter(new THREE.Vector3()),s=Math.max(...b.getSize(new THREE.Vector3()).toArray(),1),dir=new THREE.Vector3(1,-1,.8).normalize(),d=s*.9/Math.tan(camera.fov*D2R/2);animTo({target:c,pos:c.clone().addScaledVector(dir,d),dur:800})}
 function to3D(){if(DRAW)drawFinish(false);const ls=sel.map(byId).filter(o=>o&&o.type==='Linea');
  if(!ls.length)return say('Seleccioná una o más líneas (tocá la línea o elegila en el árbol) y volvé a elegir Convertir en 3D');
@@ -2851,7 +3118,7 @@ function skpDialog(name){modal(`<h2>${esc(name)} es de SketchUp</h2><p>El format
 /* ----- exportar GLB: los sólidos visibles con sus colores, en metros y con Y hacia arriba (lo que esperan SketchUp, Blender y la web) ----- */
 async function exportGLB(){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');
  try{say('Preparando GLB…');const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js'),root=new THREE.Group();root.rotation.x=-Math.PI/2;root.scale.setScalar(.001);
-  for(const o of S){const r=RT[o.id];if(!r||!r.polys)continue;const c=r.model?modelObj(r,o,false):meshOf(r.polys,o.id,false,o.p.color,o.p.acab);c.name=o.label||o.id;root.add(c)}
+  for(const o of S){const r=RT[o.id];if(!r||!r.polys)continue;const c=r.model?modelObj(r,o,false):meshOf(r.polys,o.id,false,o.p.color,o.p.acab);if(C.isCompact(r.polys)&&c.children[1]){const edges=c.children[1];c.remove(edges);dispose(edges)}c.name=o.label||o.id;root.add(c)}
   const glb=await new GLTFExporter().parseAsync(root,{binary:true});
   offer((S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_')+'.glb',new Uint8Array(glb),'GLB')}
  catch(e){say('No se pudo exportar el GLB: '+modelErr(e))}}
@@ -2873,7 +3140,7 @@ function expDialog(){const n=sel.filter(id=>byId(id)&&kindOf(byId(id))==='solid'
  const L=$('e3list');if(L)L.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-e3]');if(b)export3D(b.dataset.e3)})}
 async function export3D(k){const S=targets('solid');if(!S.length)return say('No hay sólidos visibles para exportar');
  const base=(S.length===1?S[0].label:'modelo').replace(/[^\w\- ]/g,'_'),X=C.exp3D,F=EXP3D.find(e=>e[0]===k),what=F?F[1].replace(/ \(.*$/,''):k;
- try{if(k==='glb')return await exportGLB();if(k==='stl')return exportSTL();
+ try{if(k==='glb')return await exportGLB();if(k==='stl')return exportSTL();if(!cadFlatBudget(S,what))return;
   const M=expMeshes(S);if(!M.length)return say('Los sólidos no tienen caras para exportar');say('Preparando '+what+'…');
   if(k==='step')return offer(base+'.step',X.step(M,base),what);
   if(k==='obj'){const r=X.obj(M,base);return offer(base+'.zip',C.zip([{name:base+'.obj',data:r.obj},{name:base+'.mtl',data:r.mtl}]),what)}
@@ -3010,7 +3277,7 @@ const r3v=v=>Math.round(v*1000)/1000;
 // cara o contorno bajo el mouse
 function ppHit(e){const {ray}=rayAt(e),hs=ray.intersectObjects(pickables(),false);
  for(const h of hs){const id=h.object.userData&&h.object.userData.id,o=id&&byId(id);if(!o||!h.face||isLocked(o)||TYPES[o.type].kind!=='solid')continue;
-  const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);return {id,o,n:[n.x,n.y,n.z],p:[h.point.x,h.point.y,h.point.z]}}
+  let M=h.object.matrixWorld;if(h.object.isInstancedMesh&&h.instanceId!=null){const I=new THREE.Matrix4();h.object.getMatrixAt(h.instanceId,I);M=M.clone().multiply(I)}const n=h.face.normal.clone().transformDirection(M);return {id,o,n:[n.x,n.y,n.z],p:[h.point.x,h.point.y,h.point.z]}}
  // adentro de una línea cerrada: tirar crea un sólido
  for(const o of doc.objects){if(o.type!=='Linea'||!o.vis||isLocked(o))continue;const P=linePath(o.id);if(!P||!P.closed&&!(P.pts.length>3&&Math.hypot(P.pts[0][0]-P.pts[P.pts.length-1][0],P.pts[0][1]-P.pts[P.pts.length-1][1])<=JTOL))continue;
   const q=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-P.z),q))continue;if(ppInside(P.pts,q.x,q.y))return {id:o.id,o,n:[0,0,1],p:[q.x,q.y,P.z],line:true}}
@@ -3027,7 +3294,7 @@ function ppPlanFor(H){if(H.line)return {label:'Altura',line:true,f:d=>({h:d})};c
 // resaltado de la cara (todas las caras coplanares del sólido) o del contorno
 function ppHL(H){if(PPH){scene.remove(PPH);dispose(PPH);PPH=null}if(!H||!THREE)return;const P=[];
  if(H.line){const L=linePath(H.id);let t=[];try{t=THREE.ShapeUtils.triangulateShape(L.pts.map(q=>new THREE.Vector2(q[0],q[1])),[])}catch{}for(const tr of t)for(const k of tr)P.push(L.pts[k][0],L.pts[k][1],L.z+.5)}
- else{const r=RT[H.id];if(!r||!r.polys)return;const n=H.n,c=n[0]*H.p[0]+n[1]*H.p[1]+n[2]*H.p[2],b=C.bbox(r.polys),tol=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-5);
+ else{const r=RT[H.id];if(!r||!r.polys||C.isCompact(r.polys))return;const n=H.n,c=n[0]*H.p[0]+n[1]*H.p[1]+n[2]*H.p[2],b=C.bbox(r.polys),tol=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-5);
   for(const p of r.polys){if(p.n[0]*n[0]+p.n[1]*n[1]+p.n[2]*n[2]<.999)continue;const a=p.v[0];if(Math.abs(n[0]*a[0]+n[1]*a[1]+n[2]*a[2]-c)>tol)continue;for(let i=1;i<p.v.length-1;i++)P.push(...a,...p.v[i],...p.v[i+1])}}
  if(!P.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
  PPH=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));PPH.renderOrder=5;PPH.userData.nopick=true;scene.add(PPH)}
