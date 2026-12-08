@@ -1,8 +1,8 @@
 /* ======= importación / exportación ======= */
-$('file').addEventListener('change',e=>{for(const f of e.target.files)importFile(f);e.target.value=''});
+$('file').addEventListener('change',e=>{const L=[...e.target.files];e.target.value='';importFiles(L)});
 ['dragenter','dragover'].forEach(t=>cv.addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('on')}));
 ['dragleave','drop'].forEach(t=>cv.addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('on')}));
-cv.addEventListener('drop',e=>{for(const f of e.dataTransfer.files)importFile(f)});
+cv.addEventListener('drop',e=>{importFiles([...e.dataTransfer.files])});
 /* ===== Lectura en segundo plano (Worker) =====
    Conversor DWG → DXF: LibreDWG (GNU, GPL) compilado a WebAssembly. Igual que FreeCAD: DWG → conversor → DXF → importador DXF.
    Primero se descarga y prepara el conversor (paso aparte); recién después se abre el DWG. */
@@ -57,9 +57,9 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
  try{
   if(ext==='json'){const d=JSON.parse(await f.text());if(d.format==='webcad-lib'){const ids=new Set(LIB.map(x=>x.id));let n=0;for(const it of d.items||[])if(!ids.has(it.id)){LIB.push(it);n++}libSave();say(n+' elementos agregados a la biblioteca');return}if(d.format!=='webcad'||!Array.isArray(d.objects))throw new Error('No es un proyecto WebCAD');if(Array.isArray(d.lib)){const ids=new Set(LIB.map(x=>x.id));for(const it of d.lib)if(!ids.has(it.id))LIB.push(it);libSave()}DXFC.clear();mut(()=>{doc.objects=d.objects;doc.blobs=d.blobs||{};doc.tags=d.tags||{};doc.layers=d.layers||null;sel=[]});view('iso');return}
   if(['step','stp','iges','igs','brep'].includes(ext))return await importCAD(f,ext);
-  if(ext==='stl'||ext==='obj'){const u8=new Uint8Array(await f.arrayBuffer()),P=parseMesh(u8,f.name),blob='m'+Date.now().toString(36);MESHC.set(blob,P);if(f.size<6e6)doc.blobs[blob]=ext+':'+b64e(u8);
+  if(ext==='stl'){const u8=new Uint8Array(await f.arrayBuffer()),P=parseMesh(u8,f.name),blob='m'+Date.now().toString(36);MESHC.set(blob,P);if(f.size<6e6)doc.blobs[blob]=ext+':'+b64e(u8);
    add('Mesh',{blob,file:f.name,scale:1},f.name.replace(/\.(stl|obj)$/i,''));view('iso');say(`${f.name}: ${P.length.toLocaleString('es-AR')} triángulos`);return}
-  if(ext!=='dwg'&&ext!=='dxf')throw new Error('Formato no compatible (usá .dxf, .dwg, .stl, .obj o .json)');
+  if(ext!=='dwg'&&ext!=='dxf')throw new Error('Formato no compatible (WebCAD abre DWG, DXF, STEP, IGES, STL, GLB/glTF, FBX, OBJ, DAE y KMZ de SketchUp, 3DS, 3MF, PLY, USDZ, Rhino 3DM, ZIP y proyectos .json)');
   const head=new Uint8Array(await f.slice(0,4000).arrayBuffer());
   if(ext==='dwg'){const v=C.dwgVersion(head);f._ver=v;if(!v.name)throw new Error('no parece un DWG válido');
    if(conv.state!=='ready'){if(conv.once){say('Preparando el conversor DWG…');await prepareDWG()}else{convDialog(f.name,v);return}}}

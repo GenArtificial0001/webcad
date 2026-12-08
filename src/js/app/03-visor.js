@@ -29,7 +29,7 @@ function labelObj(r,o,on){const L=r.label,lines=(L.text||' ').split(/\n/).slice(
 function render(){if(!THREE)return;try{render0();lockFade()}finally{afterRender()}}
 function render0(){for(const c of [...group.children]){group.remove(c);if(!c.userData.keep)dispose(c)}for(const [k,c] of DXFR)if(!doc.objects.some(o=>o.type==='DXF'&&o.p.blob===k)){dispose(c.G);DXFR.delete(k)}
  for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const on=sel.includes(o.id);if(r.ann)group.add(annObj(r,o,on));
-  if(r.label)group.add(labelObj(r,o,on));if(r.polys)group.add(meshOf(r.polys,o.id,on,o.p.color,o.p.acab));
+  if(r.label)group.add(labelObj(r,o,on));if(r.model)group.add(modelObj(r,o,on));else if(r.polys)group.add(meshOf(r.polys,o.id,on,o.p.color,o.p.acab));
   else if(r.shapes){const G=new THREE.Group();for(const s of r.shapes)for(const L of [s.outer,...s.holes]){const g=new THREE.BufferGeometry().setFromPoints(L.map(q=>new THREE.Vector3(q[0],q[1],0)));const l=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:on?SEL:0x8cf0a8}));l.userData.id=o.id;G.add(l)}G.matrixAutoUpdate=false;G.matrix.copy(r.M);group.add(G)}
   else if(r.lib){const G=new THREE.Group();for(const pt of r.lib){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(pt.pos,3));const l=new THREE.LineSegments(bg,new THREE.LineBasicMaterial({color:on?SEL:rgb01(pt.c)}));l.userData.id=o.id;G.add(l)}G.matrixAutoUpdate=false;G.matrix.copy(r.M);group.add(G)}
   else if(r.dxf){const c=dxfObj(o.p.blob,r.dxf),H=hidSet(o);for(const [li,arr] of c.by){const v=!H.has(r.dxf.lnames[li].n);for(const x of arr){x.visible=v;x.userData.id=o.id}}

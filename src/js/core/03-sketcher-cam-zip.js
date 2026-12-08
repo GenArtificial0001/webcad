@@ -128,5 +128,23 @@ function organic(elems,blend=6,res=72){const E=orgElems(elems);if(!E.some(e=>!e.
  for(let k=1;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j+1,k)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j,k-1)],CI[ci(i-1,j,k)],CI[ci(i,j,k)],CI[ci(i,j,k-1)],!(a<0))}
  for(let k=0;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j,k+1)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j-1,k)],CI[ci(i,j-1,k)],CI[ci(i,j,k)],CI[ci(i-1,j,k)],!(a<0))}
  if(!polys.length)throw new Error('El esqueleto no generó superficie');return polys}
-G.Core={organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* ===== Modelos 3D de otros programas (glTF/GLB, FBX, OBJ, COLLADA de SketchUp, KMZ, 3DS, 3MF, AMF, PLY, VRML, USDZ, Rhino) =====
+   l: lector de three.js · u: unidad del archivo en mm (0 = el formato no la dice: se deduce por el tamaño) · up: eje vertical del archivo */
+const MODEL_FMT={glb:{n:'glTF binario (GLB)',l:'gltf',u:1000,up:'y'},gltf:{n:'glTF',l:'gltf',u:1000,up:'y'},fbx:{n:'FBX (Autodesk)',l:'fbx',u:10,up:'y'},obj:{n:'OBJ (Wavefront)',l:'obj',u:0,up:'y'},
+ dae:{n:'COLLADA (SketchUp)',l:'dae',u:1000,up:'y'},kmz:{n:'KMZ (SketchUp / Google Earth)',l:'kmz',u:1000,up:'y'},'3ds':{n:'3D Studio (3DS)',l:'3ds',u:0,up:'z'},'3mf':{n:'3MF (impresión 3D)',l:'3mf',u:1,up:'z'},
+ amf:{n:'AMF (impresión 3D)',l:'amf',u:1,up:'z'},ply:{n:'PLY (escaneo 3D)',l:'ply',u:0,up:'z'},wrl:{n:'VRML',l:'wrl',u:1000,up:'y'},vrml:{n:'VRML',l:'wrl',u:1000,up:'y'},usdz:{n:'USDZ (Apple)',l:'usdz',u:1000,up:'y'},'3dm':{n:'Rhino (3DM)',l:'3dm',u:1,up:'z'}};
+// unidad en mm: la del formato si da un tamaño razonable (1 mm a 200 m); si no, metros para objetos chicos en números (≤ 30) y milímetros para el resto
+function modelUnit(u,d){if(!(d>0))return u||1;if(u>0&&d*u>=1&&d*u<=2e5)return u;return d<=30?1000:1}
+// triángulos de varias mallas (posiciones, índices opcionales, matriz 4×4 por columnas) → polígonos de WebCAD; la caja abarca todo aunque se corte por cantidad
+function meshTris(list,max=Infinity){const out=[],bb=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];let n=0,cut=false;
+ for(const m of list){const P=m.pos,I=m.idx,e=m.m||[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],nv=P.length/3,cnt=I?I.length:nv;
+  const det=e[0]*(e[5]*e[10]-e[9]*e[6])-e[4]*(e[1]*e[10]-e[9]*e[2])+e[8]*(e[1]*e[6]-e[5]*e[2]);
+  const T=i=>{const x=P[3*i],y=P[3*i+1],z=P[3*i+2];return [e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]};
+  for(let i=0;i<nv;i++){const v=T(i);for(let k=0;k<3;k++){if(v[k]<bb[k])bb[k]=v[k];if(v[k]>bb[k+3])bb[k+3]=v[k]}}
+  if(cut||m.pts)continue;
+  for(let k=0;k+2<cnt;k+=3){if(n>=max){cut=true;break}const a=T(I?I[k]:k);let b=T(I?I[k+1]:k+1),c=T(I?I[k+2]:k+2);if(det<0){const t=b;b=c;c=t}const p=mkPoly([a,b,c]);if(p){out.push(p);n++}}}
+ return {polys:out,n,cut,bb:bb[0]<=bb[3]?bb:[0,0,0,0,0,0]}}
+// caja del archivo vista con Z hacia arriba (un archivo Y-arriba se gira +90° en X: (x,y,z) → (x,−z,y))
+const upBox=(bb,up)=>up==='y'?[bb[0],-bb[5],bb[1],bb[3],-bb[2],bb[4]]:bb.slice();
+G.Core={MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

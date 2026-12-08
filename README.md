@@ -21,7 +21,8 @@ CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](
 - **Asistente de IA:** traduce un pedido en palabras ("nave de 48 × 24 m con columnas cada 6 m…") a objetos de WebCAD. Funciona al abrirlo desde Claude; desde el archivo local se usa copiando y pegando.
 - **Modelado 3D:** primitivas, Sketcher con restricciones y cotas, Pad, Pocket, Revolución, Ranura, Loft, booleanas, matrices y simetría.
 - **Herramientas:** búsqueda con filtros y etiquetas, medición, elementos individuales del plano, biblioteca de bloques y piezas, parámetros y expresiones, materiales y masa, lista de materiales, G-code de contorneado, STEP/IGES (OpenCASCADE).
-- **Exportación:** proyecto `.webcad.json`, STL, DXF con capas y textos, plano 2D en SVG.
+- **Modelos 3D de otros programas:** GLB/glTF, FBX, OBJ con MTL, COLLADA y KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ y Rhino 3DM, con colores y texturas; también un .zip con el modelo y sus texturas.
+- **Exportación:** proyecto `.webcad.json`, STL, GLB con colores, DXF con capas y textos, plano 2D en SVG.
 
 ## Estructura del proyecto
 

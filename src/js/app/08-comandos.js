@@ -54,6 +54,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'new':mut(()=>{doc.objects=[];sel=[]});phReset();return;
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
+ case 'eglb':return exportGLB();
+ case 'imp3d':return $('file').click();
  case 'edxf':return exportDXF();
  case 'fit':return view('fit');
 }}catch(e){if(e!==0)say('Error: '+(e.message||e))}}

@@ -16,7 +16,7 @@
 @@INCLUDE css/cabecera-menu.css@@
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v33</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v34</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -65,7 +65,7 @@
  <div class="skc" id="skc"><canvas id="skcv"></canvas><form class="skin" id="skin"><label id="skinl" for="skinv">Valor</label><input id="skinv" inputmode="decimal" autocomplete="off"><button class="btn" type="submit">Aplicar</button><button class="btn g" type="button" id="skinx">Cancelar</button></form></div>
  <div class="skst"><span id="skst">Listo</span><span id="skdof"></span></div>
 </div>
-<input type="file" id="file" accept=".dxf,.dwg,.json,.stl,.obj,.step,.stp,.iges,.igs,.brep,.DXF,.DWG,.STL,.OBJ,.STEP,.STP,.IGES,.IGS" hidden>
+<input type="file" id="file" multiple hidden>
 
 <script id="core">
 @@INCLUDE js/core/01-geometria-csg.js@@
@@ -98,7 +98,8 @@
 @@INCLUDE js/app/21-dibujo.js@@
 @@INCLUDE js/app/22-transformar.js@@
 @@INCLUDE js/app/23-seleccion.js@@
-@@INCLUDE js/app/24-inicio.js@@
+@@INCLUDE js/app/24-modelos-3d.js@@
+@@INCLUDE js/app/25-inicio.js@@
 </script>
 </body>
 </html>

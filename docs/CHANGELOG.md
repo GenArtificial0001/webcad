@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| v34 | Modelos 3D de otros programas con sus colores y texturas: GLB/glTF, FBX, OBJ con MTL, COLLADA (.dae) y KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ y Rhino 3DM, con los lectores de three.js (Draco, Meshopt y KTX2 incluidos). Se pueden abrir varios archivos juntos (modelo + texturas) o un .zip. Unidades y eje vertical de cada formato, centrado y apoyado en el piso, aspecto original o un solo color; se mide, selecciona, transforma y corta como cualquier sólido. SketchUp (.skp) explica cómo exportarlo. Exportar GLB con colores para SketchUp, Blender o la web. |
 | Corrección del importador | Acepta JSON copiado desde ChatGPT con sangría HTML (entidades de espacio) y barras invertidas al final de líneas; respeta cadenas válidas y muestra el detalle del error de sintaxis. |
 | Próxima (experimental) | Motor de modelos semánticos: vaca anatómica, árbol ramificado, terreno y sombra aproximada. La IA elige parámetros y el motor expande a piezas CAD editables. Validación del límite de piezas y de modelos desconocidos. |
 | v33 | El Asistente IA de texto distingue plano de planta y modelo 3D: un objeto, un animal o una escena se modela en 3D (orgánico, revolución, colores, terminaciones, zonas como capas, suelo y sombra) y se muestra en 3D encuadrado; antes todo salía como plano. Reglas 3D comunes con De foto a 3D, con guías para animales (ejemplo de vaca), árboles y escenas. |

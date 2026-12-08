@@ -84,5 +84,16 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const M=C.organic([{t:'mano',p:P}],6,56),v=C.volume(M)/1000,b=C.bbox(M);t('mano por 21 puntos: volumen de una mano',v>300&&v<600,v);t('mano: llega a la punta del dedo medio',b[5]>190&&b[5]<202,b[5]);
  let err='';try{C.organic([{t:'mano',p:P.slice(0,20)}],6,40)}catch(e){err=e.message}t('mano: pide los 21 puntos',/21 puntos/.test(err));
 }
+{ // modelos 3D de otros programas: triángulos con su ubicación, espejo que invierte el orden, caja completa aunque se corte, unidades
+ const q={pos:[0,0,0,10,0,0,10,10,0,0,10,0],idx:[0,1,2,0,2,3]},T=C.meshTris([{...q,m:[1,0,0,0,0,1,0,0,0,0,1,0,5,0,7,1]}]);
+ t('modelo: dos triángulos de un cuadrado indexado',T.n===2&&near(C.area(T.polys),100,1e-9));t('modelo: se ubica con su matriz',T.bb.join()==='5,0,7,15,10,7');
+ t('modelo: normal hacia arriba',T.polys[0].n[2]>.99);const Mi=C.meshTris([{...q,m:[-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]);t('modelo: un espejo no da vuelta las caras',Mi.polys[0].n[2]>.99);
+ const N=C.meshTris([{pos:[0,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0,5],idx:null}],1);t('modelo: corta en el máximo pero la caja abarca todo',N.n===1&&N.cut&&N.bb[5]===5);
+ t('modelo: líneas y puntos cuentan para la caja pero no son caras',(r=>r.n===0&&r.bb[3]===3)(C.meshTris([{pos:[0,0,0,3,0,0,0,3,0],idx:null,pts:true}])));
+ t('modelo: caja Y-arriba vista con Z arriba',C.upBox([0,0,0,1,2,3],'y').join()==='0,-3,0,1,0,2');
+ t('modelo: glTF en metros',C.modelUnit(1000,1.8)===1000);t('modelo: OBJ chico → metros',C.modelUnit(0,2.4)===1000);t('modelo: OBJ grande → mm',C.modelUnit(0,900)===1);
+ t('modelo: FBX en centímetros',C.modelUnit(10,180)===10);t('modelo: unidad absurda se corrige',C.modelUnit(1000,5e4)===1&&C.modelUnit(10,5e4)===1);
+ for(const e of ['glb','gltf','fbx','obj','dae','kmz','3ds','3mf','ply','usdz','3dm'])t('modelo: formato '+e,!!C.MODEL_FMT[e]);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

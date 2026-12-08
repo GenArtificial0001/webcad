@@ -197,6 +197,15 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const vaca=F.aplicar({modo:'modelo3d',comandos:[{accion:'crear',ref:'cuerpo',tipo:'Organico',zona:'Vaca · Cuerpo',props:{elems:[{t:'elipsoide',c:[0,0,1050],r:[800,330,380]},{t:'capsula',a:[560,170,900],b:[580,180,70],r:[110,56]}],suave:55,res:32,color:'#f4f2ee'}},{accion:'crear',tipo:'Box',zona:'Suelo',props:{length:9000,width:7000,height:20,px:-4500,py:-3500,pz:-20,color:'#7fae55'}}]});
   eq(vaca.length,2,'escena creada');eq(A._ia.is3D({},vaca),true,'sin modo, solo sólidos: 3D');eq(A.get(vaca[0]).p.layer,'Vaca · Cuerpo','zona de la escena → capa');
   frames(2)});
+ await run('modelos 3D de otros programas',async()=>{const A=globalThis.App,M=A._modelos,C=globalThis.Core,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const E={root:new globalThis.__THREE.Group(),polys:C.box(2,1,3),bb:[0,0,0,2,1,3],n:12,heavy:false,fmt:C.MODEL_FMT.glb,ext:'glb',file:'silla.glb',miss:new Set(),note:[],tex:2,mats:3,sel:new Map(),flat:new Map()};
+  M.cache.set('gprueba',E);const id=A.add('Modelo',{blob:'gprueba',file:'silla.glb',info:M.info(E),unit:'1000',up:'y'},'Silla');frames(2);
+  eq(M.estado(id),'ok','el modelo se construye');eq(M.info(E),'glTF binario (GLB) · 12 triángulos · 2 texturas · 3 materiales','resumen del contenido');
+  A.select(id);frames(2);A.set(id,'look','color');A.set(id,'up','z');A.set(id,'piso',false);frames(2);eq(M.estado(id),'ok','con un solo color, Z arriba y sin centrar');
+  A.add('Modelo',{blob:'gnoexiste',file:'x.glb'},'Perdido');frames(2);
+  const F=(name,n=8)=>({name,size:n,arrayBuffer:async()=>new ArrayBuffer(n),text:async()=>''});
+  await M.abrir([F('casa.skp')]);await M.abrir([F('textura.png')]);await M.abrir([F('auto.glb'),F('auto.bin'),F('pintura.jpg')]);await M.abrir([F('modelos.zip')]);
+  if(M.archivos.size)throw new Error('quedaron archivos de un modelo que no se pudo abrir');await M.glb();frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();
