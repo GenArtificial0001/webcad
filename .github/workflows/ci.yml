@@ -16,3 +16,5 @@ jobs:
         run: npm test
       - name: Navegador real (imán, unir, pinzamientos)
         run: node tests/navegador-iman.test.mjs
+      - name: Navegador real (empujar / tirar)
+        run: node tests/navegador-empujar.test.mjs

@@ -16,7 +16,7 @@
 @@INCLUDE css/cabecera-menu.css@@
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v37</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v38</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -33,7 +33,7 @@
 </style>
 <section class="view">
  <div class="cv" id="cv"><canvas id="c"></canvas>
-  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="selm" type="button" id="bSel" title="Herramienta de selección: Navegar, Recuadro o Por línea (tecla S)">Seleccionar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
+  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="selm" type="button" id="bSel" title="Herramienta de selección: Navegar, Recuadro o Por línea (tecla S)">Seleccionar</button><button data-v="pp" type="button" id="bPP" title="Empujar / Tirar: arrastrá una cara para cambiar su medida (Q)">Empujar/Tirar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
   <button type="button" id="bExitFull" class="xfull">Salir de pantalla completa</button>
   <div class="axes"><span style="color:#ff6b6b">X</span><span style="color:#6be37a">Y</span><span style="color:#6ba6ff">Z</span><span style="font-weight:400;opacity:.8">mm</span></div>
   <div class="sp" id="sp"><div class="sph"><input id="q" type="search" placeholder="Buscar texto, bloque, capa u objeto" autocomplete="off" aria-label="Buscar"><button type="button" id="qx" aria-label="Cerrar búsqueda">×</button></div>
@@ -101,7 +101,8 @@
 @@INCLUDE js/app/23-seleccion.js@@
 @@INCLUDE js/app/24-modelos-3d.js@@
 @@INCLUDE js/app/25-unir-lineas.js@@
-@@INCLUDE js/app/26-inicio.js@@
+@@INCLUDE js/app/26-empujar-tirar.js@@
+@@INCLUDE js/app/27-inicio.js@@
 </script>
 </body>
 </html>

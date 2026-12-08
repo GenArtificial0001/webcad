@@ -121,5 +121,23 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  r=C.joinChains([U,{pts:[[2000,0.3],[0,0]]}],.5);t('unir: dentro de la tolerancia sí',r.length===1&&r[0].closed);
  r=C.joinChains([{pts:[[0,0],[10,0],[10,10],[0,10]],closed:true},B]);t('unir: una línea ya cerrada queda igual',r.length===2&&r[0].closed&&r[0].src.join()==='0');
 }
+{ // Empujar / Tirar: qué medida cambia cada cara
+ const R=C.rotZYX(0,0,90);t('rotación ZYX: 90° en Z lleva X a Y',Math.abs(R[1][0]-1)<1e-12&&Math.abs(R[0][1]+1)<1e-12);
+ const box={length:100,width:60,height:40,px:0,py:0,pz:0,rx:0,ry:0,rz:0};
+ let pl=C.ppPlan('Box',box,[0,0,1],[50,30,40]);t('caja: arriba → alto',pl&&pl.label==='Alto'&&JSON.stringify(pl.f(25))==='{"height":65}');
+ pl=C.ppPlan('Box',box,[-1,0,0],[0,30,20]);let o=pl.f(10);t('caja: cara −X alarga y corre el origen',o.length===110&&o.px===-10&&o.py===0);
+ pl=C.ppPlan('Box',{...box,rz:90},[0,1,0],[-30,100,20]);t('caja girada 90°: cara +Y del mundo es el largo',pl&&JSON.stringify(pl.f(5))==='{"length":105}');
+ t('caja: cara inclinada no tiene medida',C.ppPlan('Box',box,[.7071,0,.7071],[100,0,40])===null);
+ pl=C.ppPlan('Cylinder',{radius:10,height:30},[1,0,0],[10,0,15]);t('cilindro: costado → radio',JSON.stringify(pl.f(2))==='{"radius":12}');
+ pl=C.ppPlan('Cylinder',{radius:10,height:30},[0,0,-1],[0,0,0]);o=pl.f(5);t('cilindro: base → alto y baja',o.height===35&&o.pz===-5);
+ const V={h:500,px:0,py:0,pz:0},pts=[[0,0],[2000,0],[2000,1000],[0,1000]];
+ pl=C.ppPlan('Volumen',V,[0,0,1],[1000,500,500],{pts,z:0});t('volumen: arriba → altura',JSON.stringify(pl.f(100))==='{"h":600}');
+ pl=C.ppPlan('Volumen',V,[0,0,-1],[1000,500,0],{pts,z:0});t('volumen: abajo → altura y nivel de la línea',JSON.stringify(pl.f(100))==='{"h":600,"_z":-100}');
+ pl=C.ppPlan('Volumen',V,[1,0,0],[2000,500,250],{pts,z:0});t('volumen: costado corre ese lado del contorno',JSON.stringify(pl.f(300)._pts)==='[[0,0],[2300,0],[2300,1000],[0,1000]]');
+ pl=C.ppPlan('Volumen',V,[0,-1,0],[700,0,250],{pts:[[0,0],[2000,0],[1500,1000],[0,1000]],z:0});t('volumen: lado con vecino inclinado se desliza por él',JSON.stringify(pl.f(100)._pts)==='[[0,-100],[2050,-100],[1500,1000],[0,1000]]');
+ pl=C.ppPlan('Pad',{length:10,mode:'one'},[0,0,1],[0,0,10],{skN:[0,0,1],skO:[0,0,0]});t('pad: cara lejana → longitud',JSON.stringify(pl.f(5))==='{"length":15}');
+ t('pad: la cara del sketch no se empuja',C.ppPlan('Pad',{length:10,mode:'one'},[0,0,-1],[0,0,0],{skN:[0,0,1],skO:[0,0,0]})===null);
+ t('sólido sin medida directa',C.ppPlan('Boolean',{},[0,0,1],[0,0,0])===null);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

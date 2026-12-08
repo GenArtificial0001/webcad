@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v37</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v38</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -186,7 +186,7 @@ body.noside:not(.focus) .sidetab{display:block}
 </style>
 <section class="view">
  <div class="cv" id="cv"><canvas id="c"></canvas>
-  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="selm" type="button" id="bSel" title="Herramienta de selección: Navegar, Recuadro o Por línea (tecla S)">Seleccionar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
+  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="selm" type="button" id="bSel" title="Herramienta de selección: Navegar, Recuadro o Por línea (tecla S)">Seleccionar</button><button data-v="pp" type="button" id="bPP" title="Empujar / Tirar: arrastrá una cara para cambiar su medida (Q)">Empujar/Tirar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
   <button type="button" id="bExitFull" class="xfull">Salir de pantalla completa</button>
   <div class="axes"><span style="color:#ff6b6b">X</span><span style="color:#6be37a">Y</span><span style="color:#6ba6ff">Z</span><span style="font-weight:400;opacity:.8">mm</span></div>
   <div class="sp" id="sp"><div class="sph"><input id="q" type="search" placeholder="Buscar texto, bloque, capa u objeto" autocomplete="off" aria-label="Buscar"><button type="button" id="qx" aria-label="Cerrar búsqueda">×</button></div>
@@ -639,7 +639,40 @@ function joinChains(L,tol=.5){const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=t
   const n=P.length,keep=P.filter((q,k)=>{if(!closed&&(k===0||k===n-1))return true;const A=P[(k-1+n)%n],B=P[(k+1)%n],cr=(q[0]-A[0])*(B[1]-q[1])-(q[1]-A[1])*(B[0]-q[0]),ln=Math.hypot(q[0]-A[0],q[1]-A[1])*Math.hypot(B[0]-q[0],B[1]-q[1]);return !(ln>0&&Math.abs(cr)<=1e-6*ln&&((q[0]-A[0])*(B[0]-q[0])+(q[1]-A[1])*(B[1]-q[1]))>0)});
   out.push({pts:keep.length>=2?keep:P,closed,z,src})}
  return out}
-G.Core={joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* ===== Empujar / Tirar (como SketchUp y Fusion 360): qué medida cambia al arrastrar una cara =====
+   t: tipo · p: propiedades resueltas (números) · n: normal de la cara en el mundo · h: punto tocado en el mundo
+   ex: datos extra (Volumen: {pts, z} de su línea; Pad: {skN, skO} normal y origen del sketch)
+   Devuelve {label, f(d)} donde f da las propiedades nuevas para una cara movida d mm hacia afuera (negativo = hacia adentro);
+   las claves _pts y _z son de la línea del Volumen. null si esa cara no tiene una medida directa. */
+function rotZYX(rx,ry,rz){const D=Math.PI/180,[a,b,c]=[(+rx||0)*D,(+ry||0)*D,(+rz||0)*D],cx=Math.cos(a),sx=Math.sin(a),cy=Math.cos(b),sy=Math.sin(b),cz=Math.cos(c),sz=Math.sin(c);
+ // Rz·Ry·Rx (orden 'ZYX' de three.js), por filas
+ return [[cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx],[sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx],[-sy,cy*sx,cy*cx]]}
+function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.py||0,+p.pz||0],tr=v=>[0,1,2].map(i=>R[0][i]*v[0]+R[1][i]*v[1]+R[2][i]*v[2]);
+ const nl=tr(n),hl=tr([h[0]-pos[0],h[1]-pos[1],h[2]-pos[2]]),ax=[0,1,2].reduce((m,i)=>Math.abs(nl[i])>Math.abs(nl[m])?i:m,0),sg=Math.sign(nl[ax])||1,dirW=[R[0][ax],R[1][ax],R[2][ax]],r3=v=>Math.round(v*1e6)/1e6;
+ const aligned=Math.abs(nl[ax])>.995;
+ const face=(k,label)=>!aligned||!k?null:{label,f:d=>{const o={[k]:r3((+p[k]||0)+d)};if(sg<0){o.px=r3(pos[0]-dirW[0]*d);o.py=r3(pos[1]-dirW[1]*d);o.pz=r3(pos[2]-dirW[2]*d)}return o}};
+ const L3=['Largo','Ancho','Alto'];
+ switch(t){
+  case 'Box':return face(['length','width','height'][ax],L3[ax]);
+  case 'Equipo':return face(['w','d','h'][ax],L3[ax]);
+  case 'Cylinder':return ax===2&&aligned?face('height','Altura'):Math.abs(nl[2])<.2?{label:'Radio',f:d=>({radius:r3(+p.radius+d)})}:null;
+  case 'Cone':return ax===2&&aligned?face('height','Altura'):{label:'Radios',f:d=>Object.assign({r1:r3(+p.r1+d)},+p.r2>0?{r2:r3(+p.r2+d)}:{})};
+  case 'Sphere':return {label:'Radio',f:d=>({radius:r3(+p.radius+d)})};
+  case 'Ellipsoid':{const k=['a','b','c'][ax];return {label:'Radio en '+'XYZ'[ax],f:d=>({[k]:r3((+p[k]||0)+d)})}}
+  case 'Wall':return n[2]>.995?{label:'Altura',f:d=>({h:r3(+p.h+d)})}:null;
+  case 'Volumen':{if(ax===2&&aligned)return sg>0?{label:'Altura',f:d=>({h:r3(+p.h+d)})}:{label:'Altura',f:d=>({h:r3(+p.h+d),_z:r3((+ex.z||0)-d)})};
+   const P=(ex.pts||[]).map(q=>[q[0],q[1]]);if(P.length>3&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<1e-6)P.pop();const N=Math.hypot(nl[0],nl[1]);if(P.length<3||N<.99)return null;
+   const N2=[nl[0]/N,nl[1]/N],sz=Math.max(...P.map(q=>Math.hypot(q[0]-P[0][0],q[1]-P[0][1])),1),tol=Math.max(.5,sz*.002);let best=null;
+   for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-9)continue;const u=[(b[0]-a[0])/L,(b[1]-a[1])/L],m=[u[1],-u[0]];
+    if(Math.abs(m[0]*N2[0]+m[1]*N2[1])<.995)continue;const off=Math.abs((hl[0]-a[0])*m[0]+(hl[1]-a[1])*m[1]),along=(hl[0]-a[0])*u[0]+(hl[1]-a[1])*u[1];
+    if(off<=tol&&along>=-tol&&along<=L+tol&&(!best||off<best.off))best={i,off}}
+   if(!best)return null;const n0=P.length,i=best.i,j=(i+1)%n0,A=P[i],B=P[j],pv=P[(i-1+n0)%n0],nx=P[(j+1)%n0];
+   const slide=(V,from,d)=>{const L=Math.hypot(V[0]-from[0],V[1]-from[1]),u=L?[(V[0]-from[0])/L,(V[1]-from[1])/L]:N2,k=u[0]*N2[0]+u[1]*N2[1];return Math.abs(k)>.2?[r3(V[0]+u[0]*d/k),r3(V[1]+u[1]*d/k)]:[r3(V[0]+N2[0]*d),r3(V[1]+N2[1]*d)]};
+   return {label:'Lado',f:d=>{const Q=P.map(q=>q.slice());Q[i]=slide(A,pv,d);Q[j]=slide(B,nx,d);return {_pts:Q}}}}
+  case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
+   const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
+ return null}
+G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 /* ===== Exportadores 3D sin dependencias =====
    Entrada común: lista de mallas {name, c:[r,g,b] (0 a 1), op (opacidad 0 a 1), polys:[{v:[[x,y,z]…], n:[…]}]} en milímetros con Z hacia arriba.
@@ -798,7 +831,7 @@ Object.assign(C,{exp3D:{indexed,obj:toOBJ,ply:toPLY,tmf:to3MF,amf:toAMF,dae:toDA
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v37';const ERRS=[];let errSeen=new Set();
+const VER='v38';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1007,7 +1040,7 @@ function add(type,props={},label,hide=[]){const T=TYPES[type];if(!T)throw new Er
 const byId=id=>doc.objects.find(o=>o.id===id);
 
 /* ======= Gui::View3DInventor — visor ======= */
-let updHook=()=>{},DRAW=null,XF=null,XDRAG=null,cam3,ctl3,is2D=false,ANIM=null,HL=null,SCN=1000;const cv=$('cv'),canvas=$('c');let renderer,scene,camera,controls,group,grid,axes;
+let updHook=()=>{},DRAW=null,XF=null,XDRAG=null,PP=null,cam3,ctl3,is2D=false,ANIM=null,HL=null,SCN=1000;const cv=$('cv'),canvas=$('c');let renderer,scene,camera,controls,group,grid,axes;
 if(THREE){
  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,1,0.1,1e6);camera.up.set(0,0,1);camera.position.set(120,-160,110);
@@ -1108,7 +1141,7 @@ let fT=null;document.addEventListener('mousemove',e=>{const B=document.body;if(!
  if(onTop)B.classList.add('show-top');if(onSide)B.classList.add('show-side');clearTimeout(fT);fT=setTimeout(()=>{if(!onTop)B.classList.remove('show-top');if(!onSide&&!document.activeElement?.closest?.('.side'))B.classList.remove('show-side')},onTop||onSide?1200:350)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 function view(k){if(!THREE)return;if(k==='grid'){grid.visible=!grid.visible;axes.visible=grid.visible;return}
- if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='selm')return selCycle();if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
+ if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='selm')return selCycle();if(k==='pp')return ppToggle();if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
  if(['iso','front','right'].includes(k)&&is2D)setMode(false);
  const b=sceneBox();const c=b.isEmpty()?new THREE.Vector3():b.getCenter(new THREE.Vector3()),sz=b.isEmpty()?new THREE.Vector3(100,100,100):b.getSize(new THREE.Vector3()),s2=Math.max(sz.x,sz.y,sz.z,1e-3);
  const gs=Math.pow(10,Math.ceil(Math.log10(s2*2)));grid.scale.setScalar(gs/400);axes.scale.setScalar(Math.max(s2*.25,1)/30);SCN=s2;controls.maxDistance=s2*20;controls.minDistance=s2*1e-6;
@@ -1297,7 +1330,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'cone':return add('Cone',{r1:10,r2:0,height:20});
  case 'torus':return add('Torus',{R:15,r:4});
  case 'sketch':{const d=selOf('dxf')[0];if(d)return add('Sketch',{prof:'dxf',dxf:d.id,loop:-1,px:d.p.px,py:d.p.py,pz:d.p.pz,rx:d.p.rx,ry:d.p.ry,rz:d.p.rz});return add('Sketch',{prof:'rect',a:20,b:10})}
- case 'pad':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=selOf('solid')[0];return add('Pad',{sketch:s.id,length:10,base:b?b.id:''},null,[s.id,...(b?[b.id]:[])])}
+ case 'pushpull':return ppToggle();
+ case 'pad':{if(padOrPull())return;const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=selOf('solid')[0];return add('Pad',{sketch:s.id,length:10,base:b?b.id:''},null,[s.id,...(b?[b.id]:[])])}
  case 'pocket':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=need(selOf('solid')[0]||last('solid',doc.objects.indexOf(s)+1)||last('solid'),'Pocket necesita un sólido base');return add('Pocket',{base:b.id,sketch:s.id,depth:5},null,[s.id,b.id])}
  case 'rev':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch (con el perfil del lado positivo del eje)');return add('Revolution',{sketch:s.id,angle:360},null,[s.id])}
  case 'fuse':case 'cut':case 'common':{let s=selOf('solid');if(s.length<2){const l=doc.objects.filter(o=>kindOf(o)==='solid'&&o.vis&&!RT[o.id]?.error);s=l.slice(-2)}need(s.length>=2,'Seleccioná dos sólidos');return add('Boolean',{op:k,a:s[0].id,b:s[1].id},null,[s[0].id,s[1].id])}
@@ -2220,11 +2254,11 @@ const TB=[['Archivo',[['open','Abrir','<path d="M3 7h6l2 2h10v10H3z"/>'],['conv'
  ['Copias',[['polar','Polar','<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><rect x="10" y="2" width="4" height="4"/><rect x="18" y="10" width="4" height="4"/><rect x="10" y="18" width="4" height="4"/><rect x="2" y="10" width="4" height="4"/>'],['array','Matriz','<rect x="3" y="9" width="5" height="6"/><rect x="10" y="9" width="5" height="6"/><rect x="17" y="9" width="4" height="6"/>'],['mirror','Simetría','<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>']]],
  ['Editar',[['undo','Deshacer','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'],['redo','Rehacer','<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'],['del','Borrar','<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'],['xmove','Mover','<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'],['xcopy','Copiar','<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'],['xrot','Girar','<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/>'],['xscale','Escalar','<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>'],['xbox','Caja de transformación','<rect x="5" y="5" width="14" height="14" stroke-dasharray="3 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>'],['xpaste','Pegar','<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>']]]];
 const ICON={};for(const [,bs] of TB)for(const [k,l,ic] of bs)ICON[k]=ic;
-const IC2={joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
+const IC2={pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
 const MENU=[
  {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
  {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
- {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
+ {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Editar con el mouse',[['pushpull','Empujar / Tirar','Arrastrá una cara: alto, largo, ancho o radio · o levantá un contorno','Q'],['xscale','Escalar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
  {k:'herr',l:'Herramientas',ic:'tool',g:[['Consultar',[['search','Buscar','Textos, bloques y capas','Ctrl+F'],['measure','Medir','Distancia entre dos puntos','M'],['mclear','Borrar medidas','Quita las medidas del visor']]],['Datos',[['lib','Biblioteca','Bloques y piezas reutilizables'],['params','Parámetros','Valores para usar en expresiones'],['bom','Lista de materiales','Cantidades, volumen y masa'],['cnc','CNC','G-code de contorneado']]]]},
  {k:'editar',l:'Editar',ic:'edit',g:[['Transformar',[['xmove','Mover','Punto base y destino · o arrastrá lo seleccionado','D'],['xcopy','Copiar','Varias copias seguidas · o Alt al arrastrar','C'],['xrot','Girar','Centro y ángulo · Shift de a 15°','G'],['xscale','Escalar / ampliar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Portapapeles',[['xclip','Copiar al portapapeles','Lo seleccionado','Ctrl+C'],['xpaste','Pegar','Donde toques','Ctrl+V']]],['Edición',[['undo','Deshacer','Vuelve un paso atrás','Ctrl+Z'],['redo','Rehacer','Vuelve a aplicar','Ctrl+Y'],['del','Borrar','Lo seleccionado','Supr']]]]},
@@ -2522,7 +2556,7 @@ function xfPaste(){if(!CLIP)return say('El portapapeles de WebCAD está vacío: 
 function hitSel(e){const {ray}=rayAt(e),h=ray.intersectObjects(pickables(),false).find(h=>h.object.userData.id&&sel.includes(h.object.userData.id)&&!isLocked(byId(h.object.userData.id)));return h?h.object.userData.id:null}
 function xfDragCancel(){const D=XDRAG;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(D&&D.on){xfShow(D.A,null);say('Movimiento cancelado')}}
 if(THREE){
- window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||measuring||!sel.length)return;
+ window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||PP||measuring||!sel.length)return;
   const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(ids.length!==sel.length||!hitSel(e))return; // un plano importado se mueve con el comando Mover, no arrastrando
   const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
  window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
@@ -2933,7 +2967,7 @@ function solidDialog(){const L=sel.map(byId).filter(o=>o&&o.type==='Linea');if(!
 let GS=null,GKEY='';
 function gripSvg(){if(GS&&GS.isConnected)return GS;GS=document.createElementNS('http://www.w3.org/2000/svg','svg');GS.setAttribute('class','xbox');GS.id='grips';GS.setAttribute('aria-label','Pinzamientos');cv.appendChild(GS);
  GS.addEventListener('pointerdown',gripDown);return GS}
-function gripList(){if(!THREE||DRAW||XF||XDRAG||XBOX||measuring)return [];const L=[];
+function gripList(){if(!THREE||DRAW||XF||XDRAG||PP||XBOX||measuring)return [];const L=[];
  for(const id of sel){const o=byId(id);if(!o||o.type!=='Linea'||!o.vis||isLocked(o))continue;const P=linePath(id);if(!P)continue;P.pts.forEach((q,i)=>L.push({id,i,p:[q[0],q[1]],z:P.z}))}return L.length>400?[]:L}
 function gripUpd(){if(GRIP)return gripDraw();const L=gripList(),s=gripSvg();if(!L.length){if(GKEY){s.innerHTML='';GKEY=''}s.hidden=true;return}
  const r=canvas.getBoundingClientRect(),V=new THREE.Vector3(),Q=L.map(g=>toScr(V.set(g.p[0],g.p[1],g.z),r)),key=Q.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(';')+'|'+L.map(g=>g.id).join();
@@ -2963,6 +2997,97 @@ document.addEventListener('keydown',e=>{if(DRAW||XF||XDRAG||GRIP||SK.o||$('modal
 
 App.unir=ids=>joinLines(ids||sel);App.solidificar=(ids,h)=>solidify(ids||sel,h);
 App._iman={scr:(x,y,z=0)=>toScr(new THREE.Vector3(x,y,z),canvas.getBoundingClientRect()),magnet,joinAfter,joinOffer,touching,grips:gripList,chains:ids=>C.joinChains(ids.map(linePath),JTOL)};
+/* ======= Empujar / Tirar (Q), como SketchUp y Fusion 360 =======
+   Con el modo activo, la cara bajo el mouse se ilumina. Arrastrarla (o clic, mover y clic) cambia la medida que la controla:
+   alto, largo, ancho, radio, longitud del Pad o un lado del contorno de un Volumen. Se puede escribir la medida exacta y Enter.
+   Adentro de una línea cerrada, tirar crea un sólido (Volumen) unido a la línea. Esc cancela; Esc o Q de nuevo salen del modo. */
+let PPH=null;
+function ppStart(){if(PP)return;if(DRAW)drawFinish(false);if(XF)xfEnd&&xfEnd(false);PP={drag:null,hov:null};const b=$('bPP');if(b)b.classList.add('on');canvas.style.cursor='crosshair';
+ say('Empujar / Tirar: arrastrá una cara para cambiar su medida, o tirá desde adentro de una línea cerrada. Podés escribir la medida y Enter. Esc o Q para salir')}
+function ppStop(){if(!PP)return;if(PP.drag)ppCancel();PP=null;ppHL(null);const b=$('bPP');if(b)b.classList.remove('on');canvas.style.cursor='';$('dtip').hidden=true;controls.enabled=true}
+function ppToggle(){PP?ppStop():ppStart()}
+const r3v=v=>Math.round(v*1000)/1000;
+// cara o contorno bajo el mouse
+function ppHit(e){const {ray}=rayAt(e),hs=ray.intersectObjects(pickables(),false);
+ for(const h of hs){const id=h.object.userData&&h.object.userData.id,o=id&&byId(id);if(!o||!h.face||isLocked(o)||TYPES[o.type].kind!=='solid')continue;
+  const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);return {id,o,n:[n.x,n.y,n.z],p:[h.point.x,h.point.y,h.point.z]}}
+ // adentro de una línea cerrada: tirar crea un sólido
+ for(const o of doc.objects){if(o.type!=='Linea'||!o.vis||isLocked(o))continue;const P=linePath(o.id);if(!P||!P.closed&&!(P.pts.length>3&&Math.hypot(P.pts[0][0]-P.pts[P.pts.length-1][0],P.pts[0][1]-P.pts[P.pts.length-1][1])<=JTOL))continue;
+  const q=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-P.z),q))continue;if(ppInside(P.pts,q.x,q.y))return {id:o.id,o,n:[0,0,1],p:[q.x,q.y,P.z],line:true}}
+ return null}
+function ppInside(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// qué cambia esa cara
+function ppPlanFor(H){if(H.line)return {label:'Altura',line:true,f:d=>({h:d})};const o=H.o,r=RT[o.id];if(!r||!r.rp)return null;const p=r.rp,ex={};
+ if(o.type==='Volumen'){const P=linePath(p.lin);if(!P)return null;ex.pts=P.pts;ex.z=P.z}
+ if(o.type==='Pad'){try{const s=sketchOf(RT[p.sketch]),e=s.M.elements;ex.skN=[e[8],e[9],e[10]];ex.skO=[e[12],e[13],e[14]]}catch{return null}}
+ const pl=C.ppPlan(o.type,p,H.n,H.p,ex);if(!pl)return null;
+ // claves que son fórmulas no se tocan
+ const keys=Object.keys(pl.f(1)).filter(k=>!k.startsWith('_')),fx=keys.filter(k=>typeof o.p[k]==='string'&&o.p[k].startsWith('='));if(fx.length)return {err:`${o.label}: ${fx.join(', ')} ${fx.length>1?'son fórmulas':'es una fórmula'}; cambiala en Propiedades`};
+ return pl}
+// resaltado de la cara (todas las caras coplanares del sólido) o del contorno
+function ppHL(H){if(PPH){scene.remove(PPH);dispose(PPH);PPH=null}if(!H||!THREE)return;const P=[];
+ if(H.line){const L=linePath(H.id);let t=[];try{t=THREE.ShapeUtils.triangulateShape(L.pts.map(q=>new THREE.Vector2(q[0],q[1])),[])}catch{}for(const tr of t)for(const k of tr)P.push(L.pts[k][0],L.pts[k][1],L.z+.5)}
+ else{const r=RT[H.id];if(!r||!r.polys)return;const n=H.n,c=n[0]*H.p[0]+n[1]*H.p[1]+n[2]*H.p[2],b=C.bbox(r.polys),tol=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*1e-5);
+  for(const p of r.polys){if(p.n[0]*n[0]+p.n[1]*n[1]+p.n[2]*n[2]<.999)continue;const a=p.v[0];if(Math.abs(n[0]*a[0]+n[1]*a[1]+n[2]*a[2]-c)>tol)continue;for(let i=1;i<p.v.length-1;i++)P.push(...a,...p.v[i],...p.v[i+1])}}
+ if(!P.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+ PPH=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));PPH.renderOrder=5;PPH.userData.nopick=true;scene.add(PPH)}
+// distancia a lo largo de la normal: punto más cercano entre el rayo del mouse y la recta de la normal; de frente, por el movimiento vertical
+function ppDist(D,e){const {ray}=rayAt(e),O=ray.ray.origin,v=ray.ray.direction,n=new THREE.Vector3(...D.n),P0=new THREE.Vector3(...D.p),w0=P0.clone().sub(O),b=n.dot(v),den=1-b*b;
+ const r=canvas.getBoundingClientRect(),dc=camera.position.distanceTo(P0),wpp=camera.isOrthographicCamera?(camera.top-camera.bottom)/(camera.zoom||1)/r.height:2*dc*Math.tan((camera.fov||40)*Math.PI/360)/r.height;
+ let d=den<.03?(D.y0-e.clientY)*wpp:(b*v.dot(w0)-n.dot(w0))/den;const st=Math.pow(10,Math.floor(Math.log10(Math.max(wpp*2,1e-3))));return {d:Math.round(d/st)*st,wpp}}
+// vista previa: aplica sin guardar en deshacer; al confirmar se restaura y se aplica dentro de mut (un solo paso de deshacer)
+function ppSet(D,d,commit){const ch=D.plan.f(d),line=D.o.type==='Volumen'?byId(RT[D.o.id].rp.lin):null;
+ const apply=()=>{for(const [k,v] of Object.entries(ch)){if(k==='_pts'&&line)line.p.pts=ptsStr(v);else if(k==='_z'&&line)line.p.z=r3v(v);else D.o.p[k]=typeof v==='number'?r3v(v):v}};
+ ppRestore(D);if(commit){mut(apply)}else{apply();recompute()}}
+function ppSave(D){const line=D.o.type==='Volumen'&&RT[D.o.id]?byId(RT[D.o.id].rp.lin):null;D.orig={p:{...D.o.p},lp:line?{...line.p}:null,line}}
+function ppRestore(D){if(!D.orig)return;Object.assign(D.o.p,D.orig.p);if(D.orig.line)Object.assign(D.orig.line.p,D.orig.lp)}
+function ppCancel(){const D=PP&&PP.drag;if(!D)return;PP.drag=null;if(!D.line){ppRestore(D);recompute()}else ppLineGhost(null);controls.enabled=true;$('dtip').hidden=true;say('Cambio cancelado')}
+function ppTip(D,e){const tp=$('dtip'),r=canvas.getBoundingClientRect();tp.textContent=`${D.plan.label}: ${D.typed?D.typed+' (Enter)':fmt(D.base+D.d,D.base+D.d<10?1:0)+' mm'} · ${D.d>=0?'+':''}${fmt(D.d,Math.abs(D.d)<10?1:0)}`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
+function ppBase(D){if(D.line)return 0;const ch=D.plan.f(0),k=Object.keys(ch).find(k=>!k.startsWith('_')&&!/^p[xyz]$/.test(k));return k?+ch[k]:0}
+// contorno que se levanta: un sólido fantasma hasta confirmar
+function ppLineGhost(D){if(PPH&&!D){ppHL(null)}if(!D)return;const L=linePath(D.id);if(!L)return;const h=D.d;if(PPH){scene.remove(PPH);dispose(PPH);PPH=null}if(Math.abs(h)<1e-6)return;
+ const pr=[];let t=[];try{t=THREE.ShapeUtils.triangulateShape(L.pts.map(q=>new THREE.Vector2(q[0],q[1])),[])}catch{}for(const z of [L.z,L.z+h])for(const tr of t)for(const k of tr)pr.push(L.pts[k][0],L.pts[k][1],z);
+ for(let i=0;i<L.pts.length;i++){const a=L.pts[i],b=L.pts[(i+1)%L.pts.length];pr.push(a[0],a[1],L.z,b[0],b[1],L.z,b[0],b[1],L.z+h,a[0],a[1],L.z,b[0],b[1],L.z+h,a[0],a[1],L.z+h)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pr,3));PPH=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));PPH.userData.nopick=true;scene.add(PPH)}
+function ppCommit(D,d){PP.drag=null;PP.hk='';controls.enabled=true;$('dtip').hidden=true;if(!isFinite(d)||Math.abs(d)<1e-9){if(!D.line){ppRestore(D);recompute()}else ppLineGhost(null);return say('Sin cambios')}
+ if(D.line){ppLineGhost(null);const L=byId(D.id),T=TYPES.Volumen,p={};for(const x of T.P)p[x.k]=x.d;Object.assign(p,{lin:D.id,h:r3v(Math.abs(d)),pz:d<0?r3v(d):0,layer:L.p.layer||'0'});
+  mut(()=>{const o={id:uniq('Volumen'),type:'Volumen',label:uniq('Volumen'),vis:true,p};doc.objects.push(o);L.vis=false;sel=[o.id]});say(`Sólido de ${fmt(Math.abs(d),0)} mm creado desde la línea (queda unido: si movés sus vértices, se actualiza)`);return}
+ ppSet(D,d,true);say(`${D.plan.label}: ${fmt(D.base+d,D.base+d<10?1:0)} mm (${d>=0?'+':''}${fmt(d,Math.abs(d)<10?1:0)})`)}
+let ppRaf=0,ppEv=null;
+function ppMove(e){if(!PP)return;const D=PP.drag;
+ if(!D){if(e.buttons)return;ppEv=e;if(ppRaf)return;ppRaf=requestAnimationFrame(()=>{ppRaf=0;if(!PP||PP.drag)return;const H=ppHit(ppEv);const k=H?H.id+'|'+H.n.map(v=>v.toFixed(3)).join()+(H.line?'L':''):'';if(k!==PP.hk){PP.hk=k;PP.hov=H;ppHL(H)}canvas.style.cursor=H?'pointer':'crosshair'});return}
+ if(D.typed)return;const r=ppDist(D,e);if(!D.moved&&Math.hypot(e.clientX-D.x0,e.clientY-D.y0)>4)D.moved=true;if(!D.moved)return;if(r.d===D.d)return ppTip(D,e);D.d=r.d;ppEv=e;
+ if(ppRaf)return;ppRaf=requestAnimationFrame(()=>{ppRaf=0;const D2=PP&&PP.drag;if(!D2)return;if(D2.line)ppLineGhost(D2);else ppSet(D2,D2.d,false);ppTip(D2,ppEv)})}
+window.addEventListener('pointerdown',e=>{if(!PP||e.target!==canvas||e.button!==0||!e.isPrimary)return;const D=PP.drag;
+ if(D){e.stopPropagation();e.preventDefault();ppCommit(D,D.d);return}// segundo clic: confirma
+ const H=ppHit(e);if(!H)return;const pl=ppPlanFor(H);e.stopPropagation();e.preventDefault();
+ if(!pl)return say(H.o?`${H.o.label}: esa cara no tiene una medida directa. Usá Escalar (E) o sus Propiedades`:'');if(pl.err)return say(pl.err);
+ const D2={id:H.id,o:H.o,n:H.n,p:H.p,line:!!H.line,plan:pl,d:0,typed:'',x0:e.clientX,y0:e.clientY,moved:false,down:true};D2.base=ppBase(D2);if(!D2.line)ppSave(D2);PP.drag=D2;controls.enabled=false;ppHL(null);
+ if(D2.line)say('Tirá hacia arriba para levantar el contorno · escribí la altura y Enter');ppTip(D2,e)},true);
+window.addEventListener('pointermove',ppMove,true);
+window.addEventListener('pointerup',e=>{const D=PP&&PP.drag;if(!D||!D.down)return;D.down=false;e.stopPropagation();if(D.moved)ppCommit(D,D.d);else say(`${D.plan.label}: mové el mouse y hacé clic, o escribí la medida y Enter`)},true);
+document.addEventListener('keydown',e=>{if(!PP)return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;const D=PP.drag,k=e.key;
+ if(k==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(D)ppCancel();else{ppStop();say('Empujar / Tirar desactivado')}return}
+ if(!D){if(String(k).toLowerCase()==='q'&&!(e.ctrlKey||e.metaKey||e.altKey)){e.preventDefault();e.stopImmediatePropagation();ppStop();say('Empujar / Tirar desactivado')}return}
+ if(/^[0-9.,\-]$/.test(k)){e.preventDefault();e.stopImmediatePropagation();D.typed+=k===','?'.':k;ppTip(D,{clientX:D.x0,clientY:D.y0});return}
+ if(k==='Backspace'){e.preventDefault();e.stopImmediatePropagation();D.typed=D.typed.slice(0,-1);ppTip(D,{clientX:D.x0,clientY:D.y0});return}
+ if(k==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(D.typed){const v=parseFloat(D.typed);if(!isFinite(v))return say('Medida inválida');
+   // se escribe la medida final (alto 30) en caras con medida; en un contorno, la altura del sólido
+   ppCommit(D,D.line?v:v-D.base)}else ppCommit(D,D.d)}},true);
+document.addEventListener('keydown',e=>{if(PP||DRAW||XF||XDRAG||GRIP||SK.o||$('modal').classList.contains('on'))return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;
+ if(String(e.key).toLowerCase()==='q'&&!(e.ctrlKey||e.metaKey||e.altKey)){e.preventDefault();ppStart()}});
+// Pad sin sketch, con un sólido o una línea cerrada seleccionados: es Empujar / Tirar
+function padOrPull(){const sk=selOf('sketch')[0];if(sk)return false;const s=sel.map(byId).filter(Boolean);if(!s.length)return false;
+ if(s.some(o=>TYPES[o.type].kind==='solid'||o.type==='Linea')){ppStart();say('Pad necesita un Sketch; para cambiar la altura de esta pieza usá Empujar / Tirar: arrastrá su cara de arriba (o escribí la medida y Enter)');return true}return false}
+
+App.empujar=(id,cara,d)=>{// cara: 'arriba','abajo','x+','x-','y+','y-' en el mundo; para pruebas y la consola
+ const o=byId(id),r=RT[id];if(!o||!r)throw new Error('No existe '+id);const N={arriba:[0,0,1],abajo:[0,0,-1],'x+':[1,0,0],'x-':[-1,0,0],'y+':[0,1,0],'y-':[0,-1,0]}[cara];if(!N)throw new Error('Cara: arriba, abajo, x+, x-, y+ o y-');
+ if(o.type==='Linea'){const D={id,line:true,plan:{label:'Altura'},d},keep=PP;PP=keep||{drag:null};PP.drag=D;ppCommit(D,d);if(!keep)PP=null;return sel[0]}
+ let b=C.bbox(r.polys);if(o.type==='Volumen'&&r.rp&&!(+r.rp.rx||+r.rp.ry||+r.rp.rz)){const P=linePath(r.rp.lin),X=P.pts.map(q=>q[0]+(+r.rp.px||0)),Y=P.pts.map(q=>q[1]+(+r.rp.py||0)),z=P.z+(+r.rp.pz||0);b=[Math.min(...X),Math.min(...Y),z,Math.max(...X),Math.max(...Y),z+(+r.rp.h)]}// sin depender de la malla
+ const c=[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2],h=N.map((v,i)=>v>0?b[i+3]:v<0?b[i]:c[i]);const H={id,o,n:N,p:h},pl=ppPlanFor(H);if(!pl||pl.err)throw new Error(pl?pl.err:'Esa cara no tiene una medida directa');
+ const D={...H,plan:pl,d:0,typed:''};D.base=ppBase(D);ppSave(D);const keep=PP;PP=keep||{drag:null};PP.drag=D;ppCommit(D,d);if(!keep)PP=null;return id};
+App.accion=k=>act(k);// ejecuta un comando del menú por su clave, como un clic
+App._pp={resaltado:()=>PPH?PPH.geometry.attributes.position.count:0,mirar:id=>look3D([id]),start:ppStart,stop:ppStop,activo:()=>!!PP,inside:ppInside};
 /* ======= arranque ======= */
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();

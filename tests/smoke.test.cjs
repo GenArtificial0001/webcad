@@ -237,6 +237,17 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const ab=A.add('Linea',{pts:'0,0; 500,0; 500,400'},'Abierta');eq(A.solidificar([ab],10),[],'abierta no se solidifica');
   A.select(made[0]);frames(2);A._iman.grips();A._iman.magnet([made[0]],new Set([made[0]]),{b:[0,0],a:0,s:1,d:[5,5]});A._iman.joinAfter({ids:[made[0]]},null,false,[made[0]]);
   for(const k of ['joinl','solidify'])fire('#tb:click',tb(k));frames(2)});
+ await run('empujar / tirar',()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const bx=A.add('Box',{length:100,width:60,height:40,px:5000,py:5000},'Caja Q');frames(2);
+  A.empujar(bx,'arriba',25);eq(A.get(bx).p.height,65,'caja más alta');A.undo();eq(A.get(bx).p.height,40,'deshacer en un paso');A.redo();
+  A.empujar(bx,'x-',10);eq([A.get(bx).p.length,A.get(bx).p.px],[110,4990],'cara −X');
+  const ln=A.add('Linea',{pts:'8000,0; 10000,0; 10000,1000; 8000,1000',closed:true},'Contorno Q');const vo=A.add('Volumen',{lin:ln,h:500},'Vol Q');frames(2);
+  A.empujar(vo,'arriba',100);eq(A.get(vo).p.h,600,'volumen más alto');A.empujar(vo,'x+',300);eq(A.get(ln).p.pts,'8000,0; 10300,0; 10300,1000; 8000,1000','lado del volumen corrido');
+  const c2=A.add('Linea',{pts:'12000,0; 13000,0; 13000,500; 12000,500',closed:true},'Para levantar');const v2=A.empujar(c2,'arriba',250);eq([A.get(v2).type,A.get(v2).p.h,A.get(v2).p.lin],['Volumen',250,c2],'contorno levantado');
+  let err='';const bo=A.add('Sphere',{radius:5,px:-9000},'Bola Q');try{A.empujar(bo,'arriba',2)}catch(e){err=e.message}eq(A.get(bo).p.radius,7,'esfera: radio');
+  A._sel([vo]);A.accion('pad');eq(A._pp.activo(),true,'Pad sobre un sólido sin sketch entra a Empujar / Tirar');A._pp.stop();eq(A._pp.activo(),false,'sale del modo');
+  A.accion('pushpull');eq(A._pp.activo(),true,'el comando activa el modo');A.accion('pushpull');eq(A._pp.activo(),false,'y lo alterna');
+  eq(A._pp.inside([[0,0],[10,0],[10,10],[0,10]],5,5),true,'adentro');eq(A._pp.inside([[0,0],[10,0],[10,10],[0,10]],15,5),false,'afuera');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

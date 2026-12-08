@@ -65,7 +65,7 @@ function solidDialog(){const L=sel.map(byId).filter(o=>o&&o.type==='Linea');if(!
 let GS=null,GKEY='';
 function gripSvg(){if(GS&&GS.isConnected)return GS;GS=document.createElementNS('http://www.w3.org/2000/svg','svg');GS.setAttribute('class','xbox');GS.id='grips';GS.setAttribute('aria-label','Pinzamientos');cv.appendChild(GS);
  GS.addEventListener('pointerdown',gripDown);return GS}
-function gripList(){if(!THREE||DRAW||XF||XDRAG||XBOX||measuring)return [];const L=[];
+function gripList(){if(!THREE||DRAW||XF||XDRAG||PP||XBOX||measuring)return [];const L=[];
  for(const id of sel){const o=byId(id);if(!o||o.type!=='Linea'||!o.vis||isLocked(o))continue;const P=linePath(id);if(!P)continue;P.pts.forEach((q,i)=>L.push({id,i,p:[q[0],q[1]],z:P.z}))}return L.length>400?[]:L}
 function gripUpd(){if(GRIP)return gripDraw();const L=gripList(),s=gripSvg();if(!L.length){if(GKEY){s.innerHTML='';GKEY=''}s.hidden=true;return}
  const r=canvas.getBoundingClientRect(),V=new THREE.Vector3(),Q=L.map(g=>toScr(V.set(g.p[0],g.p[1],g.z),r)),key=Q.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(';')+'|'+L.map(g=>g.id).join();

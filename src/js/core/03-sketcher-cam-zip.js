@@ -160,5 +160,38 @@ function joinChains(L,tol=.5){const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=t
   const n=P.length,keep=P.filter((q,k)=>{if(!closed&&(k===0||k===n-1))return true;const A=P[(k-1+n)%n],B=P[(k+1)%n],cr=(q[0]-A[0])*(B[1]-q[1])-(q[1]-A[1])*(B[0]-q[0]),ln=Math.hypot(q[0]-A[0],q[1]-A[1])*Math.hypot(B[0]-q[0],B[1]-q[1]);return !(ln>0&&Math.abs(cr)<=1e-6*ln&&((q[0]-A[0])*(B[0]-q[0])+(q[1]-A[1])*(B[1]-q[1]))>0)});
   out.push({pts:keep.length>=2?keep:P,closed,z,src})}
  return out}
-G.Core={joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* ===== Empujar / Tirar (como SketchUp y Fusion 360): qué medida cambia al arrastrar una cara =====
+   t: tipo · p: propiedades resueltas (números) · n: normal de la cara en el mundo · h: punto tocado en el mundo
+   ex: datos extra (Volumen: {pts, z} de su línea; Pad: {skN, skO} normal y origen del sketch)
+   Devuelve {label, f(d)} donde f da las propiedades nuevas para una cara movida d mm hacia afuera (negativo = hacia adentro);
+   las claves _pts y _z son de la línea del Volumen. null si esa cara no tiene una medida directa. */
+function rotZYX(rx,ry,rz){const D=Math.PI/180,[a,b,c]=[(+rx||0)*D,(+ry||0)*D,(+rz||0)*D],cx=Math.cos(a),sx=Math.sin(a),cy=Math.cos(b),sy=Math.sin(b),cz=Math.cos(c),sz=Math.sin(c);
+ // Rz·Ry·Rx (orden 'ZYX' de three.js), por filas
+ return [[cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx],[sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx],[-sy,cy*sx,cy*cx]]}
+function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.py||0,+p.pz||0],tr=v=>[0,1,2].map(i=>R[0][i]*v[0]+R[1][i]*v[1]+R[2][i]*v[2]);
+ const nl=tr(n),hl=tr([h[0]-pos[0],h[1]-pos[1],h[2]-pos[2]]),ax=[0,1,2].reduce((m,i)=>Math.abs(nl[i])>Math.abs(nl[m])?i:m,0),sg=Math.sign(nl[ax])||1,dirW=[R[0][ax],R[1][ax],R[2][ax]],r3=v=>Math.round(v*1e6)/1e6;
+ const aligned=Math.abs(nl[ax])>.995;
+ const face=(k,label)=>!aligned||!k?null:{label,f:d=>{const o={[k]:r3((+p[k]||0)+d)};if(sg<0){o.px=r3(pos[0]-dirW[0]*d);o.py=r3(pos[1]-dirW[1]*d);o.pz=r3(pos[2]-dirW[2]*d)}return o}};
+ const L3=['Largo','Ancho','Alto'];
+ switch(t){
+  case 'Box':return face(['length','width','height'][ax],L3[ax]);
+  case 'Equipo':return face(['w','d','h'][ax],L3[ax]);
+  case 'Cylinder':return ax===2&&aligned?face('height','Altura'):Math.abs(nl[2])<.2?{label:'Radio',f:d=>({radius:r3(+p.radius+d)})}:null;
+  case 'Cone':return ax===2&&aligned?face('height','Altura'):{label:'Radios',f:d=>Object.assign({r1:r3(+p.r1+d)},+p.r2>0?{r2:r3(+p.r2+d)}:{})};
+  case 'Sphere':return {label:'Radio',f:d=>({radius:r3(+p.radius+d)})};
+  case 'Ellipsoid':{const k=['a','b','c'][ax];return {label:'Radio en '+'XYZ'[ax],f:d=>({[k]:r3((+p[k]||0)+d)})}}
+  case 'Wall':return n[2]>.995?{label:'Altura',f:d=>({h:r3(+p.h+d)})}:null;
+  case 'Volumen':{if(ax===2&&aligned)return sg>0?{label:'Altura',f:d=>({h:r3(+p.h+d)})}:{label:'Altura',f:d=>({h:r3(+p.h+d),_z:r3((+ex.z||0)-d)})};
+   const P=(ex.pts||[]).map(q=>[q[0],q[1]]);if(P.length>3&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<1e-6)P.pop();const N=Math.hypot(nl[0],nl[1]);if(P.length<3||N<.99)return null;
+   const N2=[nl[0]/N,nl[1]/N],sz=Math.max(...P.map(q=>Math.hypot(q[0]-P[0][0],q[1]-P[0][1])),1),tol=Math.max(.5,sz*.002);let best=null;
+   for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-9)continue;const u=[(b[0]-a[0])/L,(b[1]-a[1])/L],m=[u[1],-u[0]];
+    if(Math.abs(m[0]*N2[0]+m[1]*N2[1])<.995)continue;const off=Math.abs((hl[0]-a[0])*m[0]+(hl[1]-a[1])*m[1]),along=(hl[0]-a[0])*u[0]+(hl[1]-a[1])*u[1];
+    if(off<=tol&&along>=-tol&&along<=L+tol&&(!best||off<best.off))best={i,off}}
+   if(!best)return null;const n0=P.length,i=best.i,j=(i+1)%n0,A=P[i],B=P[j],pv=P[(i-1+n0)%n0],nx=P[(j+1)%n0];
+   const slide=(V,from,d)=>{const L=Math.hypot(V[0]-from[0],V[1]-from[1]),u=L?[(V[0]-from[0])/L,(V[1]-from[1])/L]:N2,k=u[0]*N2[0]+u[1]*N2[1];return Math.abs(k)>.2?[r3(V[0]+u[0]*d/k),r3(V[1]+u[1]*d/k)]:[r3(V[0]+N2[0]*d),r3(V[1]+N2[1]*d)]};
+   return {label:'Lado',f:d=>{const Q=P.map(q=>q.slice());Q[i]=slide(A,pv,d);Q[j]=slide(B,nx,d);return {_pts:Q}}}}
+  case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
+   const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
+ return null}
+G.Core={ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
