@@ -154,6 +154,9 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   // corregir comparando reemplaza el modelo anterior
   const n0=A.list().length,made2=F.reemplazar({comandos:[{accion:'crear',ref:'c',tipo:'Cylinder',etiqueta:'Cuerpo',props:{radius:45,height:300}}]});
   eq(made2.length,1,'modelo corregido');eq(A.list().length,n0-7+1,'el modelo anterior se reemplazó');eq(F.piezas(),made2,'piezas actuales');
+  // respuestas al estilo de ChatGPT o Gemini: bloque de código, texto alrededor, coma de más, tipos en español, props como "properties", referencias sin @
+  const P=A._ia.parse('Acá tenés el modelo:\n```json\n{"comandos":[{"accion":"create","ref":"base","type":"cilindro","properties":{"radius":"30","height":"80","color":"#ffffff"}},{"tipo":"Esfera","ref":"bola","props":{"radius":15,"pz":80}},{"accion":"crear","tipo":"Booleana","props":{"op":"fuse","a":"base","b":"@bola"}},],}\n```\nEspero que sirva.');
+  const m3=F.aplicar(P);eq(m3.length,3,'respuesta de otra IA aplicada');eq(A.get(m3[0]).type,'Cylinder','tipo en español');eq(A.get(m3[0]).p.radius,30,'número escrito como texto');eq(A.get(m3[2]).p.a,m3[0],'referencia sin @');eq(A.get(m3[2]).p.b,m3[1],'referencia con @');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
