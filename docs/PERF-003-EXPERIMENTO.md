@@ -1,0 +1,5 @@
+# Experimento PERF-003 (no producción)
+
+Base de laboratorio: 53260e1f0659080625e4a8db12514aa0fd0eb695, PR #8. Este experimento no modifica el motor, ni integra dependencia de producción, ni sustituye las pruebas existentes. Objetivo: ejecutar las dos matrices de cristales con todos sus polígonos y copias a resolución original, mediante Manifold 3.5.5 WebAssembly, preservando el volumen, los límites y los canales de normales. Usa datos float32 de Mesh; comprobar tolerancia de 0,005 mm y volumen. Registrar CPU, tiempo, RSS, cantidad de triángulos y bytes compactos. El entorno local no resuelve npm; el experimento corre en GitHub Actions. 
+
+Si falla por topología o dependencia, documentar y no integrar. Si pasa, el próximo problema es transferencia compacta de geometría y render, edición, exportación y prueba completa del frasco. No implica haber importado el frasco todavía. Ver documentación oficial: https://manifoldcad.org/docs/jsapi/documents/Using_Manifold.html y https://manifoldcad.org/docs/jsapi/classes/manifold.Manifold.html.
