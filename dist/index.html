@@ -53,7 +53,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-row:1/3;grid-column:3;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v31</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v32</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -558,7 +558,25 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
  // R = Rz·Ry·Rx (como la ubicación de WebCAD); se usa transpuesta para pasar al sistema local
  return [cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx, sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx, -sy,cy*sx,cy*cx]}
-function orgElems(E){const out=[];for(const e of (Array.isArray(E)?E:[]).slice(0,200)){const t=String(e.t||e.tipo||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),num=v=>+v||0,v3=v=>Array.isArray(v)?[num(v[0]),num(v[1]),num(v[2])]:[0,0,0],sub=!!(e.resta||e.restar);
+/* Plantilla anatómica de mano a partir de los 21 puntos estándar (orden de MediaPipe / MANO):
+   0 muñeca · pulgar 1 CMC, 2 MCP, 3 IP, 4 punta · índice 5-8 · medio 9-12 · anular 13-16 · meñique 17-20 (nudillo, PIP, DIP, punta).
+   La IA (o un detector) da la pose; las proporciones anatómicas salen de acá, como hace HaMeR con MANO. */
+function orgHand(e){const P=(e.p||e.puntos||[]).map(q=>Array.isArray(q)?[+q[0]||0,+q[1]||0,+q[2]||0]:null);if(P.length!==21||P.some(q=>!q))throw new Error('La mano necesita los 21 puntos (muñeca, pulgar 1-4 y cada dedo con nudillo, articulaciones y punta)');
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],len=a=>Math.hypot(a[0],a[1],a[2]),nor=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l]},mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+ const s=len(sub(P[9],P[0]))||90,g=Math.max(.5,Math.min(2,+e.grosor||1)),R=k=>k*s*g,out=[],cap=(a,b,r1,r2)=>out.push({k:0,a,b,r1,r2,sub:false});
+ const u=nor(sub(P[17],P[5])),up=nor(sub(P[9],P[0]));
+ // dedos: falanges que se afinan hacia la punta; la punta queda justo en el punto marcado
+ [[5,.098],[9,.1],[13,.094],[17,.082]].forEach(([b,r0])=>{const r=[R(r0),R(r0*.92),R(r0*.85),R(r0*.78)];for(let k=0;k<3;k++){let A=P[b+k],B=P[b+k+1];if(k===2)B=add(B,nor(sub(A,B)),r[3]);cap(A,B,r[k],r[k+1])}
+  out.push({k:1,c:P[b],r:[R(r0*1.1),R(r0*1.1),R(r0*1.1)],R:null,sub:false})});
+ // pulgar: metacarpiano grueso y dos falanges
+ {const r=[R(.15),R(.125),R(.108),R(.095)];cap(P[1],P[2],r[0],r[1]);cap(P[2],P[3],r[1],r[2]);cap(P[3],add(P[4],nor(sub(P[3],P[4])),r[3]),r[2],r[3])}
+ // palma: abanico desde la muñeca a cada nudillo, unido entre nudillos; tenar e hipotenar
+ const t=R(.15);for(const b of [5,9,13,17])cap(mix(P[0],P[b],.12),P[b],t,t*.92);cap(P[5],P[9],t*.9,t*.9);cap(P[9],P[13],t*.9,t*.9);cap(P[13],P[17],t*.88,t*.85);
+ cap(P[0],mix(P[1],P[2],.3),R(.17),R(.15));cap(mix(P[0],P[1],.5),P[5],R(.14),R(.11));cap(add(P[0],u,R(.12)),P[17],R(.14),R(.11));
+ // muñeca ovalada: dos cápsulas lado a lado, más ancha que gruesa
+ const W0=add(P[0],up,-R(.5));for(const k of [-1,1])cap(add(W0,u,k*R(.07)),add(P[0],u,k*R(.1)),R(.19),R(.19));
+ return out}
+function orgElems(E){const out=[];for(const e of (Array.isArray(E)?E:[]).slice(0,200)){if(String(e.t||e.tipo||'').toLowerCase()==='mano'){out.push(...orgHand(e));continue}const t=String(e.t||e.tipo||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),num=v=>+v||0,v3=v=>Array.isArray(v)?[num(v[0]),num(v[1]),num(v[2])]:[0,0,0],sub=!!(e.resta||e.restar);
   if(t.startsWith('caps')){const a=v3(e.a),b=v3(e.b),r=Array.isArray(e.r)?e.r:[e.r,e.r2??e.r],r1=Math.max(.1,num(r[0])),r2=Math.max(.1,num(r[1]??r[0]));out.push({k:0,a,b,r1,r2,sub})}
   else if(t.startsWith('elip')){const r=v3(e.r).map(v=>Math.max(.1,v));out.push({k:1,c:v3(e.c),r,R:orgRot(e.rot),sub})}
   else if(t.startsWith('esf')||t.startsWith('sph')){out.push({k:1,c:v3(e.c),r:[1,1,1].map(()=>Math.max(.1,num(Array.isArray(e.r)?e.r[0]:e.r))),R:null,sub})}
@@ -590,7 +608,7 @@ function organic(elems,blend=6,res=72){const E=orgElems(elems);if(!E.some(e=>!e.
  for(let k=1;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j+1,k)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j,k-1)],CI[ci(i-1,j,k)],CI[ci(i,j,k)],CI[ci(i,j,k-1)],!(a<0))}
  for(let k=0;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j,k+1)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j-1,k)],CI[ci(i,j-1,k)],CI[ci(i,j,k)],CI[ci(i-1,j,k)],!(a<0))}
  if(!polys.length)throw new Error('El esqueleto no generó superficie');return polys}
-G.Core={organic,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 </script>
 
@@ -598,7 +616,7 @@ G.Core={organic,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRa
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v31';const ERRS=[];let errSeen=new Set();
+const VER='v32';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1138,7 +1156,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'loft':{let sk=selOf('sketch');if(sk.length<2)sk=doc.objects.filter(o=>kindOf(o)==='sketch'&&!RT[o.id]?.error).slice(-2);need(sk.length>=2,'Loft necesita dos Sketches (por ejemplo, uno abajo y otro más arriba)');return add('Loft',{s1:sk[0].id,s2:sk[1].id},null,[sk[0].id,sk[1].id])}
  case 'conv':if(conv.state==='ready')return say('El conversor DWG ya está listo: abrí tu archivo .dwg');if(conv.state==='error'){conv.state='none'}modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(()=>{say('Conversor DWG listo: ya podés abrir archivos de AutoCAD');modal('<h2>Conversor DWG listo</h2><p>Ya podés abrir archivos .dwg de AutoCAD.</p>',[['Abrir archivo',()=>{$('file').click()}],['Más tarde']])},e=>dwgDialog('el conversor',{},e.message));return;
  case 'save':return offer('proyecto.webcad.json',JSON.stringify({format:'webcad',version:1,objects:doc.objects,blobs:doc.blobs,tags:doc.tags||{},layers:doc.layers||null,lib:LIB.filter(it=>doc.objects.some(o=>o.type==='Lib'&&o.p.item===it.id))}),'Proyecto');
- case 'new':mut(()=>{doc.objects=[];sel=[]});return;
+ case 'new':mut(()=>{doc.objects=[];sel=[]});phReset();return;
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'edxf':return exportDXF();
@@ -1529,7 +1547,7 @@ function aiPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respue
 const PHOTO_TYPES=['Organico','Rotulo','Box','Cylinder','Cone','Sphere','Ellipsoid','Torus','Sketch','Pad','Pocket','Revolution','Boolean','Array','Polar','Mirror'];
 let PH={files:[],views:[],plan:null,made:[],shot:null,info:'',known:'',fine:false};
 const PH_VIEWS=['Sin indicar','Frente','Dorso / atrás','Costado izquierdo','Costado derecho','Arriba','Abajo','Detalle'];
-const PH_EX="[{\"t\":\"capsula\",\"a\":[2,4,-70],\"b\":[2,4,6],\"r\":[22,23]},{\"t\":\"elipsoide\",\"c\":[2,3,20],\"r\":[34,15,22]},{\"t\":\"caja\",\"c\":[2,2,64],\"s\":[80,22,84],\"r\":13},{\"t\":\"elipsoide\",\"c\":[-20,-5,36],\"r\":[19,11,27],\"rot\":[0,0,-20]},{\"t\":\"elipsoide\",\"c\":[24,-3,42],\"r\":[14,8,28]},{\"t\":\"capsula\",\"a\":[-26,0,104],\"b\":[-32.6,0,145.5],\"r\":[9.2,8.3]},{\"t\":\"capsula\",\"a\":[-32.6,0,145.5],\"b\":[-36.5,-1.5,170.2],\"r\":[8.3,7.4]},{\"t\":\"capsula\",\"a\":[-36.5,-1.5,170.2],\"b\":[-39.6,-3,189.9],\"r\":[7.4,6.5]},{\"t\":\"capsula\",\"a\":[-6,0,107],\"b\":[-6.8,0,153],\"r\":[9.4,8.5]},{\"t\":\"capsula\",\"a\":[-6.8,0,153],\"b\":[-7.3,-1.5,181],\"r\":[8.5,7.6]},{\"t\":\"capsula\",\"a\":[-7.3,-1.5,181],\"b\":[-7.7,-3,203],\"r\":[7.6,6.7]},{\"t\":\"capsula\",\"a\":[14,0,104],\"b\":[19.2,0,146.7],\"r\":[8.9,8]},{\"t\":\"capsula\",\"a\":[19.2,0,146.7],\"b\":[22.5,-1.5,173.5],\"r\":[8,7.1]},{\"t\":\"capsula\",\"a\":[22.5,-1.5,173.5],\"b\":[25.1,-3,194.3],\"r\":[7.1,6.2]},{\"t\":\"capsula\",\"a\":[32,0,96],\"b\":[41.9,0,128.5],\"r\":[8,7.1]},{\"t\":\"capsula\",\"a\":[41.9,0,128.5],\"b\":[48.1,-1.5,148.6],\"r\":[7.1,6.2]},{\"t\":\"capsula\",\"a\":[48.1,-1.5,148.6],\"b\":[53.3,-3,165.8],\"r\":[6.2,5.3]},{\"t\":\"capsula\",\"a\":[-28,-6,22],\"b\":[-50,-14,50],\"r\":[13,11]},{\"t\":\"capsula\",\"a\":[-50,-14,50],\"b\":[-68,-17,74],\"r\":[11,9.8]},{\"t\":\"capsula\",\"a\":[-68,-17,74],\"b\":[-82,-18,94],\"r\":[9.8,8.4]}]";
+const PH_EX="{\"t\":\"mano\",\"p\":[[0,0,0],[-22,-6,18],[-45,-12,45],[-64,-15,70],[-80,-16,92],[-26,0,95],[-32,-2,137],[-36,-3,162],[-39,-3,182],[-6,0,100],[-7,-2,146],[-8,-3,174],[-8,-3,196],[14,0,97],[19,-2,140],[22,-3,166],[25,-3,186],[32,0,88],[42,-2,121],[47,-3,141],[51,-3,158]]}";
 function photoPrompt(info,known,refine){const nf=refine?refine.n:PH.files.length,vl=PH.files.slice(0,nf).map((f,i)=>`Foto ${i+1}: ${PH.views[i]&&PH.views[i]!=='Sin indicar'?PH.views[i].toLowerCase():'vista sin indicar'}`).join(' · ');
  return `Sos el asistente de WebCAD, un CAD paramétrico web parecido a FreeCAD. ${refine
  ?`Te paso ${nf} foto(s) de un objeto real y, como última imagen, una captura del modelo 3D que armaste antes en WebCAD (perspectiva desde adelante, a la derecha y arriba, fondo oscuro, cada pieza con su color). Compará la captura con las fotos zona por zona —silueta, proporciones, posición de cada parte, curvas, colores y textos— y devolvé la plantilla COMPLETA corregida.`
@@ -1555,12 +1573,12 @@ REGLAS DE MEDICIÓN
 - En "textos", copiá letra por letra lo que se lee (marca, modelo, leyendas), con su tamaño y color.
 REGLAS DE CONSTRUCCIÓN (cómo funciona WebCAD)
 - Cada comando lleva "zona": WebCAD crea una capa por zona, así se pueden ocultar o bloquear por separado. Los textos van a la capa de textos automáticamente.
-- FORMAS ORGÁNICAS (manos, pies, cuerpos, frutas, formas libres): usá UN tipo Organico por cada piel continua. Su "elems" es la lista del esqueleto, que WebCAD funde en una sola superficie suave:
+- MANOS: no dibujes la mano pieza por pieza. Usá UN Organico con elems=[{"t":"mano","p":[21 puntos],"grosor":1}] y suave=6, res=90. WebCAD le pone la anatomía (palma, tenar, nudillos, dedos que se afinan, muñeca); vos solo das la POSE, como hacen los modelos de reconstrucción de manos (HaMeR con MANO). Los 21 puntos [x,y,z] van en el orden estándar de MediaPipe: 0 muñeca; pulgar 1 base (CMC), 2 nudillo (MCP), 3 articulación (IP), 4 punta; índice 5 nudillo, 6 PIP, 7 DIP, 8 punta; medio 9-12; anular 13-16; meñique 17-20, en ese mismo orden. Medí cada punto en las fotos: largo de cada falange, apertura entre dedos, flexión, de qué lado queda el pulgar. Usá "grosor" (0.8 a 1.3) si la mano es más fina o más gruesa que lo normal. Las uñas van aparte: un Ellipsoid fino de color uña sobre el dorso de cada punta. Ejemplo SOLO DE FORMATO, una mano derecha vista desde la palma (palma hacia −Y, dedos hacia +Z, pulgar hacia −X): ${PH_EX}
+- OTRAS FORMAS ORGÁNICAS (pies, cuerpos, frutas, formas libres): usá UN tipo Organico por cada piel continua. Su "elems" es la lista del esqueleto, que WebCAD funde en una sola superficie suave:
   {"t":"capsula","a":[x,y,z],"b":[x,y,z],"r":[radio en a, radio en b]} para cada hueso o segmento, de articulación a articulación;
   {"t":"elipsoide","c":[x,y,z],"r":[rx,ry,rz],"rot":[gx,gy,gz]} para masas redondeadas (palma, talón, tenar, músculos);
   {"t":"caja","c":[x,y,z],"s":[lx,ly,lz],"r":redondeo,"rot":[gx,gy,gz]} para volúmenes planos (palma, planta); {"t":"esfera","c":[x,y,z],"r":radio}.
-  Agregá "resta":true a un elemento para tallar un hueco. "suave" (mm) define cuánto se funden: 4 a 6 para manos y pies; los dedos tienen que quedar separados por más que "suave" o se pegan. "res" de 72 a 100. Las uñas van aparte, como Ellipsoid finos y de color uña, apoyados sobre la punta de cada dedo.
-  Ejemplo SOLO DE FORMATO, una mano derecha vista desde la palma (palma hacia −Y, dedos hacia +Z, pulgar hacia −X), suave=5: ${PH_EX}
+  Agregá "resta":true a un elemento para tallar un hueco. "suave" (mm) define cuánto se funden: 4 a 6 para pies y formas chicas; las partes que deben quedar separadas (dedos del pie) tienen que estar más lejos que "suave" o se pegan. "res" de 72 a 100.
 - REVOLUCIÓN para todo lo redondo visto de costado (frascos, tapas, tanques, perillas, ruedas): Sketch con plane="XZ", prof="pts", pts "u,v; …" con u = radio (≥ 0) y v = altura, empezando y terminando sobre el eje (u=0), siguiendo la silueta medida, con al menos 6 puntos en cada curva. Después Revolution con sketch="@ese_sketch", axis="v", angle=360; gira alrededor de un eje vertical que pasa por px, py del sketch. Si dos partes tienen distinto color, hacé una Revolution para cada una.
 - PRISMAS: Box (length en X, width en Y, height en Z desde su esquina mínima; px, py, pz ubican esa esquina) o Sketch plane="XY" (rect, circle, ring, poly, slot o pts; fil redondea esquinas) + Pad con length.
 - Cylinder y Cone: base centrada en px, py, pz y crecen hacia +Z (Cone: r1 abajo, r2 arriba). Sphere y Ellipsoid (a, b, c): centro en px, py, pz. rx, ry, rz giran cada pieza alrededor de su propio origen (cilindro a lo largo de X: ry=90).
@@ -1571,6 +1589,7 @@ REGLAS DE CONSTRUCCIÓN (cómo funciona WebCAD)
 ${refine?'Plantilla anterior (corregila y devolvela completa):\n'+JSON.stringify(refine.plan).slice(0,60000):''}
 Tipos disponibles (propiedad=tipo (valor por defecto)):
 ${aiTypesDoc(PHOTO_TYPES)}`}
+function phReset(){PH={files:[],views:[],plan:null,made:[],shot:null,shotURL:null,info:'',known:'',fine:PH.fine}}
 async function phLimits(){try{return SAMPLE&&SAMPLE.limits?await SAMPLE.limits():null}catch{return null}}
 async function photoDialog(){const lim=await phLimits(),img=lim&&lim.images,types=img?img.mediaTypes.join(','):'image/jpeg,image/png,image/webp',max=img?img.maxCount:4;
  modal(`<h2>De foto a 3D</h2><p class="msg">Subí una o varias fotos del mismo objeto, mejor desde distintos lados. Claude lo reconstruye con piezas de WebCAD (cubos, cilindros, revoluciones, cortes) que después podés editar, medir y exportar. Funciona mejor con formas geométricas: equipos, tanques, piezas mecánicas, muebles.</p>
@@ -1579,7 +1598,7 @@ async function photoDialog(){const lim=await phLimits(),img=lim&&lim.images,type
  <div class="props" style="padding:0"><div class="row"><label for="phd">Qué es (opcional)</label><input id="phd" placeholder="Bomba centrífuga, tablero…" value="${esc(PH.info)}"></div>
  <div class="row"><label for="phm">Una medida conocida</label><input id="phm" placeholder="Alto total 1200 mm" value="${esc(PH.known)}"></div>
  <div class="row"><label for="phx">Más preciso (tarda más)</label><input type="checkbox" id="phx" ${PH.fine?'checked':''}></div></div>
- ${PH_AIS}<div id="pho" class="msg" aria-live="polite"></div>`,[...(SAMPLE?[['Generar 3D',()=>{phRun();return false}]]:[]),['Compartir con una IA',()=>{phRead();if(!PH.files.length){phMsg('Elegí al menos una foto del objeto.');return false}phShareAI(false);return false}],['Copiar pedido',()=>{phRead();try{navigator.clipboard.writeText(photoPrompt(PH.info,PH.known)).then(()=>phMsg('Pedido copiado. Pegalo en Claude, ChatGPT o Gemini junto con las fotos y traé la respuesta con “Pegar respuesta”.'),()=>phMsg('No se pudo copiar'))}catch{phMsg('No se pudo copiar')}return false}],['Pegar respuesta',()=>{phPaste();return false}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
+ ${PH_AIS}<div id="pho" class="msg" aria-live="polite"></div>`,[...(SAMPLE?[['Generar 3D',()=>{phRun();return false}]]:[]),['Compartir con una IA',()=>{phRead();if(!PH.files.length){phMsg('Elegí al menos una foto del objeto.');return false}phShareAI(false);return false}],['Copiar pedido',()=>{phRead();try{navigator.clipboard.writeText(photoPrompt(PH.info,PH.known)).then(()=>phMsg('Pedido copiado. Pegalo en Claude, ChatGPT o Gemini junto con las fotos y traé la respuesta con “Pegar respuesta”.'),()=>phMsg('No se pudo copiar'))}catch{phMsg('No se pudo copiar')}return false}],['Pegar respuesta',()=>{phPaste();return false}],['Nuevo pedido',()=>{AICTL&&AICTL.abort();phReset();setTimeout(photoDialog,0)}],['Cerrar',()=>{AICTL&&AICTL.abort()}]]);
  $('phb').onclick=()=>$('phf').click();$('phf').onchange=e=>{PH.files=[...e.target.files].slice(0,max);PH.views=PH.files.map((f,i)=>PH.views[i]||'Sin indicar');phThumbs();if(e.target.files.length>max)$('pho').textContent=`Se usan las primeras ${max} fotos.`};phThumbs();
  if(!SAMPLE)$('pho').textContent='Funciona con Claude, ChatGPT o Gemini: “Compartir con una IA” manda las fotos y el pedido a la app que elijas; o “Copiar pedido” y adjuntá las fotos a mano. Después, “Pegar respuesta”. (Desde el link de Claude también está “Generar 3D”, que lo hace solo.)';
  else if(!img)$('pho').textContent='Esta vista no puede mandar imágenes a Claude. Usá “Compartir con una IA” o “Copiar pedido”.'}
@@ -1631,7 +1650,7 @@ async function phRefine(){if(!PH.plan||!PH.files.length)return;const lim=await p
  if(!PH.shot)PH.shot=await phShot();try{const plan=await phCall(photoPrompt(PH.info,PH.known,{n:photos.length,plan:PH.plan}),[...photos,PH.shot],'pho');phShow(plan,true)}catch(e){const el=$('pho');if(el)el.textContent=phErr(e)}}
 function phPaste(){modal(`<h2>Pegar respuesta</h2><p class="msg">Pegá la respuesta completa de Claude, ChatGPT o Gemini (puede traer texto o un bloque de código alrededor del JSON).</p><textarea id="aip" style="width:100%;min-height:200px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></textarea><div id="pho" class="msg"></div>`,
  [['Revisar',()=>{let j;try{j=aiParseLoose($('aip').value)}catch{$('pho').textContent='No encontré un JSON válido en lo que pegaste. Copiá la respuesta completa de la IA.';return false}phShow(j,PH.made.length>0);return false}],['Cerrar']])}
-Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
+Object.assign(App,{_ia:{parse:aiParseLoose,type:aiType,reset:()=>phReset()},fotoA3D:{prompt:(info,medida)=>photoPrompt(info||'',medida||''),aplicar:plan=>{const r=phApply(plan,false);return r?r.made:[]},reemplazar:plan=>{const r=phApply(plan,true);return r?r.made:[]},piezas:()=>PH.made.slice()}});
 /* ======= Biblioteca de elementos (como Parts Library / BIM Library de FreeCAD) ======= */
 let LIB=[];try{LIB=JSON.parse(localStorage.getItem('webcad-lib')||'[]')}catch{}
 function libSave(){try{localStorage.setItem('webcad-lib',JSON.stringify(LIB));return true}catch{say('La biblioteca no entra en el almacenamiento del navegador: exportala y borrá elementos que no uses');return false}}

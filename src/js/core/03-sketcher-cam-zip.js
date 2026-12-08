@@ -78,7 +78,25 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
  // R = Rz·Ry·Rx (como la ubicación de WebCAD); se usa transpuesta para pasar al sistema local
  return [cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx, sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx, -sy,cy*sx,cy*cx]}
-function orgElems(E){const out=[];for(const e of (Array.isArray(E)?E:[]).slice(0,200)){const t=String(e.t||e.tipo||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),num=v=>+v||0,v3=v=>Array.isArray(v)?[num(v[0]),num(v[1]),num(v[2])]:[0,0,0],sub=!!(e.resta||e.restar);
+/* Plantilla anatómica de mano a partir de los 21 puntos estándar (orden de MediaPipe / MANO):
+   0 muñeca · pulgar 1 CMC, 2 MCP, 3 IP, 4 punta · índice 5-8 · medio 9-12 · anular 13-16 · meñique 17-20 (nudillo, PIP, DIP, punta).
+   La IA (o un detector) da la pose; las proporciones anatómicas salen de acá, como hace HaMeR con MANO. */
+function orgHand(e){const P=(e.p||e.puntos||[]).map(q=>Array.isArray(q)?[+q[0]||0,+q[1]||0,+q[2]||0]:null);if(P.length!==21||P.some(q=>!q))throw new Error('La mano necesita los 21 puntos (muñeca, pulgar 1-4 y cada dedo con nudillo, articulaciones y punta)');
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],len=a=>Math.hypot(a[0],a[1],a[2]),nor=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l]},mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+ const s=len(sub(P[9],P[0]))||90,g=Math.max(.5,Math.min(2,+e.grosor||1)),R=k=>k*s*g,out=[],cap=(a,b,r1,r2)=>out.push({k:0,a,b,r1,r2,sub:false});
+ const u=nor(sub(P[17],P[5])),up=nor(sub(P[9],P[0]));
+ // dedos: falanges que se afinan hacia la punta; la punta queda justo en el punto marcado
+ [[5,.098],[9,.1],[13,.094],[17,.082]].forEach(([b,r0])=>{const r=[R(r0),R(r0*.92),R(r0*.85),R(r0*.78)];for(let k=0;k<3;k++){let A=P[b+k],B=P[b+k+1];if(k===2)B=add(B,nor(sub(A,B)),r[3]);cap(A,B,r[k],r[k+1])}
+  out.push({k:1,c:P[b],r:[R(r0*1.1),R(r0*1.1),R(r0*1.1)],R:null,sub:false})});
+ // pulgar: metacarpiano grueso y dos falanges
+ {const r=[R(.15),R(.125),R(.108),R(.095)];cap(P[1],P[2],r[0],r[1]);cap(P[2],P[3],r[1],r[2]);cap(P[3],add(P[4],nor(sub(P[3],P[4])),r[3]),r[2],r[3])}
+ // palma: abanico desde la muñeca a cada nudillo, unido entre nudillos; tenar e hipotenar
+ const t=R(.15);for(const b of [5,9,13,17])cap(mix(P[0],P[b],.12),P[b],t,t*.92);cap(P[5],P[9],t*.9,t*.9);cap(P[9],P[13],t*.9,t*.9);cap(P[13],P[17],t*.88,t*.85);
+ cap(P[0],mix(P[1],P[2],.3),R(.17),R(.15));cap(mix(P[0],P[1],.5),P[5],R(.14),R(.11));cap(add(P[0],u,R(.12)),P[17],R(.14),R(.11));
+ // muñeca ovalada: dos cápsulas lado a lado, más ancha que gruesa
+ const W0=add(P[0],up,-R(.5));for(const k of [-1,1])cap(add(W0,u,k*R(.07)),add(P[0],u,k*R(.1)),R(.19),R(.19));
+ return out}
+function orgElems(E){const out=[];for(const e of (Array.isArray(E)?E:[]).slice(0,200)){if(String(e.t||e.tipo||'').toLowerCase()==='mano'){out.push(...orgHand(e));continue}const t=String(e.t||e.tipo||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),num=v=>+v||0,v3=v=>Array.isArray(v)?[num(v[0]),num(v[1]),num(v[2])]:[0,0,0],sub=!!(e.resta||e.restar);
   if(t.startsWith('caps')){const a=v3(e.a),b=v3(e.b),r=Array.isArray(e.r)?e.r:[e.r,e.r2??e.r],r1=Math.max(.1,num(r[0])),r2=Math.max(.1,num(r[1]??r[0]));out.push({k:0,a,b,r1,r2,sub})}
   else if(t.startsWith('elip')){const r=v3(e.r).map(v=>Math.max(.1,v));out.push({k:1,c:v3(e.c),r,R:orgRot(e.rot),sub})}
   else if(t.startsWith('esf')||t.startsWith('sph')){out.push({k:1,c:v3(e.c),r:[1,1,1].map(()=>Math.max(.1,num(Array.isArray(e.r)?e.r[0]:e.r))),R:null,sub})}
@@ -110,5 +128,5 @@ function organic(elems,blend=6,res=72){const E=orgElems(elems);if(!E.some(e=>!e.
  for(let k=1;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j+1,k)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j,k-1)],CI[ci(i-1,j,k)],CI[ci(i,j,k)],CI[ci(i,j,k-1)],!(a<0))}
  for(let k=0;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=V[id(i,j,k)],b=V[id(i,j,k+1)];if((a<0)===(b<0))continue;quad(CI[ci(i-1,j-1,k)],CI[ci(i,j-1,k)],CI[ci(i,j,k)],CI[ci(i-1,j,k)],!(a<0))}
  if(!polys.length)throw new Error('El esqueleto no generó superficie');return polys}
-G.Core={organic,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

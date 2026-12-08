@@ -79,5 +79,10 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const x=C.xform(s,[1,0,0,0,0,1,0,0,0,0,1,0,100,0,0,1]);t('orgánico: conserva normales al ubicarlo',x.every(p=>p.vn));
  let err='';try{C.organic([],5,40)}catch(e){err=e.message}t('orgánico: avisa si no hay esqueleto',/no tiene elementos/.test(err));
 }
+{ // mano anatómica desde los 21 puntos estándar (MediaPipe / MANO): cerrada, del tamaño correcto; con 20 puntos avisa
+ const P=[[0,0,0],[-22,-6,18],[-45,-12,45],[-64,-15,70],[-80,-16,92],[-26,0,95],[-32,-2,137],[-36,-3,162],[-39,-3,182],[-6,0,100],[-7,-2,146],[-8,-3,174],[-8,-3,196],[14,0,97],[19,-2,140],[22,-3,166],[25,-3,186],[32,0,88],[42,-2,121],[47,-3,141],[51,-3,158]];
+ const M=C.organic([{t:'mano',p:P}],6,56),v=C.volume(M)/1000,b=C.bbox(M);t('mano por 21 puntos: volumen de una mano',v>300&&v<600,v);t('mano: llega a la punta del dedo medio',b[5]>190&&b[5]<202,b[5]);
+ let err='';try{C.organic([{t:'mano',p:P.slice(0,20)}],6,40)}catch(e){err=e.message}t('mano: pide los 21 puntos',/21 puntos/.test(err));
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

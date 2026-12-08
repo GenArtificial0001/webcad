@@ -51,7 +51,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'loft':{let sk=selOf('sketch');if(sk.length<2)sk=doc.objects.filter(o=>kindOf(o)==='sketch'&&!RT[o.id]?.error).slice(-2);need(sk.length>=2,'Loft necesita dos Sketches (por ejemplo, uno abajo y otro más arriba)');return add('Loft',{s1:sk[0].id,s2:sk[1].id},null,[sk[0].id,sk[1].id])}
  case 'conv':if(conv.state==='ready')return say('El conversor DWG ya está listo: abrí tu archivo .dwg');if(conv.state==='error'){conv.state='none'}modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(()=>{say('Conversor DWG listo: ya podés abrir archivos de AutoCAD');modal('<h2>Conversor DWG listo</h2><p>Ya podés abrir archivos .dwg de AutoCAD.</p>',[['Abrir archivo',()=>{$('file').click()}],['Más tarde']])},e=>dwgDialog('el conversor',{},e.message));return;
  case 'save':return offer('proyecto.webcad.json',JSON.stringify({format:'webcad',version:1,objects:doc.objects,blobs:doc.blobs,tags:doc.tags||{},layers:doc.layers||null,lib:LIB.filter(it=>doc.objects.some(o=>o.type==='Lib'&&o.p.item===it.id))}),'Proyecto');
- case 'new':mut(()=>{doc.objects=[];sel=[]});return;
+ case 'new':mut(()=>{doc.objects=[];sel=[]});phReset();return;
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'edxf':return exportDXF();

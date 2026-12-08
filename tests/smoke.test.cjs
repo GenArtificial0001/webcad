@@ -138,7 +138,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const t=A.add('Texto',{s:'X',x:0,y:0,layer:'TEXTOS'});eq(A.bloqueado(t),false,'texto libre');A.bloquearCapa('TEXTOS',true);eq(A.bloqueado(t),true,'bloqueado por su capa');if(A.todo().includes(t))throw new Error('Ctrl+A tomó un objeto de capa bloqueada');A.bloquearCapa('TEXTOS',false);eq(A.bloqueado(t),false,'capa desbloqueada');
   frames(2)});
  await run('de foto a 3D',()=>{const A=globalThis.App,F=A.fotoA3D,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
-  const pr=F.prompt('Termo de acero','alto total 300 mm');for(const k of ['plane="XZ"','axis="v"','alto total 300 mm','Termo de acero','"comandos"','Revolution','Boolean','"zonas"','"articulaciones"','"textos"','Organico','Rotulo','COLOR Y TERMINACIÓN','"capsula"'])if(!pr.includes(k))throw new Error('al pedido le falta: '+k);
+  const pr=F.prompt('Termo de acero','alto total 300 mm');for(const k of ['plane="XZ"','axis="v"','alto total 300 mm','Termo de acero','"comandos"','Revolution','Boolean','"zonas"','"articulaciones"','"textos"','Organico','Rotulo','COLOR Y TERMINACIÓN','"capsula"','"t":"mano"','MediaPipe'])if(!pr.includes(k))throw new Error('al pedido le falta: '+k);
   // un plan como el que devolvería Claude: cuerpo de revolución, tapa, manija con agujero
   const plan={explicacion:'Termo',medidas:'90 × 90 × 300 mm',comandos:[
    {accion:'crear',ref:'perfil',tipo:'Sketch',etiqueta:'Perfil del cuerpo',props:{plane:'XZ',prof:'pts',pts:'0,0; 45,0; 45,250; 35,270; 0,270'}},
@@ -164,6 +164,10 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
    {accion:'crear',tipo:'Rotulo',etiqueta:'Marca',props:{texto:'WEBCAD',h:6,py:-12,pz:40}}]};
   const mm=F.aplicar(mano);eq(mm.length,3,'mano aplicada');eq(A.get(mm[0]).p.layer,'Mano · Palma','zona → capa');eq(A.get(mm[1]).p.layer,'Mano · Uñas','capa de uñas');eq(A.get(mm[2]).p.layer,'Mano · Textos','rótulo en la capa de textos');
   eq(typeof A.get(mm[0]).p.elems,'string','el esqueleto queda como texto editable');eq(JSON.parse(A.get(mm[0]).p.elems).length,2,'esqueleto completo');eq(A.get(mm[0]).p.acab,'satin','terminación');
+  // la mano desde 21 puntos: un solo Organico; "Nuevo pedido" (y Nuevo documento) olvidan las fotos y los textos anteriores
+  const P21=[[0,0,0],[-22,-6,18],[-45,-12,45],[-64,-15,70],[-80,-16,92],[-26,0,95],[-32,-2,137],[-36,-3,162],[-39,-3,182],[-6,0,100],[-7,-2,146],[-8,-3,174],[-8,-3,196],[14,0,97],[19,-2,140],[22,-3,166],[25,-3,186],[32,0,88],[42,-2,121],[47,-3,141],[51,-3,158]];
+  const mh=F.aplicar({objeto:{nombre:'Mano'},comandos:[{accion:'crear',tipo:'Organico',zona:'Piel',props:{elems:[{t:'mano',p:P21}],suave:6,res:40,color:'#d9a38a'}}]});eq(mh.length,1,'mano por puntos');
+  A._ia.reset();eq(F.piezas().length,0,'nuevo pedido vacía el estado');
   frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
