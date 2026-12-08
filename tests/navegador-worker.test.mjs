@@ -54,6 +54,29 @@ try {
   t('frasco original protegido sin modificar el proyecto',blocked&&await ev('JSON.stringify(App.list())')===now);
   const edit=await ev('(async()=>{let changed=false;try{await App.fotoA3D.aplicarAsync('+raw+',v=>{if(!changed&&v.done===0){changed=true;App.add("Box",{length:3},"Edición durante Worker")}});return false}catch(e){return /documento cambió/.test(e.message)}})()');
   t('edición concurrente no se sobrescribe',edit&&await ev('App.list().length')===before+5);
+  // Editar y deshacer debe conservar el vínculo al perfil (no malla plana).
+  const edited=await ev('(()=>{const id='+JSON.stringify(result.ids[1])+';App.set(id,"length",7);const v=App.volume(id);App.undo();return [v,App.volume(id),App.get(id).p.length]})()');
+  t('edición paramétrica y deshacer tras Worker',Math.abs(edited[0]-1400)<1e-5&&Math.abs(edited[1]-1000)<1e-5&&edited[2]===5,JSON.stringify(edited));
+  const btn=(txt)=>'Array.from(document.querySelectorAll("#mact button")).find(b=>b.textContent.trim()==='+JSON.stringify(txt)+')';
+  const waitFor=async expr=>{for(let i=0;i<100;i++){if(await ev(expr).catch(()=>false))return true;await sleep(100)}return false};
+  const startPaste=async content=>{
+   await ev('App._ia.reset();App.accion("photo3d");true');
+   if(!await waitFor('!!('+btn('Pegar respuesta')+')'))throw Error('No aparece Pegar respuesta');
+   await ev(btn('Pegar respuesta')+'.click();true');
+   await ev('document.getElementById("aip").value='+JSON.stringify(content)+';'+btn('Revisar')+'.click();true');
+  };
+  const beforeUI=await ev('App.list().length');await startPaste(raw);
+  t('Revisar prepara propuesta en diálogo real',await ev('!!document.getElementById("phok")'));
+  const visible=await ev('document.getElementById("phok").click();!document.getElementById("cadjob").hidden');
+  t('Crear en 3D abre barra de progreso real',visible);
+  t('importación por botones termina',await waitFor('App.list().length==='+String(beforeUI+4)+'&&document.getElementById("cadjob").hidden'));
+  await ev('App.undo();true');
+  t('deshacer elimina importación en un paso',await ev('App.list().length')===beforeUI);
+  await startPaste(raw);
+  const cancelled=await ev('document.getElementById("phok").click();document.getElementById("cadjobcancel").click();true');
+  t('botón Cancelar preserva documento',cancelled&&await waitFor('document.getElementById("cadjob").hidden&&App.list().length==='+String(beforeUI)));
+  await startPaste(jar);
+  t('JSON válido pesado: aviso de presupuesto sin iniciar cálculo',await ev('!document.getElementById("phok")&&/No se inició la construcción: Modelo complejo/.test(document.getElementById("pho").textContent)&&document.getElementById("cadjob").hidden&&App.list().length==='+String(beforeUI)));
   t('sin excepciones no controladas',!logs.length,logs.join(' | '));
 } catch(e){console.log('ERROR',e.stack||e);bad++}
 finally{console.log('Navegador Worker: '+ok+' bien, '+bad+' mal');try{ws&&ws.close()}catch{}chrome.kill();srv.close();try{fs.rmSync(prof,{recursive:true,force:true})}catch{}process.exit(bad?1:0)}
