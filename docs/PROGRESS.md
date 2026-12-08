@@ -1,0 +1,33 @@
+# Progreso y traspaso entre IAs
+
+## Cómo retomar
+1. Leer AGENTS.md, REQUIREMENTS.md, CHANGELOG.md y este archivo. Verificar la rama main, PR abiertos y últimos commits/CI en GitHub; no asumir que un informe antiguo es actual.
+2. Identificar el requisito, reproducir el defecto y revisar los archivos afectados. Trabajar en una rama propia desde main.
+3. Mantener pruebas previas; agregar regresiones, correr npm test y npm run check. Registrar fallas exactas, no borrar evidencia.
+4. Fusionar únicamente con CI completo aprobado y base sin cambios. Verificar main y actualizar estado. Si queda incompleto, anotar rama, último commit, bloqueo y próximo paso.
+
+## Entrega v35 — 2026-12-08
+Base: v34 más PR #3 (fd08afb2d6d9bb1f37f2235d8f50bbc7f3c77b6b).
+Rama de implementación: chatgpt/v35-layout-contract-handoff. La evidencia final de integración y CI se obtiene desde GitHub (PR y SHA exactos); este registro no presume un merge ni una corrida todavía no realizada.
+
+| ID | Estado al preparar la entrega | Implementación / siguiente paso |
+|---|---|---|
+| AI-001/002 | Implementado en base; regresiones existentes | src/js/app/17-asistente-ia.js; preservar parsing, v1 y proyectos antiguos. |
+| AI-003 | Implementado en rama, pendiente CI | Contrato v2, clasificación y selección de vista; smoke de 10 dominios, legacy y datos inválidos. |
+| UI-001/002 | Implementado en rama, pendiente CI | src/css/cabecera-menu.css y 20-menu.js; comprobar cajas reales en Chromium en 4 anchos × 2 temas. |
+| DOC-001 | Documentado en rama | REQUIREMENTS, PROGRESS, CHANGELOG, AGENTS y README. |
+| QA-001 | Pendiente CI de esta entrega | No fusionar hasta npm run check y npm test completos; verificar main. |
+| AI-004 | Parcial | Caso persona con buzo fluorescente: falta render real del JSON completo y comparación contra foto. Pedir/usar JSON original cuando esté disponible. |
+| AI-005 | Parcial | AABB solamente, no colisiones exactas. Definir narrow phase y tolerancias sin confundir uniones intencionales con fallas. |
+| AI-006 | Parcial | Vaca/árbol/terreno/sombra y refinamiento existentes; extender categorías con estrategias específicas y evaluación objetiva, sin reemplazar primitivas. |
+
+## Errores y limitaciones conocidos
+- Copiado externo: entidades HTML de espacios, barras de fin de línea y doble escape. La base contiene reparación conservadora y pruebas; no aceptar correcciones ambiguas.
+- Menú: el posicionamiento automático de una grilla de tres columnas sin atajo ubicaba descripción al lado del título, ocasionando superposición. v35 usa un contenedor de texto y áreas explícitas.
+- El visor usa mallas poligonales. AABB es una aproximación, no certificación de colisiones/precisión.
+- La representación y categoría v2 organizan el pedido y vista; no implican que existan motores especializados nuevos para cada dominio.
+- La prueba Chromium cubre el menú con su HTML/CSS real aislado; no valida el render WebGL completo. Mantener esta distinción.
+- El acceso Git local puede fallar por DNS. El conector de GitHub permite leer/editar por SHA y GitHub Actions ejecuta el conjunto completo.
+
+## Formato obligatorio para próximas sesiones
+Fecha / IA / requisito ID / versión objetivo / rama / PR / commit / archivos modificados / estado (pendiente, en progreso, bloqueado, implementado, verificado) / comandos de prueba y resultados o enlace CI / error reproducible / siguiente acción concreta / decisiones. Añadir una entrada sin borrar la anterior.

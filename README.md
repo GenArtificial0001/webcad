@@ -8,6 +8,10 @@ CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](
 
 **Sin conexión:** descargá [`dist/index.html`](dist/index.html) y abrilo con doble clic en Edge o Chrome. Es un solo archivo y no hace falta instalar nada.
 
+## Continuidad de desarrollo (v35)
+
+Antes de modificar WebCAD, leer [AGENTS.md](AGENTS.md), [requerimientos](docs/REQUIREMENTS.md), [progreso y pendientes](docs/PROGRESS.md) y [changelog](docs/CHANGELOG.md). Ejecutar `npm test` (incluye Chrome/Chromium para el menú) y `npm run check`. No eliminar pruebas ni fusionar si hay fallas.
+
 ## Qué hace
 
 - **Planos de AutoCAD:** abre DXF directamente y DWG con el conversor LibreDWG integrado. Capas, colores, bloques, textos, cotas y rayados. Planos de millones de líneas, con detección de zonas separadas.
