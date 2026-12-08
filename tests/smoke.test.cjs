@@ -182,7 +182,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   // Caso exacto informado: 68 comandos, dos matrices orgánicas pesadas.
   const jar=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','frasco-entrenuts.json'),'utf8'));
   eq(jar.comandos.length,68,'fixture completo');
-  const cost=A._ia.preflight(jar);eq(cost.ok,false,'modelo complejo detectado antes de construir');
+  A._ia.validate(jar);const cost=A._ia.preflight(jar);eq(cost.ok,false,'modelo complejo detectado antes de construir');
   eq(cost.risks.map(x=>x.ref),['distribucion_cristales_01','distribucion_cristales_02'],'matrices que disparan protección');
   const beforeJar=A.list().length,rawJar=JSON.stringify(jar);
   eq(F.aplicar(jar).length,0,'importación excesiva no crea piezas');eq(A.list().length,beforeJar,'proyecto preservado');eq(JSON.stringify(jar),rawJar,'JSON y detalle intactos');
