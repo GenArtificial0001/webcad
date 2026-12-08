@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 | --- | --- |
+| v26 | Ocultar el panel lateral (botón, tecla Tab o pestaña del borde; se recuerda). DWG: la conversión ya no se descarta por avisos de LibreDWG (códigos menores a 128, por ejemplo objetos de clases no reconocidas); el aviso se informa y el error muestra la versión del archivo y el motivo. |
 | v25 | Transformar como AutoCAD y Photoshop: Mover (D), Copiar (C, varias seguidas), Girar (G) y Escalar (E) con punto base, referencias, Orto y medidas por teclado; arrastrar lo seleccionado (Alt o Ctrl copia, Shift recto); caja de transformación (T) con manijas para ampliar y girar; Ctrl+C / Ctrl+V; flechas para empujar. Lo que depende de un objeto lo acompaña y las copias quedan unidas entre sí. |
 | v24 | Convertir en 3D: las líneas seleccionadas se vuelven Muro (espesor, altura y lado) o Volumen (rellena el contorno). El 3D queda unido a la línea y se actualiza al editarla. Muro acepta una Línea como trazado; tipo nuevo Volumen. |
 | v23 | Dibujo con el mouse: Línea (polilínea) y Rectángulo con clic en cada punto, referencias a extremo, punto medio, intersección y perpendicular, modo Orto (F8 o Shift) y entrada exacta por teclado (`6000`, `@dx,dy`, `#x,y`, `largo<ángulo`). Capa "0" continua por defecto (antes las líneas salían a trazos). Atajos L y R. |

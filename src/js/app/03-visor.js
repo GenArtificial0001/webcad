@@ -80,6 +80,8 @@ function animTo(o){ANIM={t0:performance.now(),dur:o.dur||450,t1:controls.target.
 function stepAnim(){const A=ANIM;const t=Math.min(1,(performance.now()-A.t0)/A.dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;controls.target.lerpVectors(A.t1,A.t2,e);camera.position.lerpVectors(A.p1,A.p2,e);if(t>=1)ANIM=null}
 function zoomStep(f){if(!THREE)return;const t=controls.target,v=camera.position.clone().sub(t),nd=v.length()/f;if(nd<controls.minDistance||nd>controls.maxDistance)return;animTo({pos:t.clone().add(v.multiplyScalar(1/f)),dur:180})}
 function flyTo(pt,size){size=Math.max(size,1e-3);const dir=camera.position.clone().sub(controls.target).normalize(),d=size/(2*Math.tan(camera.fov*D2R/2));animTo({target:pt.clone(),pos:pt.clone().addScaledVector(dir,d),dur:700})}
+function setSide(hide){document.body.classList.toggle('noside',hide);$('bSide').textContent=hide?'Mostrar panel':'Ocultar panel';try{localStorage.setItem('webcad.noside',hide?'1':'')}catch(_){}
+ if(document.body.classList.contains('focus'))return;say(hide?'Panel oculto: Tab o la pestaña › del borde lo vuelven a mostrar':'Panel visible')}
 function setFocus(on){const B=document.body;B.classList.toggle('focus',on);B.classList.remove('show-top','show-side');$('bFull').textContent=on?'Salir':'Pantalla completa';
  try{if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch{}
  if(on)say('Pantalla completa: acercá el mouse arriba para ver la barra, o al borde derecho para ver el panel. F o Esc para salir.')}
@@ -88,7 +90,7 @@ let fT=null;document.addEventListener('mousemove',e=>{const B=document.body;if(!
  if(onTop)B.classList.add('show-top');if(onSide)B.classList.add('show-side');clearTimeout(fT);fT=setTimeout(()=>{if(!onTop)B.classList.remove('show-top');if(!onSide&&!document.activeElement?.closest?.('.side'))B.classList.remove('show-side')},onTop||onSide?1200:350)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 function view(k){if(!THREE)return;if(k==='grid'){grid.visible=!grid.visible;axes.visible=grid.visible;return}
- if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
+ if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
  if(['iso','front','right'].includes(k)&&is2D)setMode(false);
  const b=sceneBox();const c=b.isEmpty()?new THREE.Vector3():b.getCenter(new THREE.Vector3()),sz=b.isEmpty()?new THREE.Vector3(100,100,100):b.getSize(new THREE.Vector3()),s2=Math.max(sz.x,sz.y,sz.z,1e-3);
  const gs=Math.pow(10,Math.ceil(Math.log10(s2*2)));grid.scale.setScalar(gs/400);axes.scale.setScalar(Math.max(s2*.25,1)/30);SCN=s2;controls.maxDistance=s2*20;controls.minDistance=s2*1e-6;

@@ -56,5 +56,13 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const g=C.buildGeom(P.join('\n'));t('zonas separadas detectadas',g.zones.length===2&&g.zones[0].frac>0.9,g.zones.length);t('encuadre en la zona principal',g.bbr[0]>5.9e6&&g.bbr[3]<6.1e6,g.bbr)}
 {const out=C.writeDXF([[0,0,0,1000,0,0,'A-MUROS',7],[1000,0,0,1000,500,0,'COTAS',5]],[[500,250,0,100,0,'NAVE 1\nlínea 2','TEXTOS',2]]);const g=C.buildGeom(out);
  t('DXF exportado se vuelve a leer',g.stats.LINE===2&&g.stats.TEXT===2&&g.texts[0].s==='NAVE 1',g.stats);t('DXF exportado conserva capas',g.lnames.some(x=>x.n==='A-MUROS')&&g.lnames.some(x=>x.n==='TEXTOS'))}
+{ // DWG → DXF: los avisos de LibreDWG (código < 128) no descartan el DXF; sin salida sí es error; los archivos temporales se borran
+ const mkLib=(code,write)=>{const files=new Map(),FS={writeFile:(n,d)=>files.set(n,d),readFile:n=>files.get(n),unlink:n=>files.delete(n),analyzePath:n=>({exists:files.has(n)})};
+  return {files,wasmInstance:{FS,dwg_write_dxf:(i,o)=>{if(!files.has(i))throw new Error('sin entrada');if(write)files.set(o,new TextEncoder().encode('0\nSECTION\n0\nEOF\n'));return code}},dwg_write_dxf:()=>null}};
+ let L=mkLib(0,true),r=C.dwgToDxf(L,new Uint8Array([1,2]));t('dwg→dxf sin avisos',r.out&&r.out.length>0&&r.code===0&&L.files.size===0);
+ L=mkLib(4,true);r=C.dwgToDxf(L,new Uint8Array([1]));t('dwg→dxf con aviso (clases no reconocidas) igual sirve',r.out&&r.code===4&&/no reconocidas/.test(C.dwgErrText(4))&&L.files.size===0);
+ L=mkLib(2048,false);r=C.dwgToDxf(L,new Uint8Array([1]));t('dwg→dxf sin salida es error',r.out===null&&r.code===2048&&/inválido/.test(C.dwgErrText(2048)));
+ t('dwg→dxf con la API vieja',C.dwgToDxf({dwg_write_dxf:()=>new Uint8Array([48])},new Uint8Array([1])).code===0);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

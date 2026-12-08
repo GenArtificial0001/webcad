@@ -71,3 +71,9 @@ body.focus .vb{opacity:.25;transition:opacity .2s}body.focus .vb:hover{opacity:1
 .xbox .xb-c{fill:#fff;stroke:#1240e0;stroke-width:2;pointer-events:all}
 .xbox .xb-c0,.xbox .xb-c2{cursor:nesw-resize}.xbox .xb-c1,.xbox .xb-c3{cursor:nwse-resize}
 .xbox .xb-r{fill:#ffd23f;stroke:#14161a;stroke-width:1.5;pointer-events:all;cursor:grab}
+/* Panel lateral oculto (Tab): el plano ocupa todo el ancho; la pestaña del borde lo vuelve a mostrar */
+body.noside:not(.focus) .main{grid-template-columns:minmax(0,1fr)}
+body.noside:not(.focus) .side{display:none}
+.sidetab{display:none;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:6;width:22px;height:64px;padding:0;border:1px solid rgba(255,255,255,.18);border-left:0;border-radius:0 8px 8px 0;background:rgba(15,20,32,.88);color:#e6e9f2;font-size:18px;cursor:pointer}
+.sidetab:hover{background:#1240e0}
+body.noside:not(.focus) .sidetab{display:block}

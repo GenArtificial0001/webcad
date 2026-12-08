@@ -16,7 +16,7 @@
 @@INCLUDE css/cabecera-menu.css@@
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v25</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v26</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -33,7 +33,7 @@
 </style>
 <section class="view">
  <div class="cv" id="cv"><canvas id="c"></canvas>
-  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
+  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
   <button type="button" id="bExitFull" class="xfull">Salir de pantalla completa</button>
   <div class="axes"><span style="color:#ff6b6b">X</span><span style="color:#6be37a">Y</span><span style="color:#6ba6ff">Z</span><span style="font-weight:400;opacity:.8">mm</span></div>
   <div class="sp" id="sp"><div class="sph"><input id="q" type="search" placeholder="Buscar texto, bloque, capa u objeto" autocomplete="off" aria-label="Buscar"><button type="button" id="qx" aria-label="Cerrar búsqueda">×</button></div>
@@ -41,6 +41,7 @@
    <div class="spn" id="qn"></div><div class="spr" id="qr"></div></div>
   <div id="htip" class="mlab" hidden style="transform:none;background:rgba(15,20,32,.9);color:#e6e9f2;pointer-events:none;font-weight:500"></div>
   <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" id="dOk" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
+  <button class="sidetab" id="sideTab" type="button" title="Mostrar el panel (tecla Tab)" aria-label="Mostrar el panel lateral">›</button>
   <svg class="xbox" id="xbox" hidden aria-label="Caja de transformación"></svg>
   <div class="dsnap" id="dsnap" hidden></div><div class="dtip" id="dtip" hidden></div>
   <div class="drop" id="drop">Soltá un DXF, DWG o proyecto .json</div>

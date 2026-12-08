@@ -50,7 +50,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 @media(max-width:760px){.dd{left:4px;right:4px;width:auto;max-width:none}.ddg{grid-template-columns:minmax(0,1fr)}.qk{display:none}}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v25</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v26</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -164,10 +164,16 @@ body.focus .vb{opacity:.25;transition:opacity .2s}body.focus .vb:hover{opacity:1
 .xbox .xb-c{fill:#fff;stroke:#1240e0;stroke-width:2;pointer-events:all}
 .xbox .xb-c0,.xbox .xb-c2{cursor:nesw-resize}.xbox .xb-c1,.xbox .xb-c3{cursor:nwse-resize}
 .xbox .xb-r{fill:#ffd23f;stroke:#14161a;stroke-width:1.5;pointer-events:all;cursor:grab}
+/* Panel lateral oculto (Tab): el plano ocupa todo el ancho; la pestaña del borde lo vuelve a mostrar */
+body.noside:not(.focus) .main{grid-template-columns:minmax(0,1fr)}
+body.noside:not(.focus) .side{display:none}
+.sidetab{display:none;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:6;width:22px;height:64px;padding:0;border:1px solid rgba(255,255,255,.18);border-left:0;border-radius:0 8px 8px 0;background:rgba(15,20,32,.88);color:#e6e9f2;font-size:18px;cursor:pointer}
+.sidetab:hover{background:#1240e0}
+body.noside:not(.focus) .sidetab{display:block}
 </style>
 <section class="view">
  <div class="cv" id="cv"><canvas id="c"></canvas>
-  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
+  <div class="vb"><button data-v="search" type="button" title="Buscar en el plano (Ctrl+F)">Buscar</button><button data-v="mode" type="button" id="bMode" title="Cambiar entre vista 2D y 3D (tecla 2 / 3)">Vista 2D</button><button data-v="paper" type="button" id="bPaper" title="Ver como plano impreso: fondo blanco y líneas negras (tecla P)">Papel</button><button data-v="zin" type="button" title="Acercar (tecla +)" aria-label="Acercar">+</button><button data-v="zout" type="button" title="Alejar (tecla −)" aria-label="Alejar">−</button><button data-v="fit" type="button">Ajustar</button><button data-v="side" type="button" id="bSide" title="Ocultar o mostrar el panel lateral (tecla Tab)">Ocultar panel</button><button data-v="full" type="button" id="bFull" title="Pantalla completa: solo el plano (tecla F)">Pantalla completa</button><button data-v="iso" type="button">Iso</button><button data-v="front" type="button">Frente</button><button data-v="top" type="button">Superior</button><button data-v="right" type="button">Derecha</button><button data-v="grid" type="button">Grilla</button></div>
   <button type="button" id="bExitFull" class="xfull">Salir de pantalla completa</button>
   <div class="axes"><span style="color:#ff6b6b">X</span><span style="color:#6be37a">Y</span><span style="color:#6ba6ff">Z</span><span style="font-weight:400;opacity:.8">mm</span></div>
   <div class="sp" id="sp"><div class="sph"><input id="q" type="search" placeholder="Buscar texto, bloque, capa u objeto" autocomplete="off" aria-label="Buscar"><button type="button" id="qx" aria-label="Cerrar búsqueda">×</button></div>
@@ -175,6 +181,7 @@ body.focus .vb{opacity:.25;transition:opacity .2s}body.focus .vb:hover{opacity:1
    <div class="spn" id="qn"></div><div class="spr" id="qr"></div></div>
   <div id="htip" class="mlab" hidden style="transform:none;background:rgba(15,20,32,.9);color:#e6e9f2;pointer-events:none;font-weight:500"></div>
   <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" id="dOk" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
+  <button class="sidetab" id="sideTab" type="button" title="Mostrar el panel (tecla Tab)" aria-label="Mostrar el panel lateral">›</button>
   <svg class="xbox" id="xbox" hidden aria-label="Caja de transformación"></svg>
   <div class="dsnap" id="dsnap" hidden></div><div class="dtip" id="dtip" hidden></div>
   <div class="drop" id="drop">Soltá un DXF, DWG o proyecto .json</div>
@@ -521,7 +528,17 @@ function gcode(shapes,o){const L=[],r=o.tool/2,passes=Math.max(1,Math.ceil(o.dep
   L.push('G0 X'+f(q[0][0])+' Y'+f(q[0][1]));for(let k=1;k<=passes;k++){const z=-Math.min(o.depth,k*o.step);L.push('G1 Z'+f(z)+' F'+Math.round(o.plunge));for(let i=1;i<=q.length;i++){const p=q[i%q.length];L.push('G1 X'+f(p[0])+' Y'+f(p[1])+(i===1?' F'+Math.round(o.feed):''))}path3.push(q.map(p=>[p[0],p[1],z]))}
   L.push('G0 Z'+f(o.safe))}
  L.push('M5','G0 Z'+f(o.safe),'M30');return {code:L.join('\n')+'\n',paths:path3}}
-G.Core={defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* DWG → DXF con LibreDWG tolerando avisos. libredwg-web descarta el DXF ante cualquier código distinto de 0,
+   pero LibreDWG marca con bits lo que encontró: por debajo de 128 (DWG_ERR_CRITICAL) son avisos y el DXF sirve. */
+const DWGERR=[[1,'CRC incorrecto'],[2,'algo aún no soportado'],[4,'objetos de clases no reconocidas'],[8,'tipos de objeto inválidos'],[16,'referencias rotas'],[32,'datos extendidos inválidos'],[64,'valores fuera de rango'],
+ [128,'faltan clases'],[256,'falta una sección'],[512,'falta una página'],[1024,'error interno'],[2048,'DWG inválido'],[4096,'error de lectura'],[8192,'sin memoria']];
+function dwgErrText(c){c=c|0;return c<=0?'':DWGERR.filter(([b])=>c&b).map(x=>x[1]).join(', ')||'código '+c}
+function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
+ if(!W||!W.FS||typeof W.dwg_write_dxf!=='function'){const out=lib.dwg_write_dxf(u8);return {out:out||null,code:out?0:-1}}
+ const FS=W.FS,i='webcad_in.dwg',o='webcad_out.dxf',rm=f=>{try{if(FS.analyzePath(f,false).exists)FS.unlink(f)}catch(_){}};
+ try{rm(o);FS.writeFile(i,u8);const code=W.dwg_write_dxf(i,o)|0;let out=null;try{if(FS.analyzePath(o,false).exists)out=FS.readFile(o)}catch(_){}
+  return {out:out&&out.length?out:null,code}}finally{rm(i);rm(o)}}
+G.Core={dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 </script>
 
@@ -529,7 +546,7 @@ G.Core={defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallS
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v25';const ERRS=[];let errSeen=new Set();
+const VER='v26';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -813,6 +830,8 @@ function animTo(o){ANIM={t0:performance.now(),dur:o.dur||450,t1:controls.target.
 function stepAnim(){const A=ANIM;const t=Math.min(1,(performance.now()-A.t0)/A.dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;controls.target.lerpVectors(A.t1,A.t2,e);camera.position.lerpVectors(A.p1,A.p2,e);if(t>=1)ANIM=null}
 function zoomStep(f){if(!THREE)return;const t=controls.target,v=camera.position.clone().sub(t),nd=v.length()/f;if(nd<controls.minDistance||nd>controls.maxDistance)return;animTo({pos:t.clone().add(v.multiplyScalar(1/f)),dur:180})}
 function flyTo(pt,size){size=Math.max(size,1e-3);const dir=camera.position.clone().sub(controls.target).normalize(),d=size/(2*Math.tan(camera.fov*D2R/2));animTo({target:pt.clone(),pos:pt.clone().addScaledVector(dir,d),dur:700})}
+function setSide(hide){document.body.classList.toggle('noside',hide);$('bSide').textContent=hide?'Mostrar panel':'Ocultar panel';try{localStorage.setItem('webcad.noside',hide?'1':'')}catch(_){}
+ if(document.body.classList.contains('focus'))return;say(hide?'Panel oculto: Tab o la pestaña › del borde lo vuelven a mostrar':'Panel visible')}
 function setFocus(on){const B=document.body;B.classList.toggle('focus',on);B.classList.remove('show-top','show-side');$('bFull').textContent=on?'Salir':'Pantalla completa';
  try{if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch{}
  if(on)say('Pantalla completa: acercá el mouse arriba para ver la barra, o al borde derecho para ver el panel. F o Esc para salir.')}
@@ -821,7 +840,7 @@ let fT=null;document.addEventListener('mousemove',e=>{const B=document.body;if(!
  if(onTop)B.classList.add('show-top');if(onSide)B.classList.add('show-side');clearTimeout(fT);fT=setTimeout(()=>{if(!onTop)B.classList.remove('show-top');if(!onSide&&!document.activeElement?.closest?.('.side'))B.classList.remove('show-side')},onTop||onSide?1200:350)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 function view(k){if(!THREE)return;if(k==='grid'){grid.visible=!grid.visible;axes.visible=grid.visible;return}
- if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
+ if(k==='mode')return setMode(!is2D);if(k==='paper'){PAPERPREF=!PAPER;return setPaper(!PAPER)}if(k==='full')return setFocus(!document.body.classList.contains('focus'));if(k==='side')return setSide(!document.body.classList.contains('noside'));if(k==='zin')return zoomStep(1.3);if(k==='zout')return zoomStep(1/1.3);if(k==='search')return openSearch();
  if(['iso','front','right'].includes(k)&&is2D)setMode(false);
  const b=sceneBox();const c=b.isEmpty()?new THREE.Vector3():b.getCenter(new THREE.Vector3()),sz=b.isEmpty()?new THREE.Vector3(100,100,100):b.getSize(new THREE.Vector3()),s2=Math.max(sz.x,sz.y,sz.z,1e-3);
  const gs=Math.pow(10,Math.ceil(Math.log10(s2*2)));grid.scale.setScalar(gs/400);axes.scale.setScalar(Math.max(s2*.25,1)/30);SCN=s2;controls.maxDistance=s2*20;controls.minDistance=s2*1e-6;
@@ -1068,16 +1087,16 @@ const LDW='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.0/';
 const WSRC=document.getElementById('core').textContent+`
 const LDW='${LDW}';let lib=null;
 async function initLib(wasm){const m=await import(LDW+'dist/libredwg-web.js');if(wasm&&m.createModule&&typeof m.LibreDwg.createByWasmInstance==='function'){const inst=await m.createModule({wasmBinary:wasm});return await m.LibreDwg.createByWasmInstance(inst)}return await m.LibreDwg.create(LDW+'wasm')}
-onmessage=async e=>{const d=e.data;try{
+onmessage=async e=>{const d=e.data;let warn=0;try{
  if(d.cmd==='init'){if(!lib){postMessage({stage:'Iniciando LibreDWG…'});lib=await initLib(d.wasm)}postMessage({ready:true});return}
  let u8=new Uint8Array(d.buf),dxf=null;
  if(d.kind==='dwg'){if(!lib)throw new Error('El conversor DWG no está cargado');postMessage({stage:'Convirtiendo DWG a DXF…'});
-  let out=lib.dwg_write_dxf(u8);lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo');
+  let {out,code}=globalThis.Core.dwgToDxf(lib,u8);lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+globalThis.Core.dwgErrText(code)+'; código '+code+')':''));warn=code>0?code:0;if(warn)postMessage({stage:'LibreDWG avisó: '+globalThis.Core.dwgErrText(code)+'. Se lee todo lo que pudo convertir…'});
   u8=typeof out==='string'?new TextEncoder().encode(out):(out.byteOffset===0&&out.buffer.byteLength===out.length?out:out.slice());out=null;dxf=u8;
   postMessage({stage:'DXF generado ('+(u8.length/1048576).toFixed(1)+' MB). Leyendo geometría…',size:u8.length})}
  const g=globalThis.Core.buildGeom(u8,n=>postMessage({stage:n<0?'Buscando contornos cerrados…':'Leyendo entidades: '+n.toLocaleString('es-AR')}));
  const tr=[...new Set([...g.lb,...g.fb].flatMap(b=>[b.pos.buffer,b.ei.buffer]))];const send=dxf&&dxf.length<200e6;
- try{postMessage({done:true,g,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,dxf:null},tr)}
+ try{postMessage({done:true,g,warn,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,warn,dxf:null},tr)}
 }catch(err){postMessage({error:String(err&&err.message||err)})}};`;
 const mkWorker=()=>new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})),{type:'module'});
 const conv={state:'none',w:null,p:null,err:''};
@@ -1119,29 +1138,29 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
    add('Mesh',{blob,file:f.name,scale:1},f.name.replace(/\.(stl|obj)$/i,''));view('iso');say(`${f.name}: ${P.length.toLocaleString('es-AR')} triángulos`);return}
   if(ext!=='dwg'&&ext!=='dxf')throw new Error('Formato no compatible (usá .dxf, .dwg, .stl, .obj o .json)');
   const head=new Uint8Array(await f.slice(0,4000).arrayBuffer());
-  if(ext==='dwg'){const v=C.dwgVersion(head);if(!v.name)throw new Error('no parece un DWG válido');
+  if(ext==='dwg'){const v=C.dwgVersion(head);f._ver=v;if(!v.name)throw new Error('no parece un DWG válido');
    if(conv.state!=='ready'){if(conv.once){say('Preparando el conversor DWG…');await prepareDWG()}else{convDialog(f.name,v);return}}}
   else if(!/\n\s*0\s*\r?\n\s*SECTION/.test('\n'+String.fromCharCode(...head)))throw new Error('no parece un DXF de texto (los DXF binarios no son compatibles)');
   const mb=f.size/1048576,t0=performance.now();if(mb>600)throw new Error(`el archivo pesa ${fmt(mb,0)} MB y supera lo que el navegador puede leer. Si es un DXF exportado con un plano adentro, abrí el DWG o el DXF original`);say(`Abriendo ${f.name} (${fmt(mb,1)} MB)…`);stage('leyendo el archivo',f.name);
   const buf=await f.arrayBuffer();const small=ext==='dxf'&&f.size<4e6?new TextDecoder().decode(new Uint8Array(buf)):null;
   let r;
-  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let out=mainLib.dwg_write_dxf(new Uint8Array(buf));if(!out)throw new Error('LibreDWG no pudo convertir este archivo');out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out}}
+  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf));if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0?code:0}}
    else{const w=conv.w;conv.w=null;conv.state='none';conv.p=null;updConv();r=await runJob(w,'dwg',buf)}}
   else{let w=null;try{w=mkWorker()}catch{}r=w?await runJob(w,'dxf',buf):{g:C.buildGeom(new Uint8Array(buf))}}
   stage('dibujando');const g=r.g,blob='b'+Date.now().toString(36);DXFC.set(blob,g);
   if(small)doc.blobs[blob]=small;else if(r.dxf&&r.dxf.length<4e6)doc.blobs[blob]=decodeDXF(r.dxf);
   RAW.set(blob,ext==='dxf'?f:(r.dxf||null));
   const u=C.UNITS[g.units]||C.UNITS[0];const DH=C.defaultHidden(g);if((g.zones||[]).length>1)log(`El plano tiene ${g.zones.length} zonas de dibujo separadas; se muestra la principal (${fmt(g.zones[0].frac*100,1)} % de las líneas). Las demás están en Propiedades → Zonas del dibujo.`,1);if(DH.ignored)log(`El archivo marcaba ${DH.n} capas como apagadas, con la mayor parte del dibujo: se muestran todas (Propiedades → Capas para apagarlas).`,1);add('DXF',{blob,file:f.name,scale:u[1],hidden:JSON.stringify(DH.hidden)},f.name.replace(/\.(dxf|dwg)$/i,''));setMode(true);view('fit');stage(null);setTimeout(()=>pickIndex(g),1500);
-  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':''));
+  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:''));if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
   if(g.trunc)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])}
- catch(e){stage(null);if(ext==='dwg'){dwgDialog(f.name,C.dwgVersion(new Uint8Array(0)),e.message||String(e))}say('No se pudo abrir '+f.name+': '+(e.message||e))}}
+ catch(e){stage(null);if(ext==='dwg'){dwgDialog(f.name,f._ver||null,e.message||String(e))}say('No se pudo abrir '+f.name+': '+(e.message||e))}}
 function convDialog(name,v){const ready=()=>modal(`<h2>Conversor DWG listo</h2><p>LibreDWG ya está cargado. Ahora sí podés abrir <b>${esc(name)}</b> (${esc(v.name)}).</p>`,[['Abrir archivo de AutoCAD',()=>{$('file').click()}],['Más tarde']]);
  if(conv.state==='loading'){modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Descargando LibreDWG…</p><p>Te aviso cuando esté listo.</p>`,[['Cerrar']]);prepareDWG().then(ready,e=>dwgDialog(name,v,e.message));return}
  modal(`<h2>${esc(name)} es un DWG (${esc(v.name)})</h2><p>Para abrirlo, WebCAD primero necesita el conversor <b>LibreDWG</b>: el mismo tipo de conversor externo que usa FreeCAD, pero integrado. Se descarga una sola vez (7,8 MB); el archivo no se abre todavía.</p><p>Cuando esté listo te aviso y lo abrís de nuevo.</p>`,
   [['Descargar conversor',()=>{setTimeout(()=>{modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(ready,e=>dwgDialog(name,v,e.message))},0)}],['Cancelar']])}
 function decodeDXF(u8){let t=new TextDecoder('utf-8').decode(u8);if((t.match(/\uFFFD/g)||[]).length>20)t=new TextDecoder('windows-1252').decode(u8);return t}
 function dwgDialog(name,v,err){modal(`<h2>No se pudo abrir ${esc(name)}</h2>
- <p>El conversor integrado (LibreDWG) respondió: <code>${esc(err||'error desconocido')}</code>. Puede ser que esta vista no permita descargar el conversor o que el archivo use objetos que LibreDWG todavía no soporta.</p>
+ <p>El conversor integrado (LibreDWG) respondió: <code>${esc(err||'error desconocido')}</code>.${v&&v.name?` El archivo es de <b>${esc(v.name)}</b> (${esc(v.code)}).`:''} Puede ser que esta vista no permita descargar el conversor o que el archivo use objetos que LibreDWG todavía no soporta.</p>
  <p><b>Opciones gratuitas para convertir a DXF:</b></p><ul><li><b>ODA File Converter</b> (Windows, Mac, Linux): carpeta de entrada → salida “ACAD2018 DXF”.</li><li><b>LibreCAD</b> o <b>QCAD</b>: abrir el DWG → Guardar como → DXF.</li><li><b>LibreDWG</b> (línea de comandos): <code>dwg2dxf ${esc(name)}</code></li></ul><p>Después arrastrá el DXF a WebCAD.</p>`,[['Entendido']])}
 let DLP=null;setTimeout(()=>{try{DLP=window.claude?window.claude.use('downloads'):null}catch{}},0);
 async function offer(filename,data,what){if(data instanceof Blob)data=new Uint8Array(await data.arrayBuffer());if(data==null)return say('El contenido ya no está disponible: volvé a abrir el archivo');
@@ -1201,7 +1220,7 @@ $('cf').addEventListener('submit',e=>{e.preventDefault();const code=$('ci').valu
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{const sb={};for(const [k,v] of Object.entries(doc.blobs))if(typeof v==='string'&&v.length<4e6)sb[k]=v;localStorage.setItem('webcad-doc',JSON.stringify({objects:doc.objects,blobs:sb,tags:doc.tags||{},layers:doc.layers||null}))}catch{try{localStorage.setItem('webcad-doc',JSON.stringify({objects:doc.objects.filter(o=>o.type!=='DXF'),blobs:{}}))}catch{}}},400)}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!SK.o){e.preventDefault();return openSearch()}if(e.target.closest('input,textarea,select'))return;const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();act(e.shiftKey?'redo':'undo')}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();act('redo')}
- else if(k==='delete'||k==='backspace'){act('del')}else if(k===' '&&sel.length){e.preventDefault();mut(()=>sel.forEach(id=>{const o=byId(id);o.vis=!o.vis}))}else if(k==='v'){view('fit')}else if(k==='+'||k==='='){zoomStep(1.3)}else if(k==='-'||k==='_'){zoomStep(1/1.3)}else if(k==='2'){setMode(true)}else if(k==='p'){PAPERPREF=!PAPER;setPaper(!PAPER)}else if(k==='f'&&!e.ctrlKey&&!e.metaKey){setFocus(!document.body.classList.contains('focus'))}else if(k==='3'){setMode(false)}else if(k==='/'||((e.ctrlKey||e.metaKey)&&k==='f')){e.preventDefault();openSearch()}else if(k==='m'){setMeasure(!measuring)}else if(k==='l'&&!e.ctrlKey&&!e.metaKey){act('linep')}else if(k==='r'&&!e.ctrlKey&&!e.metaKey){act('rectp')}else if(k==='escape'){$('modal').classList.remove('on');if(measuring)setMeasure(false);else if(document.body.classList.contains('focus'))setFocus(false);else{SELE=null;setEntHL('sel',null);pick(null)}}});
+ else if(k==='delete'||k==='backspace'){act('del')}else if(k===' '&&sel.length){e.preventDefault();mut(()=>sel.forEach(id=>{const o=byId(id);o.vis=!o.vis}))}else if(k==='v'){view('fit')}else if(k==='+'||k==='='){zoomStep(1.3)}else if(k==='-'||k==='_'){zoomStep(1/1.3)}else if(k==='2'){setMode(true)}else if(k==='p'){PAPERPREF=!PAPER;setPaper(!PAPER)}else if(k==='f'&&!e.ctrlKey&&!e.metaKey){setFocus(!document.body.classList.contains('focus'))}else if(k==='3'){setMode(false)}else if(k==='/'||((e.ctrlKey||e.metaKey)&&k==='f')){e.preventDefault();openSearch()}else if(k==='tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){e.preventDefault();setSide(!document.body.classList.contains('noside'))}else if(k==='m'){setMeasure(!measuring)}else if(k==='l'&&!e.ctrlKey&&!e.metaKey){act('linep')}else if(k==='r'&&!e.ctrlKey&&!e.metaKey){act('rectp')}else if(k==='escape'){$('modal').classList.remove('on');if(measuring)setMeasure(false);else if(document.body.classList.contains('focus'))setFocus(false);else{SELE=null;setEntHL('sel',null);pick(null)}}});
 
 /* ======= Editor de Sketch con restricciones (Mod/Sketcher) ======= */
 const SK={o:null,S:null,tool:'sel',sp:new Set(),se:new Set(),z:4,ox:0,oy:0,pend:[],hov:null,labels:[],hist:[],res:null,ptrs:new Map(),pinch:null};
@@ -1835,8 +1854,10 @@ document.addEventListener('keydown',e=>{if(DRAW||XF||XDRAG||SK.o||$('modal').cla
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();
  let crashed=null;try{crashed=JSON.parse(localStorage.getItem('webcad-stage')||'null');localStorage.removeItem('webcad-stage')}catch{}
- recompute();view('iso');updConv();if(crashed)modal(`<h2>La página se cerró al abrir ${esc(crashed.file||'un archivo')}</h2><p>Se interrumpió en la etapa: <b>${esc(crashed.stage||'—')}</b>. Lo más probable es que el navegador se haya quedado sin memoria con un plano muy grande.</p><p>Probá cerrar otras pestañas y volver a abrirlo. Si se repite, contame en qué etapa se cortó.</p>`,[['Entendido']]);log('Listo. Probá: App.add("Cylinder",{radius:4,height:30,px:20,py:15})',1)}
+ recompute();view('iso');updConv();if(crashed)modal(`<h2>La página se cerró al abrir ${esc(crashed.file||'un archivo')}</h2><p>Se interrumpió en la etapa: <b>${esc(crashed.stage||'—')}</b>. Lo más probable es que el navegador se haya quedado sin memoria con un plano muy grande.</p><p>Probá cerrar otras pestañas y volver a abrirlo. Si se repite, contame en qué etapa se cortó.</p>`,[['Entendido']]);$('sideTab').onclick=()=>setSide(false);try{if(localStorage.getItem('webcad.noside'))setSide(true)}catch(_){}
+ log('Listo. Probá: App.add("Cylinder",{radius:4,height:30,px:20,py:15})',1)}
 }
+
 </script>
 </body>
 </html>

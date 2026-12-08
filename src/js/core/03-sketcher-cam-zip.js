@@ -63,5 +63,15 @@ function gcode(shapes,o){const L=[],r=o.tool/2,passes=Math.max(1,Math.ceil(o.dep
   L.push('G0 X'+f(q[0][0])+' Y'+f(q[0][1]));for(let k=1;k<=passes;k++){const z=-Math.min(o.depth,k*o.step);L.push('G1 Z'+f(z)+' F'+Math.round(o.plunge));for(let i=1;i<=q.length;i++){const p=q[i%q.length];L.push('G1 X'+f(p[0])+' Y'+f(p[1])+(i===1?' F'+Math.round(o.feed):''))}path3.push(q.map(p=>[p[0],p[1],z]))}
   L.push('G0 Z'+f(o.safe))}
  L.push('M5','G0 Z'+f(o.safe),'M30');return {code:L.join('\n')+'\n',paths:path3}}
-G.Core={defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+/* DWG → DXF con LibreDWG tolerando avisos. libredwg-web descarta el DXF ante cualquier código distinto de 0,
+   pero LibreDWG marca con bits lo que encontró: por debajo de 128 (DWG_ERR_CRITICAL) son avisos y el DXF sirve. */
+const DWGERR=[[1,'CRC incorrecto'],[2,'algo aún no soportado'],[4,'objetos de clases no reconocidas'],[8,'tipos de objeto inválidos'],[16,'referencias rotas'],[32,'datos extendidos inválidos'],[64,'valores fuera de rango'],
+ [128,'faltan clases'],[256,'falta una sección'],[512,'falta una página'],[1024,'error interno'],[2048,'DWG inválido'],[4096,'error de lectura'],[8192,'sin memoria']];
+function dwgErrText(c){c=c|0;return c<=0?'':DWGERR.filter(([b])=>c&b).map(x=>x[1]).join(', ')||'código '+c}
+function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
+ if(!W||!W.FS||typeof W.dwg_write_dxf!=='function'){const out=lib.dwg_write_dxf(u8);return {out:out||null,code:out?0:-1}}
+ const FS=W.FS,i='webcad_in.dwg',o='webcad_out.dxf',rm=f=>{try{if(FS.analyzePath(f,false).exists)FS.unlink(f)}catch(_){}};
+ try{rm(o);FS.writeFile(i,u8);const code=W.dwg_write_dxf(i,o)|0;let out=null;try{if(FS.analyzePath(o,false).exists)out=FS.readFile(o)}catch(_){}
+  return {out:out&&out.length?out:null,code}}finally{rm(i);rm(o)}}
+G.Core={dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
