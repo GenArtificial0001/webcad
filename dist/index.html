@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v41</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v42</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -193,7 +193,7 @@ body.noside:not(.focus) .sidetab{display:block}
    <div class="spf"><select id="qt" aria-label="Tipo"><option value="">Todo</option><option value="Texto">Textos</option><option value="Bloque">Bloques</option><option value="Modelo">Objetos del modelo</option></select><select id="ql" aria-label="Capa"></select><select id="qg" aria-label="Etiqueta"></select></div>
    <div class="spn" id="qn"></div><div class="spr" id="qr"></div></div>
   <div id="htip" class="mlab" hidden style="transform:none;background:rgba(15,20,32,.9);color:#e6e9f2;pointer-events:none;font-weight:500"></div>
-  <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" id="dOk" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
+  <div class="dbar" id="dbar" hidden><b id="dTit">Línea</b><input id="dIn" type="text" autocomplete="off" spellcheck="false" placeholder="Largo, @dx,dy o x,y" aria-label="Largo o coordenadas"><button type="button" data-d="orto" id="dOrto" title="Solo horizontal y vertical (F8, o mantené Shift)">Orto</button><button type="button" data-d="snap" id="dSnap" title="Enganchar a extremos, puntos medios, intersecciones y perpendicular (F3)">Referencias</button><button type="button" data-d="z" id="dZ" hidden title="Mover en altura (tecla Z): subí o bajá el mouse, o escribí la altura">Eje Z</button><select id="dLay" aria-label="Capa de dibujo" title="Capa en la que se dibuja"></select><button type="button" data-d="undo" id="dUndo" title="Quita el último punto (Retroceso o U)">Deshacer punto</button><button type="button" data-d="close" id="dClose" title="Une el último punto con el primero (C)">Cerrar</button><button type="button" data-d="ok" id="dOk" class="pri" title="Crea la línea (Enter o doble clic)">Terminar</button><button type="button" data-d="x" title="Descarta lo dibujado">Cancelar</button></div>
   <button class="sidetab" id="sideTab" type="button" title="Mostrar el panel (tecla Tab)" aria-label="Mostrar el panel lateral">›</button>
   <svg class="selbox" id="selbox" hidden aria-hidden="true"><rect class="sb-win"/><line class="sb-line"/></svg>
   <svg class="xbox" id="xbox" hidden aria-label="Caja de transformación"></svg>
@@ -979,7 +979,7 @@ Object.assign(C,{geomThin,packGeom,unpackGeom,openCostMB,WCPLANO:MAGIC});
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v41';const ERRS=[];let errSeen=new Set();
+const VER='v42';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -2673,7 +2673,7 @@ function drawMarks(){const D=DRAW,sn=$('dsnap'),tp=$('dtip');if(!D||!D.cur){sn.h
 function drawHint(){const D=DRAW;if(!D)return;const n=D.pts.length;
  say(D.kind==='rect'?(n?'Tocá la esquina opuesta o escribí ancho,alto (por ejemplo 6000,4000) y Enter. Esc cancela.':'Rectángulo: tocá la primera esquina o escribí x,y y Enter.')
   :(n?'Siguiente punto: tocá, o escribí un largo (6000), @dx,dy o largo<ángulo y Enter. Enter vacío termina · C cierra · Esc sale.':'Línea: tocá el punto inicial o escribí x,y y Enter.'));drawBtns()}
-function drawBtns(){$('dOrto').classList.toggle('on',ORTHO);$('dSnap').classList.toggle('on',OSNAP);if(XF){$('dClose').hidden=true;$('dUndo').hidden=true;$('dLay').hidden=true;return}$('dUndo').hidden=false;$('dLay').hidden=false;const D=DRAW;$('dClose').hidden=!D||D.kind!=='line';$('dClose').disabled=!D||D.pts.length<3;$('dUndo').disabled=!D||!D.pts.length}
+function drawBtns(){$('dOrto').classList.toggle('on',ORTHO);$('dSnap').classList.toggle('on',OSNAP);{const z=$('dZ');if(z){z.hidden=!(XF&&['move','copy','paste'].includes(XF.op));z.classList.toggle('on',!!(XF&&XF.z))}}if(XF){$('dClose').hidden=true;$('dUndo').hidden=true;$('dLay').hidden=true;return}$('dUndo').hidden=false;$('dLay').hidden=false;const D=DRAW;$('dClose').hidden=!D||D.kind!=='line';$('dClose').disabled=!D||D.pts.length<3;$('dUndo').disabled=!D||!D.pts.length}
 function drawStart(kind){if(!THREE)return say('El motor 3D no está disponible');if(XF)xfEnd();xfBoxClose();if(DRAW)drawFinish(false);if(measuring)setMeasure(false);if(!is2D)setMode(true);
  const L=layers();if(!LAY(CURLAY))CURLAY=L[0]?L[0].n:'0';DRAW={kind,pts:[],cur:null,snap:null};DLAST=kind;
  $('dbar').hidden=false;$('dTit').textContent=kind==='rect'?'Rectángulo':'Línea';$('dOk').textContent='Terminar';$('dOk').hidden=false;$('dIn').placeholder='Largo, @dx,dy o x,y';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
@@ -2760,11 +2760,11 @@ const XNAME={move:'Mover',copy:'Copiar',rotate:'Girar',scale:'Escalar',paste:'Pe
 const r3=v=>Math.round(v*1000)/1000,nstr=v=>String(r3(v)),normA=a=>{a=((a%360)+360)%360;return a>180?a-360:a};
 
 /* --- la transformación del plano: p → b + s·R(a)·(p − b) + d   (a en grados, antihorario) --- */
-function xfOf(b,a=0,s=1,d=[0,0]){return {b:[+b[0]||0,+b[1]||0],a:+a||0,s:+s||1,d:[+d[0]||0,+d[1]||0]}}
+function xfOf(b,a=0,s=1,d=[0,0]){return {b:[+b[0]||0,+b[1]||0],a:+a||0,s:+s||1,d:[+d[0]||0,+d[1]||0],dz:+d[2]||0}}
 function xfPt(X,p){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R),x=p[0]-X.b[0],y=p[1]-X.b[1];return [X.b[0]+X.s*(c*x-sn*y)+X.d[0],X.b[1]+X.s*(sn*x+c*y)+X.d[1]]}
 function xfVec(X,v){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R);return [X.s*(c*v[0]-sn*v[1]),X.s*(sn*v[0]+c*v[1])]}
-function xfM4(X){return new THREE.Matrix4().makeTranslation(X.b[0]+X.d[0],X.b[1]+X.d[1],0).multiply(new THREE.Matrix4().makeRotationZ(X.a*D2R)).multiply(new THREE.Matrix4().makeScale(X.s,X.s,X.s)).multiply(new THREE.Matrix4().makeTranslation(-X.b[0],-X.b[1],0))}
-const xfNone=X=>Math.abs(X.a)<1e-9&&Math.abs(X.s-1)<1e-12&&Math.abs(X.d[0])<1e-9&&Math.abs(X.d[1])<1e-9;
+function xfM4(X){return new THREE.Matrix4().makeTranslation(X.b[0]+X.d[0],X.b[1]+X.d[1],X.dz||0).multiply(new THREE.Matrix4().makeRotationZ(X.a*D2R)).multiply(new THREE.Matrix4().makeScale(X.s,X.s,X.s)).multiply(new THREE.Matrix4().makeTranslation(-X.b[0],-X.b[1],0))}
+const xfNone=X=>Math.abs(X.a)<1e-9&&Math.abs(X.s-1)<1e-12&&Math.abs(X.d[0])<1e-9&&Math.abs(X.d[1])<1e-9&&Math.abs(X.dz||0)<1e-9;
 
 /* --- qué se transforma: la selección y lo que la genera; qué se ve afectado: además lo que depende de eso --- */
 const refsOf=o=>TYPES[o.type]?TYPES[o.type].P.filter(d=>d.t==='ref'&&o.p[d.k]).map(d=>o.p[d.k]):[];
@@ -2786,13 +2786,15 @@ function xfObj(o,X,W){const p=o.p,T=TYPES[o.type];if(!T)return;const lbl=o.label
   if((o.type==='Wall'&&(p.lin||p.src))||o.type==='Volumen'){ // su forma sale de la línea: la ubicación es un ajuste relativo
    if(PK.some(k=>+p[k])){const XM=xfM4(X),M=XM.clone().multiply(placeM(p)).multiply(XM.clone().invert()),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s3=new THREE.Vector3();M.decompose(pos,q,s3);const e=new THREE.Euler().setFromQuaternion(q,'ZYX');
     p.px=r3(pos.x);p.py=r3(pos.y);p.pz=r3(pos.z);p.rx=r3(e.x/D2R);p.ry=r3(e.y/D2R);p.rz=r3(e.z/D2R)}}
-  else{const q=xfPt(X,[+p.px||0,+p.py||0]);p.px=r3(q[0]);p.py=r3(q[1]);p.pz=r3((+p.pz||0)*X.s);if(X.a)p.rz=r3(normA((+p.rz||0)+X.a))}}}
+  else{const q=xfPt(X,[+p.px||0,+p.py||0]);p.px=r3(q[0]);p.py=r3(q[1]);p.pz=r3((+p.pz||0)*X.s+(X.dz||0));if(X.a)p.rz=r3(normA((+p.rz||0)+X.a))}}}
  if(o.type==='Linea'||o.type==='Zona'){try{p.pts=parsePts(p.pts).map(q=>xfPt(X,q).map(nstr).join(',')).join('; ')}catch(e){W.add(`${lbl}: puntos inválidos`)}}
+ // altura: las piezas del plano (línea, zona, texto, cota) tienen su propia Z
+ if(X.dz&&['Linea','Zona','Texto','Dim'].includes(o.type))num('z',v=>v+X.dz);
  if(o.type==='Dim'&&!expr(['x1','y1','x2','y2'])){const a=xfPt(X,[+p.x1,+p.y1]),b=xfPt(X,[+p.x2,+p.y2]);p.x1=r3(a[0]);p.y1=r3(a[1]);p.x2=r3(b[0]);p.y2=r3(b[1])}
  if(o.type==='Texto'&&!expr(['x','y'])){const a=xfPt(X,[+p.x,+p.y]);p.x=r3(a[0]);p.y=r3(a[1]);if(X.a&&!expr(['rot']))p.rot=r3(normA((+p.rot||0)+X.a))}
  if(o.type==='Array'&&!expr(['dx','dy'])){const v=xfVec(X,[+p.dx||0,+p.dy||0]);p.dx=r3(v[0]);p.dy=r3(v[1])}
  if(o.type==='Polar'&&!expr(['cx','cy'])){const c=xfPt(X,[+p.cx||0,+p.cy||0]);p.cx=r3(c[0]);p.cy=r3(c[1]);if(X.a&&p.axis!=='z')W.add(`${lbl}: la matriz polar con eje ${String(p.axis).toUpperCase()} no acompaña el giro`)}
- if(o.type==='Mirror'&&!expr(['off'])){const off=+p.off||0;if(p.plane==='XY')p.off=r3(off*X.s);
+ if(o.type==='Mirror'&&!expr(['off'])){const off=+p.off||0;if(p.plane==='XY')p.off=r3(off*X.s+(X.dz||0));
   else if(Math.abs(X.a-Math.round(X.a/90)*90)>1e-6)W.add(`${lbl}: la simetría solo acompaña giros de a 90°`);
   else{const q=xfPt(X,p.plane==='YZ'?[off,X.b[1]]:[X.b[0],off]);if(((Math.round(X.a)%180)+180)%180===90)p.plane=p.plane==='YZ'?'XZ':'YZ';p.off=r3(p.plane==='YZ'?q[0]:q[1])}}}
 function xfLabel(l){const base=String(l||'Objeto').replace(/ \(\d+\)$/,''),has=new Set(doc.objects.map(o=>o.label));let n=2;while(has.has(`${base} (${n})`))n++;return `${base} (${n})`}
@@ -2805,8 +2807,8 @@ function xfApply(ids,X,copy){const W=new Set();ids=ids.filter(id=>byId(id));
     for(const d of TYPES[o.type].P)if(d.t==='ref'&&c.p[d.k]&&map.has(c.p[d.k]))c.p[d.k]=map.get(c.p[d.k]);doc.objects.push(c);cl.push(c)}T=cl;out=ids.map(id=>map.get(id))}
   for(const o of T)xfObj(o,X,W);sel=out.slice()});
  log(`App.transformar(${JSON.stringify(ids)},${JSON.stringify({b:X.b,a:X.a,s:X.s,d:X.d,copy:!!copy})})`);return {ids:out,W}}
-function xfReport(op,res,X,F){if(!res.ids.length){say([...res.W].join(' · ')||'No hay nada que cambiar');return}const n=res.ids.length,ob=n>1?` ${n} objetos`:'',dist=fmt(Math.hypot(X.d[0],X.d[1]),0);
- let t=op==='rotate'?`Girado${ob} ${fmt(X.a,1)}°`:op==='scale'?`Escalado${ob} × ${fmt(X.s,3)}`:(op==='copy'||op==='paste')?`${n>1?n+' objetos copiados':'Copia creada'} a ${dist} mm`:`Movido${ob} ${dist} mm`;
+function xfReport(op,res,X,F){if(!res.ids.length){say([...res.W].join(' · ')||'No hay nada que cambiar');return}const n=res.ids.length,ob=n>1?` ${n} objetos`:'',dz=X.dz||0,h=Math.hypot(X.d[0],X.d[1]),dist=dz?(h>1e-9?`${fmt(h,0)} mm en planta y ${dz>0?'+':''}${fmt(dz,0)} mm en Z`:`${dz>0?'+':''}${fmt(dz,0)} mm en Z`):fmt(h,0)+' mm';
+ let t=op==='rotate'?`Girado${ob} ${fmt(X.a,1)}°`:op==='scale'?`Escalado${ob} × ${fmt(X.s,3)}`:(op==='copy'||op==='paste')?`${n>1?n+' objetos copiados':'Copia creada'} a ${dist}`:`Movido${ob} ${dist}`;
  const dep=F&&F.A?F.A.size-F.S.size:0;if(dep>0&&op!=='copy'&&op!=='paste')t+=` · también se acomodó lo que depende (${dep})`;if(F&&F.op==='copy')t+=' · tocá otro destino para otra copia, o Enter para terminar';
  if(res.W.size)t+=' · '+[...res.W].join(' · ');say(t)}
 
@@ -2835,41 +2837,52 @@ const xfFinish=()=>xfEnd(false);
 function xfHint(){const F=XF;if(!F)return;const o=F.op;let t;
  if(o==='paste')t='Pegar: tocá dónde va (la esquina inferior izquierda de lo copiado sigue al cursor), o escribí x,y. Esc cancela.';
  else if(!F.base)t=o==='rotate'?'Girar: tocá el centro de giro (o escribí x,y y Enter).':o==='scale'?'Escalar: tocá el punto fijo, el que no se mueve al ampliar (o escribí x,y).':`${XNAME[o]}: tocá el punto base, por ejemplo una esquina (o escribí x,y).`;
- else if(o==='move'||o==='copy')t=`Tocá el destino, o escribí la distancia (6000), @dx,dy o largo<ángulo y Enter. Shift: recto${o==='copy'?' · Enter termina':''} · Esc cancela.`;
+ else if(o==='move'||o==='copy')t=F.z?`Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta · Esc cancela.`:`Tocá el destino, o escribí la distancia (6000), @dx,dy, @dx,dy,dz o largo<ángulo y Enter. Z: mover en altura · Shift: recto${o==='copy'?' · Enter termina':''} · Esc cancela.`;
  else if(o==='rotate')t='Mové el mouse o escribí el ángulo en grados (90, -45) y Enter. Shift: de a 15° · Esc cancela.';
  else t=F.ref?'Mové el mouse: la distancia al punto fijo da el tamaño. Tocá para aplicar o escribí el factor.':'Escribí el factor (2 = el doble, 0.5 = la mitad, 150%) y Enter, o tocá un punto de referencia y después el nuevo tamaño.';
- say(t);$('dIn').placeholder=o==='paste'?'x,y':!F.base?'x,y':o==='rotate'?'Ángulo (°)':o==='scale'?'Factor (2, 0.5)':'Distancia o @dx,dy'}
+ say(t);$('dIn').placeholder=o==='paste'?'x,y':!F.base?'x,y':o==='rotate'?'Ángulo (°)':o==='scale'?'Factor (2, 0.5)':F.z?'Altura en Z (500, -200)':'Distancia, @dx,dy o @dx,dy,dz'}
 function xfFrom(p,shift){const F=XF,b=F&&F.base;if(!b||!p)return null;
  if(F.op==='rotate'){if(Math.hypot(p[0]-b[0],p[1]-b[1])<1e-9)return null;let a=angDeg(p[0]-b[0],p[1]-b[1]);if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;return xfOf(b,normA(a))}
  if(F.op==='scale'){if(!F.ref)return null;const d0=Math.hypot(F.ref[0]-b[0],F.ref[1]-b[1]),d1=Math.hypot(p[0]-b[0],p[1]-b[1]);if(d0<1e-9||d1<1e-9)return null;return xfOf(b,0,d1/d0)}
- return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1]])}
+ return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1],F.dzKeep||0])}
 function xfResolve(e){const F=XF,mv=F.base&&['move','copy','paste'].includes(F.op);return pickPt(e,{last:F.base,ortho:mv&&ORTHO!==!!e.shiftKey,skip:F.base&&F.op!=='scale'?F.A:null})}
-function xfMoveQ(e){XMV=e;if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
+// mover en altura: distancia a lo largo de la vertical del punto de referencia (rayo del mouse contra esa vertical); de frente, por el movimiento vertical en pantalla
+function zDist(Z,e){const {ray}=rayAt(e),O=ray.ray.origin,v=ray.ray.direction,P0=new THREE.Vector3(Z.r[0],Z.r[1],Z.r[2]||0),w0=P0.clone().sub(O),b=v.z,den=1-b*b,r=canvas.getBoundingClientRect();
+ const dc=camera.position.distanceTo(P0),wpp=camera.isOrthographicCamera?(camera.top-camera.bottom)/(camera.zoom||1)/(r.height||1):2*dc*Math.tan((camera.fov||40)*Math.PI/360)/(r.height||1);
+ const t=den<.03?-(e.clientY)*wpp:(b*v.dot(w0)-w0.z)/den;if(Z.t0==null)Z.t0=t;const st=Math.pow(10,Math.floor(Math.log10(Math.max(wpp*2,1e-3))));return Math.round((t-Z.t0)/st)*st}
+function zToggle(S,X,ev){if(S.z){S.dzKeep=(S.X&&S.X.dz)||S.dzKeep||0;S.z=null;return false}const d=X?X.d:[0,0];S.z={dxy:d.slice(),keep:(X&&X.dz)||S.dzKeep||0,r:[S.base[0]+d[0],S.base[1]+d[1],0],t0:null};if(ev)zDist(S.z,ev);return true}
+function zX(S,e){const Z=S.z;return xfOf(S.base,0,1,[Z.dxy[0],Z.dxy[1],Z.keep+zDist(Z,e)])}
+function zTip(S,X,e,copy){const tp=$('dtip'),sn=$('dsnap'),r=canvas.getBoundingClientRect();sn.hidden=true;tp.textContent=`${copy?'Copia · ':''}Z ${X.dz>=0?'+':''}${fmt(X.dz,Math.abs(X.dz)<10?1:0)} mm`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
+function xfZ(){const F=XF;if(!F||!['move','copy','paste'].includes(F.op))return;if(!F.base)return say('Primero tocá el punto base; después Z para moverlo en altura');const on=zToggle(F,F.X,XMV);F.mag=null;drawBtns();xfHint();if(on)say('Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta')}
+function xfMoveQ(e){XMV=e;if(XF.z&&XF.base){if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF||!XF.z)return;XF.raf=0;const ev=XMV;XF.X=zX(XF,ev);XF.cur=[XF.base[0]+XF.X.d[0],XF.base[1]+XF.X.d[1]];xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();zTip(XF,XF.X,ev,XF.op!=='move')});return}
+ if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
  xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();xfMarks()})}
-function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
+function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(F&&F.z&&F.X&&XMV)return zTip(F,F.X,XMV,F.op!=='move');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
  if(F.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[F.snap]}</svg><span>${SNAPN[F.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
  const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
  tp.textContent=t;tp.hidden=!t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px'}
-function xfClick(e){const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
+function xfClick(e){if(XF.z&&XF.base){const X=zX(XF,e);return xfCommit(X)}const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
 function xfPoint(p,{shift}={}){const F=XF;if(!F)return;
  if(!F.base){F.base=p;xfHint();return}
  if(F.op==='scale'&&!F.ref){if(Math.hypot(p[0]-F.base[0],p[1]-F.base[1])<1e-6)return say('La referencia tiene que estar lejos del punto fijo');F.ref=p;xfHint();return}
  const X=xfFrom(p,shift);if(X)xfCommit(X)}
 function xfCommit(X){const F=XF;if(!F)return;if(xfNone(X))return say('No hay nada que cambiar: el destino coincide con el punto base');const copy=F.op==='copy'||F.op==='paste';
  xfShow(F.A,null);const MG=F.mag&&F.mag.X===X?F.mag:null;F.mag=null;const res=xfApply(F.ids,X,copy);if(res.ids.length)F.n++;xfReport(F.op,res,X,F);if(['move','copy','paste'].includes(F.op))joinAfter(res,MG,copy,F.ids);
- if(F.op==='copy'&&res.ids.length){F.X=null;xfGuide();return}xfEnd(true)}  // Copiar sigue desde el mismo punto base, como en AutoCAD
+ if(F.op==='copy'&&res.ids.length){F.X=null;if(F.z){F.z.t0=null}xfGuide();return}xfEnd(true)}  // Copiar sigue desde el mismo punto base, como en AutoCAD
 function xfInput(s){const F=XF;if(!F)return false;s=String(s||'').trim().replace(/\s+/g,'').replace(/°$/,'');if(!s)return false;
  if(!F.base){const p=parsePt(s.replace(/^@/,'#'),null,null);if(typeof p==='string'){say(p);return false}xfPoint(p);return true}
  if(F.op==='rotate'){if(!/^-?\d+(\.\d+)?$/.test(s)){say('Escribí el ángulo en grados, por ejemplo 90 o -45');return false}xfCommit(xfOf(F.base,normA(+s)));return true}
  if(F.op==='scale'){const m=s.match(/^(\d+(?:\.\d+)?)(%)?$/);if(!m||!(+m[1]>0)){say('Escribí un factor mayor que cero: 2, 0.5 o 150%');return false}xfCommit(xfOf(F.base,0,m[2]?+m[1]/100:+m[1]));return true}
- const p=parsePt(s,F.base,F.cur);if(typeof p==='string'){say(p);return false}xfCommit(xfOf(F.base,0,1,[p[0]-F.base[0],p[1]-F.base[1]]));return true}
-function xfBar(k){if(k==='orto'||k==='snap')return drawToggle(k);if(k==='ok'||k==='x')xfEnd()}
+ const m3=s.match(/^@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);if(m3){xfCommit(xfOf(F.base,0,1,[+m3[1],+m3[2],+m3[3]]));return true}
+ if(F.z){if(!/^-?\d+(\.\d+)?$/.test(s)){say('En el eje Z escribí la altura en mm: 500 sube, -200 baja');return false}xfCommit(xfOf(F.base,0,1,[F.z.dxy[0],F.z.dxy[1],F.z.keep+(+s)]));return true}
+ const p=parsePt(s,F.base,F.cur);if(typeof p==='string'){say(p);return false}xfCommit(xfOf(F.base,0,1,[p[0]-F.base[0],p[1]-F.base[1],F.dzKeep||0]));return true}
+function xfBar(k){if(k==='z')return xfZ();if(k==='orto'||k==='snap')return drawToggle(k);if(k==='ok'||k==='x')xfEnd()}
 function xfInKey(e){const t=e.target;if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(t.value.trim()){if(xfInput(t.value))t.value=''}else xfFinish();if(!XF)t.blur()}
  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(t.value)t.value='';else{t.blur();xfEnd()}}}
 function xfKey(e,tg){const stop=()=>{e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation&&e.stopPropagation()};
- if(XDRAG){if(e.key==='Escape'){xfDragCancel();stop()}return}if(tg)return;const k=e.key,lk=String(k).toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(XDRAG){if(e.key==='Escape'){xfDragCancel();stop()}else if(String(e.key).toLowerCase()==='z'&&!(e.ctrlKey||e.metaKey)&&XDRAG.on){const D=XDRAG;zToggle(D,D.X,XMV);D.mag=null;say(D.z?'Eje Z: subí o bajá el mouse y soltá. Z vuelve a la planta':'Planta: mové en X e Y');stop()}return}if(tg)return;const k=e.key,lk=String(k).toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(/^[0-9.,@#<\-%]$/.test(k)&&!mod){const i=$('dIn');i.value+=k;i.focus()}else if(k==='Enter'||k===' ')xfFinish();else if(k==='Escape')xfEnd();
- else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else if(k!=='Backspace'&&k!=='Delete')return;stop()}
+ else if(lk==='z'&&!mod&&!e.altKey)xfZ();else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else if(k!=='Backspace'&&k!=='Delete')return;stop()}
 
 /* --- portapapeles (Ctrl+C / Ctrl+V) --- */
 function xfClip(){const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(!ids.length)return say('Los planos importados no se copian al portapapeles');const b=xfBounds(xfAffected(xfSet(ids)));
@@ -2884,8 +2897,9 @@ if(THREE){
  window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||PP||measuring||!sel.length)return;
   const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(ids.length!==sel.length||!hitSel(e))return; // un plano importado se mueve con el comando Mover, no arrastrando
   const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
- window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
-  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1]]);D.mag=magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
+ window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;XMV=e;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
+  if(D.z){D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=zX(D,e);xfShow(D.A,D.X,D.copy);zTip(D,D.X,e,D.copy);return}
+  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1],D.dzKeep||0]);D.mag=D.dzKeep?null:magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
   const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],0),r),sn=$('dsnap'),tp=$('dtip');
   if(P.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[P.snap]}</svg><span>${SNAPN[P.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
   tp.textContent=`${D.copy?'Copia · ':''}${fmt(Math.hypot(D.X.d[0],D.X.d[1]),0)} mm`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false},true);
@@ -2896,7 +2910,7 @@ if(THREE){
 
 /* --- empujar con las flechas: el paso es una medida redonda según el zoom; Shift multiplica por 10 --- */
 function nudgeStep(){const r=canvas.getBoundingClientRect(),d=camera.position.distanceTo(controls.target),px=2*d*Math.tan(camera.fov*D2R/2)/(r.height||1);return Math.pow(10,Math.round(Math.log10(Math.max(px*10,1e-3))))}
-function nudge(dx,dy){const ids=sel.filter(id=>byId(id));if(!ids.length)return;const X=xfOf([0,0],0,1,[dx,dy]),S=xfSet(ids);xfReport('move',xfApply(ids,X,false),X,{S,A:xfAffected(S)})}
+function nudge(dx,dy,dz=0){const ids=sel.filter(id=>byId(id));if(!ids.length)return;const X=xfOf([0,0],0,1,[dx,dy,dz]),S=xfSet(ids);xfReport('move',xfApply(ids,X,false),X,{S,A:xfAffected(S)})}
 
 /* --- caja de transformación (T): adentro mueve, las esquinas amplían, la manija de arriba gira --- */
 function planePt(e){const {ray}=rayAt(e),h=new THREE.Vector3();return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),h)?[h.x,h.y]:null}
@@ -2933,12 +2947,13 @@ document.addEventListener('keydown',e=>{if(DRAW||XF||XDRAG||SK.o||$('modal').cla
  if(mod&&!e.altKey&&!e.shiftKey&&lk==='v'){if(!CLIP)return;e.preventDefault();return xfPaste()}
  if(mod||e.altKey)return;
  if(lk==='d')act('xmove');else if(lk==='c')act('xcopy');else if(lk==='g')act('xrot');else if(lk==='e')act('xscale');else if(lk==='t')act('xbox');
+ else if((k==='PageUp'||k==='PageDown')&&sel.length){e.preventDefault();const s=nudgeStep()*(e.shiftKey?10:1);nudge(0,0,k==='PageUp'?s:-s)}
  else if(/^Arrow/.test(k)&&sel.length){e.preventDefault();const s=nudgeStep()*(e.shiftKey?10:1),v={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,s],ArrowDown:[0,-s]}[k];nudge(v[0],v[1])}});
 
 {const term=App.terminar;Object.assign(App,{
  transformar:(ids,o={})=>{ids=Array.isArray(ids)?ids:[ids];const b=o.base||[0,0],X=o.op==='rotate'?xfOf(b,o.angle):o.op==='scale'?xfOf(b,0,o.factor):xfOf(b,0,1,o.d||[0,0]);const r=xfApply(ids,X,o.op==='copy');return {ids:r.ids,avisos:[...r.W]}},
  comando:k=>{xfStart({mover:'move',copiar:'copy',girar:'rotate',escalar:'scale'}[k]||k);return !!XF},copiarSel:()=>{xfClip();return !!CLIP},pegar:()=>{xfPaste();return !!XF},
- cajaTransformar:()=>{xfBoxToggle();return !!XBOX},_sel:ids=>{sel=(Array.isArray(ids)?ids:[ids]).filter(id=>byId(id))},terminar:c=>{if(XF){xfFinish();return null}return term(c)},_xf:{xfPt,xfOf,nudgeStep}})}
+ cajaTransformar:()=>{xfBoxToggle();return !!XBOX},_sel:ids=>{sel=(Array.isArray(ids)?ids:[ids]).filter(id=>byId(id))},terminar:c=>{if(XF){xfFinish();return null}return term(c)},_xf:{xfPt,xfOf,nudgeStep,z:()=>{xfZ();return !!(XF&&XF.z)},nudge,estado:()=>XF?{op:XF.op,base:XF.base,z:!!XF.z}:null}})}
 /* ===== Seleccionar y bloquear =====
    Recuadro como AutoCAD: de izquierda a derecha toma lo que queda entero adentro (azul); de derecha a izquierda, todo lo que toca (verde).
    Por línea (Borde de AutoCAD): traza una línea y toma todo lo que cruza.

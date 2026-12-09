@@ -22,6 +22,8 @@ jobs:
         run: node tests/navegador-celular.test.mjs
       - name: Navegador real (DWG con LibreDWG, descargar una vez y abrir solo)
         run: node tests/navegador-dwg.test.mjs
+      - name: Navegador real (mover en Z)
+        run: node tests/navegador-mover-z.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs
