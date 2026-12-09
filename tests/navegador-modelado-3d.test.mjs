@@ -37,6 +37,9 @@ try {
   const A = await ev(`App.add('Box',{length:1000,width:600,height:400,px:-60000,py:-60000,pz:0},'Mesa')`), V = 1000 * 600 * 400;
   await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await sleep(300); await ev(`App._pp.mirar('${A}')`); await sleep(700);
   const scr = (x, y, z) => ev(`(()=>{const c=document.getElementById('c').getBoundingClientRect(),q=App._iman.scr(${x},${y},${z});return [q[0]+c.left,q[1]+c.top]})()`);
+  // espera a que la cámara termine de moverse (Mirar anima la vista): dos lecturas iguales seguidas
+  const settle = async () => { let prev = ''; for (let k = 0; k < 40; k++) { const q = JSON.stringify(await scr(0, 0, 0)); if (q === prev) return; prev = q; await sleep(150) } };
+  await settle();
   const onC = async q => q && await ev(`document.elementFromPoint(${q[0]},${q[1]})===document.getElementById('c')`);
   const click = async q => { await mouse('mouseMoved', q[0], q[1]); await sleep(80); await mouse('mousePressed', q[0], q[1], 1); await mouse('mouseReleased', q[0], q[1], 0); await sleep(200) };
   const last = () => ev(`(()=>{const l=App.list();return l[l.length-1].split(' ')[0]})()`), vol = id => ev(`App._ref3d.volumen('${id}')`);
@@ -59,18 +62,18 @@ try {
   t('chaflán de 100 en una arista de 1000: −5 000 000', Math.abs((await vol(Ch)) - (V - 5e6)) < 1, (await vol(Ch))?.toFixed(1));
   await ev('App.undo()'); await sleep(200);
   // 3) Vaciar: tocar la tapa deja la caja abierta arriba
-  const A2 = await ev(`App.add('Box',{length:1000,width:600,height:400,px:-56000,py:-60000,pz:0},'Caja')`); await ev(`App._pp.mirar('${A2}')`); await sleep(700);
+  const A2 = await ev(`App.add('Box',{length:1000,width:600,height:400,px:-56000,py:-60000,pz:0},'Caja')`); await ev(`App._pp.mirar('${A2}')`); await sleep(700); await settle();
   await ev(`App._sel(['${A2}'])`); await ev(`App.accion('shell3d')`); await sleep(100); await click(await scr(-55500, -59700, 400)); await sleep(600);
   const S = await last(), sp = await ev(`App.get('${S}').p`), sv = await vol(S), t0 = sp.t, ins = (1000 - 2 * t0) * (600 - 2 * t0) * (400 - t0);
   t('tocar la tapa crea un Vaciado abierto arriba con paredes del espesor propuesto', (await ev(`App.get('${S}').type`)) === 'Shell' && sp.abierta === '+z' && Math.abs(sv - (V - ins)) < 1, `t ${t0} · ${sv?.toFixed(0)} vs ${(V - ins).toFixed(0)}`);
-  await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await ev(`App._sel(['${S}'])`); await ev(`App._pp.mirar('${S}')`); await sleep(800); await shot('mod-3-vaciado.png');
+  await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await ev(`App._sel(['${S}'])`); await ev(`App._pp.mirar('${S}')`); await sleep(800); await settle(); await shot('mod-3-vaciado.png');
   await ev('App.undo()'); await sleep(200);
   // 4) Barrido: un Sketch rectangular de 40 × 40 por una L de 2000 + 1000
   const sk = await ev(`App.add('Sketch',{prof:'rect',a:40,b:40,cx:0,cy:0})`), ln = await ev(`App.add('Linea',{pts:'-50000,-50000; -48000,-50000; -48000,-49000',z:100})`);
   await ev(`App._sel(['${sk}','${ln}'])`); await ev(`App.accion('sweep3d')`); await sleep(500);
   const W = await last(), wv = await vol(W), wb = await ev(`App._ref3d.bbox('${W}')`);
   t('Barrido: Sketch + Línea da un caño de 40 × 40 a lo largo de 3000 (4 800 000)', (await ev(`App.get('${W}').type`)) === 'Sweep' && Math.abs(wv - 1600 * 3000) < 1600 * 3000 * 0.02, `${wv?.toFixed(0)} · bbox ${wb && wb.map(v => v.toFixed(0)).join(',')} · error ${await ev(`App._ref3d.error('${W}')`)}`);
-  await ev(`App._pp.mirar('${W}')`); await sleep(600); await shot('mod-4-barrido.png');
+  await ev(`App._pp.mirar('${W}')`); await sleep(600); await settle(); await shot('mod-4-barrido.png');
   const errs = logs.filter(l => /EXC|Error/.test(l)); t('sin errores en la consola', !errs.length, errs.slice(0, 3).join(' | '));
 } catch (e) { console.log('ERROR', e.stack || e.message); bad++ }
 finally { console.log(`Navegador (redondeo, vaciado, barrido): ${ok} bien, ${bad} mal`); try { ws && ws.close() } catch { } chrome.kill(); srv.close(); try { fs.rmSync(prof, { recursive: true, force: true }) } catch { } process.exit(bad ? 1 : 0) }

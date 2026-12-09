@@ -38,6 +38,9 @@ try {
   await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await sleep(300);
   await ev(`App._pp.mirar('${A}')`); await sleep(700);
   const scr = (x, y, z) => ev(`(()=>{const c=document.getElementById('c').getBoundingClientRect(),q=App._iman.scr(${x},${y},${z});return [q[0]+c.left,q[1]+c.top]})()`);
+  // espera a que la cámara termine de moverse (Mirar anima la vista): dos lecturas iguales seguidas
+  const settle = async () => { let prev = ''; for (let k = 0; k < 40; k++) { const q = JSON.stringify(await scr(0, 0, 0)); if (q === prev) return; prev = q; await sleep(150) } };
+  await settle();
   const pick = (q, z) => ev(`App._ref3d.pick(${q[0]},${q[1]}${z != null ? ',' + z : ''})`);
   // un punto de pantalla 4 px hacia adentro de la pieza, para que el rayo la toque
   const near = async (P, Cn) => { const a = await scr(...P), c = await scr(...Cn), L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [a[0] + (c[0] - a[0]) / L * 4, a[1] + (c[1] - a[1]) / L * 4] };
@@ -76,7 +79,7 @@ try {
   const L = await ev(`(()=>{const l=App.list(),id=l[l.length-1].split(' ')[0],o=App.get(id);return {n:l.length,type:o.type,z:o.p.z,pts:o.p.pts}})()`);
   t('una línea cuyo primer punto tiene altura queda a esa altura', L.n === n0 + 1 && L.type === 'Linea' && L.z === 400 && L.pts === '-59500,-59700; -59100,-59500', JSON.stringify(L));
   await ev('App.undo()'); await sleep(150);
-  await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await ev(`App._pp.mirar('${A}')`); await sleep(700);
+  await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='iso');b&&b.click();return 1})()`); await ev(`App._pp.mirar('${A}')`); await sleep(700); await settle();
   // 5) Sketch sobre cara: tocar la tapa crea un Sketch apoyado en ella y abre el editor
   await ev(`App.accion('skface')`); await sleep(100); t('el modo Sketch sobre cara se activa', await ev('App._skf.activo()'));
   await click(await scr(-59300, -59600, 400)); await sleep(500);
