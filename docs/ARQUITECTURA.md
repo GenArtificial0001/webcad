@@ -74,7 +74,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `33-sombreado-bloques.js` | Sombrear (tocar adentro; contorno más chico y huecos directos), Crear / Insertar / Editar bloque; tipos `Hatch`, `Block` (definición, sin dibujo propio) e `Insert` (copia con ubicación y escala) en `02-tipos-de-objetos.js`; `mut` anidado guarda un solo paso de deshacer | HATCH, BLOCK, INSERT y BEDIT de AutoCAD |
 | `34-vistas-cotas.js` | Vistas (frente, planta y lateral en ISO E), Corte, Cota angular, Cota de radio y de diámetro; tipos `View`, `DimAng`, `DimRad` en `02-tipos-de-objetos.js` | TechDraw (vistas, cortes, cotas) de FreeCAD; DIMANGULAR/DIMRADIUS/DIMDIAMETER de AutoCAD |
 | `35-laminas-pdf.js` | Lámina alrededor del dibujo (`sheetFit` elige la escala normal), PDF a escala (`sheetPdf`: recorta al marco, grosores por tipo, trazos/eje, textos, rellenos, sólidos en planta con `viewEdges`); tipo `Sheet` en `02-tipos-de-objetos.js` | TechDraw Page/Template de FreeCAD; Layout y Plot de AutoCAD |
-| `36-inicio.js` | Inicio de la aplicación | — |
+| `36-corte-vivo.js` | Corte en vivo: `renderer.clippingPlanes` global, tapas con las caras de atrás en color (`secApply` corre después de `render0`), contorno del plano, barra X/Y/Z, posición, invertir | Section Plane de SketchUp; Clipping de FreeCAD |
+| `37-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

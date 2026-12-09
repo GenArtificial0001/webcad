@@ -35,6 +35,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'corte3d':return SEC?secStop():secStart('z');
  case 'lamina':return sheetMake();
  case 'pdfesc':return pdfCmd();
  case 'vistas3':return viewsMake();

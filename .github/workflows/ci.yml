@@ -38,6 +38,8 @@ jobs:
         run: node tests/navegador-vistas-cotas.test.mjs
       - name: Navegador real (láminas y PDF a escala)
         run: node tests/navegador-laminas-pdf.test.mjs
+      - name: Navegador real (corte en vivo)
+        run: node tests/navegador-corte-vivo.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

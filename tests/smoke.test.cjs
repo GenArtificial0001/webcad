@@ -334,6 +334,9 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   // el PDF (tamaño de página, escala real, textos) se verifica en el núcleo y en Chrome real (tests/navegador-laminas-pdf.test.mjs)
   eq(A._lamina.ajuste([0,0,20000,10000],'A3','h').n,75,'20 × 10 m entran en A3 a 1:75');eq(A._lamina.ajuste([0,0,3000,2000],'A4','h').n,20,'3 × 2 m en A4 a 1:20');eq(A._lamina.ajuste([0,0,3000,8000],'A3','v').n,25,'3 × 8 m en A3 vertical a 1:25');
   const sh=A.add('Sheet',{formato:'A2',escala:'100',titulo:'Planta'});eq([A.get(sh).type,err(sh)],['Sheet',false],'lámina A2 1:100');const bad=A.add('Sheet',{escala:'0'});eq(err(bad),true,'escala inválida da error');frames(2)});
+ await run('corte en vivo',async()=>{const A=globalThis.App;
+  // el recorte y la tapa de color se verifican en Chrome real con píxeles (tests/navegador-corte-vivo.test.mjs); acá, que el comando no rompa nada y se cierre
+  const n0=A.list().length;A.accion('corte3d');A.accion('corte3d');A._corte.cerrar();if(A._corte.estado()!==null)throw new Error('el corte debería quedar apagado');if(A.list().length!==n0)throw new Error('el corte no debe crear objetos');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

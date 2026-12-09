@@ -263,3 +263,16 @@ Pruebas: núcleo (6 casos de PDF: página A3, tabla xref, línea de 100 mm = 283
 Limitaciones: una sola página por lámina; Helvetica estándar (sin fuentes incrustadas; caracteres fuera de WinAnsi salen como «?»); los rellenos se imprimen en gris; los planos DXF importados muy grandes hacen el PDF pesado; dentro del entorno de artefactos el PDF se descarga dentro de un .zip (como los demás formatos).
 
 Siguiente: punto 6 (corte de sección en vivo).
+
+## Entrega v50 — 2026-12-09 / Claude (Opus 5.5)
+Punto 6 del plan: corte de sección en vivo.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| VIS-001 | Implementado; verificado en Chrome real | `36-corte-vivo.js` (nuevo): plano global de recorte de three.js; después de armar la escena, las piezas pasan a dibujar solo sus caras de frente y se agrega una copia con las caras de atrás en color de corte (así lo cortado se ve lleno); contorno del plano alrededor de las piezas; barra con eje, deslizador, medida, invertir y quitar. `36-inicio.js` pasa a `37-inicio.js`. |
+
+Pruebas: smoke «corte en vivo» en las tres configuraciones, `tests/navegador-corte-vivo.test.mjs` en Chrome real (11 de 11, leyendo el color de los píxeles: sin corte no hay color de corte; con el plano a media altura sí; invertido no; movido a 200 sí; barra, eje X, el volumen del modelo no cambia, quitarlo devuelve el mismo píxel).
+
+Limitaciones: un solo plano; la tapa es el interior pintado (no una cara real, por eso no se exporta); las líneas de los planos DXF también se recortan.
+
+Siguiente: punto 7 (unidades y precisión configurables).

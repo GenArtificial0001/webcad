@@ -67,7 +67,7 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Láminas con rótulo y escala | ✅ v49 A4…A0, apaisada o vertical, escala normal automática, rótulo de Futur@ | smoke, navegador-laminas-pdf |
 | PDF a escala (1:50, 1:100) | ✅ v49 vectorial, medida real del papel, tipos de línea y grosores, textos con tildes | core «PDF…», navegador-laminas-pdf (y qpdf/pdftoppm al desarrollar) |
 | Vistas y cortes generados desde el 3D | ✅ v48 frente, planta, laterales, posterior, inferior e isométrica, con aristas ocultas; corte rayado; paramétricas | core «frente de una caja…», «corte por el medio…», navegador-vistas-cotas |
-| Corte de sección en vivo | ⬜ **punto 6** | pendiente |
+| Corte de sección en vivo | ✅ v50 plano en X, Y o Z con barra, invertir, cara cortada llena; no cambia el modelo | navegador-corte-vivo (píxeles) |
 
 ## 6. Archivo, unidades y seguridad del trabajo
 
