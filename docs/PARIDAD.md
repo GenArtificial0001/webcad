@@ -48,12 +48,12 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Herramienta | Estado | Requisito |
 |---|---|---|
 | Línea, polilínea, rectángulo | ✅ | navegador-iman |
-| Círculo, arco, polilínea con arcos, polígono, elipse | ⬜ **punto 4** | pendiente |
-| Desfase (offset) | ⬜ **punto 4** | pendiente |
-| Recortar / alargar | ⬜ **punto 4** | pendiente |
-| Empalme y chaflán 2D | ⬜ **punto 4** | pendiente |
-| Sombreado | 🟡 se leen de DXF; ⬜ crear **punto 4** | pendiente |
-| Bloques propios (crear / insertar) | 🟡 se leen de DXF; ⬜ crear **punto 4** | pendiente |
+| Círculo, arco, polilínea con arcos, polígono, elipse | ✅ v46 círculo, arco por 3 puntos, arco tangente en la polilínea (A), polígono regular · ⬜ elipse | core «comba…», smoke «dibujo 2D…», navegador-dibujo-2d |
+| Desfase (offset) | ✅ v46 rectos y arcos | core, navegador-dibujo-2d |
+| Recortar / alargar | ✅ v46 (alargar: extremos rectos) | core, navegador-dibujo-2d |
+| Empalme y chaflán 2D | ✅ v46 empalme en la esquina de una polilínea · ⬜ entre dos líneas distintas y chaflán 2D | core, navegador-dibujo-2d |
+| Sombreado | 🟡 se leen de DXF; ⬜ crear **punto 4 (v47)** | pendiente |
+| Bloques propios (crear / insertar) | 🟡 se leen de DXF; ⬜ crear **punto 4 (v47)** | pendiente |
 | Unir, imán de extremos, pinzamientos | ✅ v37 | navegador-iman |
 | Capas, bloquear | ✅ | smoke |
 

@@ -211,3 +211,16 @@ Pruebas: núcleo (17 casos nuevos con volúmenes exactos o con la tolerancia del
 Limitaciones: solo aristas rectas entre caras planas (no las de un cilindro ni las curvas); donde se juntan tres aristas redondeadas la esquina queda como el cruce de los cilindros, sin la esfera de esquina; el vaciado con cara abierta en piezas no convexas puede abrir de más; el barrido sigue una Línea (horizontal, a su altura), no una curva 3D libre.
 
 Siguiente: punto 4 (dibujo 2D completo: círculo, arco, polilínea con arcos, polígono, desfase, recortar/alargar, empalme 2D, sombreado, bloques propios).
+
+## Entrega v46 — 2026-12-09 / Claude (Opus 5.5)
+Punto 4 del plan, primera parte (el sombreado y los bloques propios quedan para v47).
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DIB-001 | Implementado; verificado en Chrome real | `core/07-dibujo-2d.js` (nuevo): polilíneas con comba por tramo y sus operaciones. Tipo Línea: parámetro `arc` (combas; se muestra solo si hay), `path` con `pts` (vértices, para pinzamientos e imán) y `tess` (dibujo); `lineaOf` entrega `tess` a Volumen, Muro y Barrido. `21-dibujo.js`: herramientas `circle`, `arc`, `poly`, arco tangente (A / botón Arco), vista previa con arcos, referencias `cen` y medio de arco, pedazos de arco sin extremos falsos. `32-editar-2d.js` (nuevo): Desfase, Recortar, Alargar, Empalme; `33-inicio.js`. Guardas `pickModes()` en selección, arrastre y clic. |
+
+Pruebas: núcleo (23 casos nuevos: arcos, largo, teselado, arco por 3 puntos y tangente, desfases recto/abierto/círculo/excesivo, recortes simple/doble/sin cortes/círculo, alargar fin/inicio/sin borde, empalmes abierto/cerrado/radio excesivo, polígono, punto más cercano), smoke «dibujo 2D…» en las tres configuraciones, `tests/navegador-dibujo-2d.test.mjs` en Chrome real (10 de 10: círculo con el mouse, referencia «Centro», recortar, alargar, desfase, empalme, deshacer, Esc).
+
+Limitaciones: sin elipse; el empalme es en la esquina de una misma polilínea (no entre dos líneas distintas) y no hay chaflán 2D; alargar solo extremos rectos; Unir líneas con arcos los convierte en tramos rectos cortos; el DXF exporta los arcos como tramos rectos.
+
+Siguiente: punto 4, segunda parte (sombreado y bloques propios), después punto 5.

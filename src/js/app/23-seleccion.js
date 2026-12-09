@@ -53,7 +53,7 @@ function selDraw(){const s=$('selbox');if(!SB||!SB.on){s.hidden=true;return}cons
  else{L.setAttribute('x1',SB.x0);L.setAttribute('y1',SB.y0);L.setAttribute('x2',SB.x1);L.setAttribute('y2',SB.y1);L.style.display='';R.style.display='none'}s.hidden=false}
 function selCancel(){if(!SB)return;SB=null;controls.enabled=true;selDraw()}
 if(THREE){
- window.addEventListener('pointerdown',e=>{if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||XDRAG||measuring)return;
+ window.addEventListener('pointerdown',e=>{if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||XDRAG||measuring||pickModes())return;
   const kind=e.altKey||(SELMODE===2&&!e.shiftKey)?'fence':(e.shiftKey||SELMODE===1)?'box':null;if(!kind)return;
   const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;controls.enabled=false;SB={kind,x0:x,y0:y,x1:x,y1:y,on:false,add:e.ctrlKey||e.metaKey||(e.shiftKey&&SELMODE!==0)}},true);
  window.addEventListener('pointermove',e=>{if(!SB)return;const r=canvas.getBoundingClientRect();SB.x1=e.clientX-r.left;SB.y1=e.clientY-r.top;if(!SB.on&&Math.hypot(SB.x1-SB.x0,SB.y1-SB.y0)>5)SB.on=true;if(SB.on)selDraw()},true);

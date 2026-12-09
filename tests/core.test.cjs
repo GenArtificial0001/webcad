@@ -220,5 +220,35 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  t('triangulación de un contorno en L',C.earcut2([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]]).length===4);
  let back=null;try{C.sweep(sq,[[0,0,0],[100,0,0],[0,0,0]])}catch(e){back=e.message}t('un recorrido que vuelve sobre sí mismo avisa',!!back,back);
 }
+{ // dibujo 2D: arcos por comba, desfase, recortar, alargar, empalme y polígono
+ const nr=(a,b,e=1e-6)=>Math.abs(a-b)<=e,np=(p,q,e=1e-6)=>nr(p[0],q[0],e)&&nr(p[1],q[1],e);
+ const A=C.bulgeArc([10,0],[-10,0],1);t('comba 1: semicírculo antihorario de radio 10 con centro en el origen',np(A.c,[0,0])&&nr(A.r,10)&&nr(A.th,Math.PI),JSON.stringify(A));
+ t('punto medio del semicírculo de arriba',np(C.segPt([[10,0],[-10,0]],[1,1],true,0,.5),[0,10]));
+ t('círculo de radio 10: largo 2πr',nr(C.pathLen([[10,0],[-10,0]],[1,1],true),20*Math.PI));
+ const tes=C.bulgeTess([[10,0],[-10,0]],[1,1],true);t('el círculo se dibuja con puntos sobre la circunferencia',tes.length>60&&tes.every(q=>nr(Math.hypot(...q),10)),tes.length);
+ t('arco por tres puntos',nr(C.bulgeFrom3([10,0],[0,10],[-10,0]),1)&&nr(C.bulgeFrom3([10,0],[0,-10],[-10,0]),-1)&&nr(C.bulgeFrom3([0,0],[Math.SQRT1_2*10-10+10,0],[20,0]),0));
+ t('arco tangente: horizontal hacia la derecha, llega arriba → cuarto de vuelta',nr(C.tangentBulge([1,0],[0,0],[10,10]),Math.tan(Math.PI/8)));
+ // desfase
+ const sq=[[0,0],[100,0],[100,100],[0,100]],o1=C.offsetPath(sq,[0,0,0,0],true,10);t('desfase hacia adentro de un cuadrado antihorario',o1.P.length===4&&np(o1.P[0],[10,10])&&np(o1.P[2],[90,90]),JSON.stringify(o1.P));
+ const o2=C.offsetPath([[0,0],[100,0],[100,50]],[0,0],false,-5);t('desfase de una polilínea abierta (esquina a inglete)',np(o2.P[0],[0,-5])&&np(o2.P[1],[105,-5])&&np(o2.P[2],[105,50]),JSON.stringify(o2.P));
+ const oc=C.offsetPath([[10,0],[-10,0]],[1,1],true,3);t('desfase de un círculo: radio 7, mismas combas',np(oc.P[0],[7,0])&&oc.B.join()==='1,1',JSON.stringify(oc));
+ let big=null;try{C.offsetPath([[10,0],[-10,0]],[1,1],true,12)}catch(e){big=e.message}t('desfase mayor que el radio: error claro',/radio/.test(big||''));
+ // recortar
+ const cut=[[50,-10,50,10]],tr=C.trimPath([[0,0],[100,0]],[0],false,{k:0,t:.8},cut);t('recortar el lado derecho de una línea cruzada',tr&&tr.length===1&&np(tr[0].P[0],[0,0])&&np(tr[0].P[1],[50,0]),JSON.stringify(tr));
+ const tr2=C.trimPath([[0,0],[100,0]],[0],false,{k:0,t:.5},[[30,-1,30,1],[70,-1,70,1]]);t('recortar el medio entre dos cortes deja dos partes',tr2.length===2&&np(tr2[0].P[1],[30,0])&&np(tr2[1].P[0],[70,0]));
+ t('sin cortes no recorta',C.trimPath([[0,0],[100,0]],[0],false,{k:0,t:.5},[[200,0,200,10]])===null);
+ const trc=C.trimPath([[10,0],[-10,0]],[1,1],true,{k:0,t:.5},[[-20,5,20,5]]);t('recortar un círculo con una recta: queda el arco de abajo',trc&&trc.length===1&&trc[0].P.every(q=>q[1]<=5+1e-6)&&nr(C.pathLen(trc[0].P,trc[0].B,false),20*Math.PI-2*10*Math.acos(.5)*1,1e-6),trc&&C.pathLen(trc[0].P,trc[0].B,false));
+ // alargar
+ const ex=C.extendPath([[0,0],[40,0]],[0],1,[[100,-10,100,10],[60,-10,60,10]]);t('alargar hasta el borde más cercano',ex&&np(ex.P[1],[60,0])&&nr(ex.d,20));
+ t('alargar el inicio',np(C.extendPath([[0,0],[40,0]],[0],0,[[-30,-5,-30,5]]).P[0],[-30,0]));t('sin borde adelante no alarga',C.extendPath([[0,0],[40,0]],[0],1,[[-30,-5,-30,5]])===null);
+ // empalme
+ const f=C.filletCorner([[0,0],[100,0],[100,100]],[0,0],false,1,20);t('empalme de 20 en una esquina recta: dos tangentes y un cuarto de arco',f.P.length===4&&np(f.P[1],[80,0])&&np(f.P[2],[100,20])&&nr(f.B[1],Math.tan(Math.PI/8))&&f.B[0]===0&&f.B[2]===0,JSON.stringify(f));
+ t('el arco del empalme tiene radio 20 y centro en (80,20)',(()=>{const a=C.bulgeArc(f.P[1],f.P[2],f.B[1]);return np(a.c,[80,20])&&nr(a.r,20)})());
+ const fc=C.filletCorner(sq,[0,0,0,0],true,0,10);t('empalme en la esquina 0 de un contorno cerrado',fc.P.length===5&&fc.closed&&np(fc.P[0],[0,10])&&np(fc.P[1],[10,0])&&nr(fc.B[0],Math.tan(Math.PI/8))&&fc.B.slice(1).every(b=>b===0),JSON.stringify(fc));
+ let fr=null;try{C.filletCorner([[0,0],[10,0],[10,10]],[0,0],false,1,50)}catch(e){fr=e.message}t('radio demasiado grande: error claro',/demasiado grande/.test(fr||''));
+ const nq=C.nearestOnPath([[10,0],[-10,0]],[1,1],true,[0,20]);t('punto más cercano sobre un círculo',nq&&nq.k===0&&Math.abs(nq.t-.5)<1e-9&&Math.abs(nq.d-10)<1e-9,JSON.stringify(nq));
+ const nl=C.nearestOnPath([[0,0],[100,0],[100,100]],[0,0],false,[50,-7]);t('punto más cercano sobre un tramo recto',nl.k===0&&Math.abs(nl.t-.5)<1e-9&&Math.abs(nl.d-7)<1e-9);
+ const pg=C.polygonPts([0,0],[10,0],6);t('hexágono regular',pg.length===6&&pg.every(q=>nr(Math.hypot(...q),10))&&np(pg[1],[5,Math.sqrt(75)]));
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

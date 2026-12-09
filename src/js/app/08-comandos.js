@@ -35,6 +35,13 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'offset2d':return E2&&E2.op==='offset'?e2Stop(true):e2Start('offset');
+ case 'trim2d':return E2&&E2.op==='trim'?e2Stop(true):e2Start('trim');
+ case 'extend2d':return E2&&E2.op==='extend'?e2Stop(true):e2Start('extend');
+ case 'fillet2d':return E2&&E2.op==='fillet'?e2Stop(true):e2Start('fillet');
+ case 'circlep':return drawStart('circle');
+ case 'arcp':return drawStart('arc');
+ case 'polyp':return drawStart('poly');
  case 'to3d':return to3D();
  case 'xmove':return xfStart('move');case 'xcopy':return xfStart('copy');case 'xrot':return xfStart('rotate');case 'xscale':return xfStart('scale');case 'xbox':return xfBoxToggle();case 'xpaste':return xfPaste();case 'xclip':return xfClip();
  case 'selbox':return selMode(SELMODE===1?0:1);case 'selfence':return selMode(SELMODE===2?0:2);case 'selmulti':{const m=$('multi');m.checked=!m.checked;return say(m.checked?'Selección múltiple activada: cada clic suma o quita (también con Ctrl+clic)':'Selección múltiple desactivada')}

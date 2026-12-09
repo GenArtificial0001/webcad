@@ -302,6 +302,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   for(const [T,pr] of [['Fillet3D',{base:bx,r:5,aristas:'50,0,40'}],['Chamfer3D',{base:bx,r:5,aristas:'50,0,40; 0,30,40'}],['Shell',{base:bx,t:4,abierta:'+z'}]]){const id=A.add(T,pr);eq(A.get(id).type,T,'tipo '+T);A.undo();eq(A.get(id)==null,true,'deshacer '+T)}
   A._sel([]);A.barrido();const n0=A.list().length;const sk=A.add('Sketch',{prof:'rect',a:10,b:10}),ln=A.add('Linea',{pts:'0,0; 100,0; 100,100'});A._sel([sk,ln]);A.barrido();eq(A.list().length,n0+3,'Barrido con Sketch + Línea');
   const sw=A.list()[A.list().length-1].split(' ')[0];eq([A.get(sw).type,A.get(sw).p.sketch,A.get(sw).p.path],['Sweep',sk,ln],'referencias del barrido');frames(2)});
+ await run('dibujo 2D: círculo, arco, polígono, arcos en la polilínea y modificar',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))},lastO=()=>{const l=A.list();return A.get(l[l.length-1].split(' ')[0])};
+  A.dibujar('circle');A.punto(100,50);A.punto(130,50);let o=lastO();eq([o.type,o.p.pts,o.p.closed,o.p.arc],['Linea','130,50; 70,50',true,'1; 1'],'círculo de radio 30');
+  A.dibujar('arc');A.punto(10,0);A.punto(0,10);A.punto(-10,0);o=lastO();eq([o.p.pts,o.p.arc],['10,0; -10,0','1'],'arco por tres puntos');
+  A.dibujar('poly');A.entrada('8L');A.punto(0,0);A.punto(10,0);o=lastO();eq([o.p.pts.split(';').length,o.p.closed,o.p.arc||''],[8,true,''],'octógono');
+  A.dibujar('line');A.punto(0,0);A.punto(100,0);eq(A.arcoTangente(),true,'A activa el arco tangente');A.punto(100,100);eq(A.arcoTangente(),false,'A otra vez vuelve a recto');A.punto(0,100);A.terminar();o=lastO();
+  const b=o.p.arc.split(';').map(Number);eq([b.length,b[0],Math.abs(b[1]-1)<1e-9,b[2]],[3,0,true,0],'polilínea recto + media vuelta tangente + recto');
+  A.dibujar('arc');A.punto(0,0);A.punto(5,0);A.punto(10,0);eq(A.list().length>0,true,'tres puntos alineados no crean arco');
+  for(const op of ['offset','trim','extend','fillet']){A._e2.abrir(op);eq(A._e2.estado().op,op,'modo '+op);A._e2.cerrar();eq(A._e2.estado(),null,'cierra '+op)}
+  A.accion('offset2d');eq(A._e2.estado().op,'offset','Desfase desde el menú');A.accion('offset2d');eq(A._e2.estado(),null,'el mismo comando lo cierra');
+  eq(A._e2.medida('fillet',250),250,'radio del empalme');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

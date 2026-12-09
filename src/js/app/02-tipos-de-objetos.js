@@ -7,7 +7,9 @@ function cumul(s){const out=[0];for(const part of String(s||'').split(/[;,\s]+/)
   if(m){let a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a<b)[a,b]=[b,a];const n=Math.round(b);if(!(a>0)||n<1||n>300)throw new Error('Separación inválida: '+part);for(let i=0;i<n;i++)out.push(out[out.length-1]+a)}
   else{const v=+part.replace(',','.');if(!(v>0))throw new Error('Separación inválida: '+part);out.push(out[out.length-1]+v)}}if(out.length<2)throw new Error('Indicá al menos una separación');return out}
 function axisName(first,i){const f=String(first||'A');if(/^\d+$/.test(f))return String(+f+i);const c0=f.toUpperCase().charCodeAt(0)-65;let n=c0+i,s2='';do{s2=String.fromCharCode(65+n%26)+s2;n=Math.floor(n/26)-1}while(n>=0);return s2}
-function lineaOf(r){if(!r||!r.path)throw new Error('La referencia tiene que ser una Línea');return r.path}
+function lineaOf(r){if(!r||!r.path)throw new Error('La referencia tiene que ser una Línea');const P=r.path;return P.tess?Object.assign({},P,{pts:P.tess}):P}
+// combas por tramo ("0; 1; 0"): faltantes = 0
+function parseBul(t,n){const v=String(t||'').split(/[;\n]/).map(x=>x.trim()).filter((x,i,a)=>x!==''||i<a.length-1).map(x=>x===''?0:+x.replace(',','.'));if(v.some(x=>!isFinite(x)))throw new Error('Combas inválidas: usá números separados por ;');return Array.from({length:Math.max(0,n)},(_,k)=>+v[k]||0)}
 function parsePts(t){const q=String(t||'').split(/[;\n]/).map(x=>x.trim()).filter(Boolean).map(x=>x.split(/[ ,]+/).map(v=>+v));if(q.some(v=>v.length<2||v.some(x=>!isFinite(x))))throw new Error('Puntos inválidos: usá "x,y; x,y"');return q}
 function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<1e-9)return;const u=[dx/L,dy/L],n=[-u[1],u[0]],sg=off<0?-1:1,P1=[x1+n[0]*off,y1+n[1]*off],P2=[x2+n[0]*off,y2+n[1]*off],gap=h*.4,ov=h*.5;
  A.line(x1+n[0]*sg*gap,y1+n[1]*sg*gap,P1[0]+n[0]*sg*ov,P1[1]+n[1]*sg*ov);A.line(x2+n[0]*sg*gap,y2+n[1]*sg*gap,P2[0]+n[0]*sg*ov,P2[1]+n[1]*sg*ov);
@@ -49,7 +51,7 @@ const TYPES={
  Shell:{l:'Vaciado (cáscara)',cat:'pd',b:'Va',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'t',l:'Espesor de pared',t:'num',d:2},{k:'abierta',l:'Cara abierta',t:'sel',o:SHELL_OPEN,d:'+z'}],
    build:(p,get)=>{const B=solid(get(p.base)),o=SHELL_DIR[p.abierta]||null;return {polys:C.shell(B,pos(p.t,'Espesor'),o)}}},
  Sweep:{l:'Barrido',cat:'pd',b:'Ba',kind:'solid',P:[{k:'sketch',l:'Perfil (Sketch)',t:'ref',kind:'sketch',d:''},{k:'path',l:'Recorrido (Línea)',t:'ref',kind:'linea',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
-   build:(p,get)=>{const s=sketchOf(get(p.sketch)),R=get(p.path);if(!R||!R.path)throw new Error('El recorrido tiene que ser una Línea');const P=R.path.pts.map(q=>[q[0],q[1],R.path.z]);
+   build:(p,get)=>{const s=sketchOf(get(p.sketch)),R=get(p.path);if(!R||!R.path)throw new Error('El recorrido tiene que ser una Línea');const P=lineaOf(R).pts.map(q=>[q[0],q[1],R.path.z]);
     let r=C.sweepShapes(s.shapes,P,R.path.closed);if(!r.length)throw new Error('El barrido no generó volumen');if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
@@ -105,8 +107,9 @@ const TYPES={
  Zona:{l:'Local / zona',cat:'sp',b:'Zo',kind:'draft',P:[{k:'name',l:'Nombre',t:'text',d:'Local'},{k:'pts',l:'Contorno x,y;…',t:'area',d:'0,0; 10000,0; 10000,6000; 0,6000'},{k:'area',l:'Mostrar superficie',t:'bool',d:true},{k:'h',l:'Altura de texto',t:'num',d:400},{k:'fill',l:'Color de relleno',t:'color',d:'#6ba6ff'},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'Z-LOCALES'}],
    build:p=>{const L=parsePts(p.pts);if(L.length<3)throw new Error('El contorno necesita al menos 3 puntos');const A=annNew(+p.h||300),ar=Math.abs(C.sarea(L));A.poly(L,true);A.fill(L,p.fill);
     let cx=0,cy=0;for(const q of L){cx+=q[0];cy+=q[1]}cx/=L.length;cy/=L.length;A.text(String(p.name||'')+(p.area?'\n'+fmt(ar/1e6,2)+' m²':''),cx,cy,pos(p.h,'Altura'),{va:1});return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0),area:ar}}},
- Linea:{l:'Línea / polilínea',cat:'sp',b:'Li',kind:'draft',P:[{k:'pts',l:'Puntos x,y;…',t:'area',d:'0,0; 5000,0'},{k:'closed',l:'Cerrada',t:'bool',d:false},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'0'}],
-   build:p=>{const L=parsePts(p.pts);if(L.length<2)throw new Error('Hacen falta al menos 2 puntos');const A=annNew(300);A.poly(L,!!p.closed);return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0),path:{pts:L,closed:!!p.closed,z:+p.z||0}}}},
+ Linea:{l:'Línea / polilínea',cat:'sp',b:'Li',kind:'draft',P:[{k:'pts',l:'Puntos x,y;…',t:'area',d:'0,0; 5000,0'},{k:'closed',l:'Cerrada',t:'bool',d:false},{k:'arc',l:'Combas por tramo (0 = recto; 1 = media vuelta)',t:'area',d:'',show:p=>!!String(p.arc||'').trim()},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:p=>{const L=parsePts(p.pts);if(L.length<2)throw new Error('Hacen falta al menos 2 puntos');const cl=!!p.closed,B=parseBul(p.arc,cl?L.length:L.length-1),T=B.some(Boolean)?C.bulgeTess(L,B,cl):L;const A=annNew(300);A.poly(T,cl);
+   return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0),path:{pts:L,closed:cl,z:+p.z||0,bul:B,tess:T}}}},
  Lib:{l:'Elemento de biblioteca',cat:'sp',b:'Bi',kind:'lib',P:[{k:'item',l:'',t:'hid',d:''},{k:'name',l:'Nombre en la biblioteca',t:'ro',d:''},{k:'scale',l:'Escala',t:'num',d:1},...PL],
    build:p=>{const it=LIB.find(x=>x.id===p.item);if(!it)throw new Error('Ese elemento ya no está en la biblioteca de este navegador');const parts=libParts(it),s2=pos(p.scale,'Escala');return {lib:parts,M:placeM(p).multiply(new THREE.Matrix4().makeScale(s2,s2,s2))}}},
  Params:{l:'Parámetros',cat:'sp',b:'Pa',kind:'params',P:[{k:'text',l:'Uno por línea: nombre = valor',t:'area',d:'ancho = 40\nalto = ancho / 2\nespesor = 5'}],
