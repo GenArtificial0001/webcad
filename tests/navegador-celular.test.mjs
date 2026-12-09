@@ -49,8 +49,12 @@ try {
   let msg = ''; for (let k = 0; k < 80 && !msg; k++) { await sleep(150); msg = await ev(`(()=>{const m=document.getElementById('modal');return m&&m.classList.contains('on')?m.textContent:''})()`) }
   t('un DWG pesado avisa en vez de cerrar la página', /demasiado pesado para el celular/.test(msg) && /Plano liviano para el celular/.test(msg), `${path.basename(DWG)} · ${((Date.now() - t0) / 1000).toFixed(1)} s · ${msg.replace(/\s+/g, ' ').slice(0, 170)}…`);
   await shot('cel-1-aviso.png');
+  t('con un plano que necesita mucho más que la memoria del celular no ofrece «Intentar igual» (la página se cerraría siempre)', !/Intentar igual/.test(msg) && await ev('App._liviano.permiteIntentar()') === false);
   t('no intentó convertir ni agregó nada', await ev('App.list().length') === n0 && await ev(`App._liviano.ultimoAviso()`) === path.basename(DWG));
-  await ev(`[...document.querySelectorAll('#modal button')].find(b=>/Entendido/.test(b.textContent)).click()`); await sleep(200);
+  await ev(`[...document.querySelectorAll('#modal button')].find(b=>/Entendido/.test(b.textContent)).click()`);
+  // un DWG apenas por encima del presupuesto sí permite intentar
+  { const bud = await ev('App._liviano.presupuesto()'), mb = (bud * 1.2 - 150) / 48, mid = path.join(tmp, 'mediano.dwg'); const b = Buffer.alloc(Math.round(mb * 1048576)); b.write('AC1032', 0); fs.writeFileSync(mid, b); await pick(mid); let m2 = ''; for (let k = 0; k < 60 && !m2; k++) { await sleep(150); m2 = await ev(`(()=>{const m=document.getElementById('modal');return m&&m.classList.contains('on')?m.textContent:''})()`) }
+    t('con un plano apenas más grande que el presupuesto sí deja intentar', /Intentar igual/.test(m2) && await ev('App._liviano.permiteIntentar()') === true, `${mb.toFixed(1)} MB con presupuesto de ${bud} MB`); await ev(`[...document.querySelectorAll('#modal button')].find(b=>/Entendido/.test(b.textContent)).click()`); await sleep(200) } await sleep(200);
   const t1 = Date.now(); await pick(WCP);
   let n1 = n0; for (let k = 0; k < 200 && n1 === n0; k++) { await sleep(200); n1 = await ev('App.list().length') }
   await sleep(1200); const st = await ev(`document.getElementById('st')?document.getElementById('st').textContent:''`);
