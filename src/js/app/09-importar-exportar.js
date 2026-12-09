@@ -26,11 +26,16 @@ const conv={state:'none',w:null,p:null,err:''};
 function updConv(){const b=document.querySelector('.dd [data-a="conv"]');if(!b)return;const t={none:conv.once?'DWG listo':'Preparar DWG',loading:'Cargando…',ready:'DWG listo',error:'DWG error'}[conv.state];(b.querySelector('.ml')||b.lastChild).textContent=t;b.title={none:'Descargar el conversor DWG (LibreDWG, 7,8 MB)',loading:'Descargando el conversor DWG…',ready:'Conversor DWG listo: ya podés abrir archivos .dwg',error:'No se pudo cargar el conversor: '+conv.err}[conv.state];b.style.color=conv.state==='ready'?'#178a4c':conv.state==='error'?'var(--err)':''}
 let wasmBytes=null,mainLib=null;
 function convMsg(t){say(t);const e=$('convp');if(e)e.textContent=t}
+const WCACHE='webcad-libredwg-'+LDW.split('@').pop().replace(/\W/g,'');
+async function wasmCache(){try{return globalThis.caches?await caches.open(WCACHE):null}catch{return null}}
+// al iniciar: si el conversor ya está guardado, un DWG se abre sin preguntar
+(async()=>{try{const c=await wasmCache();if(c&&await c.match(LDW+'wasm/libredwg-web.wasm')){conv.cached=true;conv.once=true;updConv()}}catch{}})();
 async function fetchWasm(){if(wasmBytes)return wasmBytes;const url=LDW+'wasm/libredwg-web.wasm',ctl=new AbortController();let last=Date.now(),got=0;
+ try{const c=await wasmCache(),hit=c&&await c.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(b.length>100000){convMsg('Conversor guardado en este navegador: no hace falta descargarlo');wasmBytes=b;conv.fromCache=true;return b}}}catch{}
  const tick=setInterval(()=>{if(Date.now()-last>25000)ctl.abort()},1000);
  try{convMsg('Conectando con cdn.jsdelivr.net…');const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error('el servidor respondió '+r.status);
   const total=7823819,rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;last=Date.now();convMsg(`Descargando conversor: ${fmt(Math.min(got,total)/1048576,1)} de ${fmt(total/1048576,1)} MB`)}
-  const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}if(got<100000)throw new Error('la descarga llegó incompleta');wasmBytes=out;return out}
+  const out=new Uint8Array(got);let o=0;for(const c of ch){out.set(c,o);o+=c.length}if(got<100000)throw new Error('la descarga llegó incompleta');wasmBytes=out;conv.fromCache=false;try{const c=await wasmCache();if(c)await c.put(url,new Response(out.slice(),{headers:{'content-type':'application/wasm'}}))}catch{}return out}
  catch(e){throw new Error(e.name==='AbortError'?`la descarga se detuvo en ${fmt(got/1048576,1)} MB (25 s sin datos). Puede que la red de tu empresa, un proxy o el antivirus bloquee cdn.jsdelivr.net`:`no se pudo descargar el conversor (${e.message}). Puede que la red de tu empresa bloquee cdn.jsdelivr.net`)}
  finally{clearInterval(tick)}}
 const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
@@ -64,7 +69,7 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
   if(ext!=='dwg'&&ext!=='dxf')throw new Error('Formato no compatible (WebCAD abre DWG, DXF, STEP, IGES, STL, GLB/glTF, FBX, OBJ, DAE y KMZ de SketchUp, 3DS, 3MF, PLY, USDZ, Rhino 3DM, ZIP y proyectos .json)');
   const head=new Uint8Array(await f.slice(0,4000).arrayBuffer());
   if(ext==='dwg'){const v=C.dwgVersion(head);f._ver=v;if(!v.name)throw new Error('no parece un DWG válido');
-   if(conv.state!=='ready'){if(conv.once){say('Preparando el conversor DWG…');await prepareDWG()}else{convDialog(f.name,v);return}}}
+   if(conv.state!=='ready'){if(conv.once){say('Preparando el conversor DWG…');await prepareDWG()}else{convDialog(f.name,v,f);return}}}
   else if(!/\n\s*0\s*\r?\n\s*SECTION/.test('\n'+String.fromCharCode(...head)))throw new Error('no parece un DXF de texto (los DXF binarios no son compatibles)');
   const mb=f.size/1048576,t0=performance.now();if(mb>600)throw new Error(`el archivo pesa ${fmt(mb,0)} MB y supera lo que el navegador puede leer. Si es un DXF exportado con un plano adentro, abrí el DWG o el DXF original`);say(`Abriendo ${f.name} (${fmt(mb,1)} MB)…`);stage('leyendo el archivo',f.name);
   const buf=await f.arrayBuffer();const small=ext==='dxf'&&f.size<4e6?new TextDecoder().decode(new Uint8Array(buf)):null;
@@ -84,10 +89,10 @@ function planPlace(f,ext,r,small,t0){
   if(g.trunc&&!g.lite)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])
  if(g.lite&&g.trunc)log(`${f.name}: al leer el plano original en la PC ya se llegó al máximo de segmentos que dibuja WebCAD; lo que quedó afuera allá tampoco está acá.`,1);
  if(g.lite)log(`${f.name}: plano liviano exportado desde la PC. El trazo se simplificó de ${g.lite.seg.toLocaleString('es-AR')} a ${g.nseg.toLocaleString('es-AR')} segmentos uniendo tramos de menos de ${fmt(g.lite.eps,4)} unidades del dibujo; a la vista no cambia.`,1)}
-function convDialog(name,v){const ready=()=>modal(`<h2>Conversor DWG listo</h2><p>LibreDWG ya está cargado. Ahora sí podés abrir <b>${esc(name)}</b> (${esc(v.name)}).</p>`,[['Abrir archivo de AutoCAD',()=>{$('file').click()}],['Más tarde']]);
- if(conv.state==='loading'){modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Descargando LibreDWG…</p><p>Te aviso cuando esté listo.</p>`,[['Cerrar']]);prepareDWG().then(ready,e=>dwgDialog(name,v,e.message));return}
- modal(`<h2>${esc(name)} es un DWG (${esc(v.name)})</h2><p>Para abrirlo, WebCAD primero necesita el conversor <b>LibreDWG</b>: el mismo tipo de conversor externo que usa FreeCAD, pero integrado. Se descarga una sola vez (7,8 MB); el archivo no se abre todavía.</p><p>Cuando esté listo te aviso y lo abrís de nuevo.</p>`,
-  [['Descargar conversor',()=>{setTimeout(()=>{modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(ready,e=>dwgDialog(name,v,e.message))},0)}],['Cancelar']])}
+function convDialog(name,v,f){const go=()=>{modal(`<h2>Conversor DWG listo</h2><p>Abriendo <b>${esc(name)}</b> (${esc(v.name)})…</p>`,[['Seguir trabajando']]);setTimeout(()=>{$('modal').classList.remove('on');if(f)importFile(f)},400)};
+ if(conv.state==='loading'){modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Descargando LibreDWG…</p><p>Cuando esté listo, ${esc(name)} se abre solo.</p>`,[['Cerrar']]);prepareDWG().then(go,e=>dwgDialog(name,v,e.message));return}
+ modal(`<h2>${esc(name)} es un DWG (${esc(v.name)})</h2><p>Para abrirlo, WebCAD primero necesita el conversor <b>LibreDWG</b>: el mismo tipo de conversor externo que usa FreeCAD, pero integrado. Se descarga <b>una sola vez</b> (7,8 MB) y queda guardado en este navegador.</p><p>Cuando termine, el archivo se abre solo: no hace falta volver a elegirlo.</p>`,
+  [['Descargar y abrir',()=>{setTimeout(()=>{modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Cuando esté listo, ${esc(name)} se abre solo.</p>`,[['Seguir trabajando']]);prepareDWG().then(go,e=>dwgDialog(name,v,e.message))},0)}],['Cancelar']])}
 function decodeDXF(u8){let t=new TextDecoder('utf-8').decode(u8);if((t.match(/\uFFFD/g)||[]).length>20)t=new TextDecoder('windows-1252').decode(u8);return t}
 function dwgDialog(name,v,err){modal(`<h2>No se pudo abrir ${esc(name)}</h2>
  <p>El conversor integrado (LibreDWG) respondió: <code>${esc(err||'error desconocido')}</code>.${v&&v.name?` El archivo es de <b>${esc(v.name)}</b> (${esc(v.code)}).`:''} Puede ser que esta vista no permita descargar el conversor o que el archivo use objetos que LibreDWG todavía no soporta.</p>

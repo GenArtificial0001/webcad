@@ -258,7 +258,7 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   eq(A._pp.inside([[0,0],[10,0],[10,10],[0,10]],5,5),true,'adentro');eq(A._pp.inside([[0,0],[10,0],[10,10],[0,10]],15,5),false,'afuera');frames(2)});
  await run('plano liviano para el celular',async()=>{const A=globalThis.App,L=A._liviano,C=globalThis.Core,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
   L.forzarCelular(true);const n0=A.list().length;await A._modelos.abrir([{name:'enorme.dwg',size:50.7*1048576,slice:()=>{throw new Error('no debía leerse')},arrayBuffer:async()=>{throw new Error('no debía leerse')}}]);
-  eq(L.ultimoAviso(),'enorme.dwg','en el celular avisa antes de convertir');eq(A.list().length,n0,'no agregó nada');
+  eq(L.ultimoAviso(),'enorme.dwg','en el celular avisa antes de convertir');eq(L.permiteIntentar(),false,'sin «Intentar igual» cuando fallaría seguro');eq(A.list().length,n0,'no agregó nada');
   const dxf='0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n30\n0\n11\n100\n21\n50\n31\n0\n0\nCIRCLE\n8\nMuros\n10\n50\n20\n50\n30\n0\n40\n20\n0\nENDSEC\n0\nEOF\n';
   const g=C.buildGeom(new TextEncoder().encode(dxf)),pk=C.packGeom({...g,wc:{file:'obra.dwg',scale:1,hidden:[]}});
   await L.abrir('obra.wcplano',pk);eq(A.list().length,n0+1,'el plano liviano se abre en el celular');const o=A.get(A.list()[A.list().length-1].split(' ')[0]);eq([o.type,o.p.file],['DXF','obra.dwg'],'como importación del plano original');
