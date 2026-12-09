@@ -1,0 +1,953 @@
+{
+  "schema_version": 2,
+  "proyecto": {
+    "nombre": "Suculenta decorativa en maceta cerámica texturizada",
+    "categoria": "organico",
+    "subcategoria": "Planta ornamental en maceta",
+    "representacion": "3D",
+    "origen": "fotografia",
+    "unidades": "mm"
+  },
+  "objeto": {
+    "nombre": "Suculenta ornamental de hojas lanceoladas",
+    "tipo": "orgánico",
+    "material": "Follaje verde, posiblemente sintético, maceta de apariencia cerámica blanca y piedras decorativas naturales",
+    "terminacion": "mate"
+  },
+  "fotos": [
+    {
+      "foto": 1,
+      "vista": "Frontal ligeramente elevada",
+      "se_ve": "Maceta blanca de revolución con base estrecha, paredes convexas, borde superior redondeado y numerosas protuberancias circulares distribuidas en filas horizontales. En el interior se observan piedras irregulares beige, marrones y grises. La planta presenta hojas largas, lanceoladas, estrechas y puntiagudas, distribuidas radialmente en una roseta. Las hojas inferiores tienen mayor inclinación horizontal y las centrales crecen verticalmente. Se observan diferentes tonalidades verdes y algunas puntas pardas."
+    }
+  ],
+  "medidas": {
+    "alto": 205,
+    "ancho": 151,
+    "profundidad": 129,
+    "referencia": "Escala estimada tomando como referencia una maceta ornamental de 100 mm de diámetro exterior máximo y 96 mm de altura. Las dimensiones de la planta se obtienen proporcionalmente de la fotografía. La profundidad y las superficies posteriores se reconstruyen por inferencia, ya que solamente existe una vista."
+  },
+  "zonas": [
+    {
+      "zona": "Maceta",
+      "forma": "revolución",
+      "desde_z": 0,
+      "hasta_z": 96,
+      "silueta": [
+        [0, 54],
+        [2, 59],
+        [5, 64],
+        [10, 71],
+        [18, 80],
+        [30, 87],
+        [45, 93],
+        [60, 97],
+        [75, 100],
+        [85, 100],
+        [92, 99],
+        [96, 94]
+      ],
+      "color": "#E9E7E0",
+      "terminacion": "satinado",
+      "detalles": [
+        "Base circular plana",
+        "Pared exterior convexa",
+        "Interior hueco",
+        "Espesor aproximado de pared de 4.5 mm",
+        "Borde superior redondeado",
+        "Cerámica blanca cálida"
+      ]
+    },
+    {
+      "zona": "Relieve cerámico",
+      "forma": "orgánica",
+      "desde_z": 12,
+      "hasta_z": 89,
+      "silueta": [
+        [12, 77],
+        [24, 87],
+        [40, 95],
+        [56, 100],
+        [72, 103],
+        [86, 103]
+      ],
+      "color": "#E9E7E0",
+      "terminacion": "satinado",
+      "detalles": [
+        "Protuberancias redondeadas",
+        "Diez filas horizontales",
+        "Distribución circular escalonada",
+        "Relieve exterior aproximado de 1.5 a 2 mm",
+        "Matrices polares compactas para reducir la carga de procesamiento"
+      ]
+    },
+    {
+      "zona": "Sustrato",
+      "forma": "revolución",
+      "desde_z": 77,
+      "hasta_z": 87,
+      "silueta": [
+        [77, 88],
+        [87, 88]
+      ],
+      "color": "#514B3E",
+      "terminacion": "mate",
+      "detalles": [
+        "Superficie oscura debajo de las piedras",
+        "Relleno interior simplificado"
+      ]
+    },
+    {
+      "zona": "Piedras decorativas",
+      "forma": "orgánica",
+      "desde_z": 84,
+      "hasta_z": 94,
+      "silueta": [
+        [84, 84],
+        [89, 90],
+        [94, 82]
+      ],
+      "color": "#968575",
+      "terminacion": "mate",
+      "detalles": [
+        "Piedras de diferentes dimensiones",
+        "Tonalidades arena, gris, marrón y ocre",
+        "Distribución irregular",
+        "Superficies redondeadas y achatadas"
+      ]
+    },
+    {
+      "zona": "Base vegetal",
+      "forma": "orgánica",
+      "desde_z": 87,
+      "hasta_z": 102,
+      "silueta": [
+        [87, 17],
+        [91, 23],
+        [96, 25],
+        [102, 14]
+      ],
+      "color": "#394632",
+      "terminacion": "mate",
+      "detalles": [
+        "Centro de crecimiento compacto",
+        "Nacimiento común de las hojas",
+        "Pequeñas hojas basales"
+      ]
+    },
+    {
+      "zona": "Hojas exteriores",
+      "forma": "orgánica",
+      "desde_z": 93,
+      "hasta_z": 143,
+      "silueta": [
+        [93, 20],
+        [105, 72],
+        [120, 129],
+        [125, 151],
+        [135, 110],
+        [143, 42]
+      ],
+      "color": "#43583D",
+      "terminacion": "mate",
+      "detalles": [
+        "Diez hojas independientes",
+        "Inclinaciones pronunciadas hacia el exterior",
+        "Contornos lanceolados",
+        "Extremos estrechos y curvados",
+        "Variaciones cromáticas naturales"
+      ]
+    },
+    {
+      "zona": "Hojas intermedias",
+      "forma": "orgánica",
+      "desde_z": 94,
+      "hasta_z": 186,
+      "silueta": [
+        [94, 14],
+        [115, 42],
+        [135, 80],
+        [160, 131],
+        [175, 72],
+        [186, 34]
+      ],
+      "color": "#50664A",
+      "terminacion": "mate",
+      "detalles": [
+        "Ocho hojas independientes",
+        "Crecimiento diagonal ascendente",
+        "Ensanchamiento en el tercio inferior",
+        "Estrechamiento progresivo hacia la punta"
+      ]
+    },
+    {
+      "zona": "Hojas centrales",
+      "forma": "orgánica",
+      "desde_z": 96,
+      "hasta_z": 205,
+      "silueta": [
+        [96, 10],
+        [120, 20],
+        [150, 28],
+        [175, 37],
+        [190, 35],
+        [205, 3]
+      ],
+      "color": "#52694D",
+      "terminacion": "mate",
+      "detalles": [
+        "Tres hojas de crecimiento vertical",
+        "Puntas asimétricas",
+        "Hoja central más elevada",
+        "Contorno estrecho y afilado"
+      ]
+    }
+  ],
+  "articulaciones": [
+    {"nombre":"Centro de roseta","p":[0,0,94]},
+    {"nombre":"Punta hoja exterior 01","p":[75.8,6.6,124.3]},
+    {"nombre":"Punta hoja exterior 02","p":[58.5,44.1,134.8]},
+    {"nombre":"Punta hoja exterior 03","p":[20.3,66.4,142]},
+    {"nombre":"Punta hoja exterior 04","p":[-25.3,65.9,131.6]},
+    {"nombre":"Punta hoja exterior 05","p":[-69.4,35.4,125.1]},
+    {"nombre":"Punta hoja exterior 06","p":[-73,-10.3,124.6]},
+    {"nombre":"Punta hoja exterior 07","p":[-50,-45,125]},
+    {"nombre":"Punta hoja exterior 08","p":[-10.3,-58.5,128.7]},
+    {"nombre":"Punta hoja exterior 09","p":[33.3,-60,129]},
+    {"nombre":"Punta hoja exterior 10","p":[68.3,-34.8,123.1]},
+    {"nombre":"Punta hoja intermedia 01","p":[63.8,20.7,160.6]},
+    {"nombre":"Punta hoja intermedia 02","p":[23.4,48,174.6]},
+    {"nombre":"Punta hoja intermedia 03","p":[-17,55.5,185]},
+    {"nombre":"Punta hoja intermedia 04","p":[-55.2,40.1,159.5]},
+    {"nombre":"Punta hoja intermedia 05","p":[-66.3,-2.3,159.8]},
+    {"nombre":"Punta hoja intermedia 06","p":[-37.5,-41.7,159.4]},
+    {"nombre":"Punta hoja intermedia 07","p":[6,-42.6,161.5]},
+    {"nombre":"Punta hoja intermedia 08","p":[44.5,-38.7,158.3]},
+    {"nombre":"Punta hoja central 01","p":[-11.3,22.2,203.6]},
+    {"nombre":"Punta hoja central 02","p":[24.9,14.4,189.2]},
+    {"nombre":"Punta hoja central 03","p":[-8,-24.5,169.2]}
+  ],
+  "textos": [],
+  "explicacion": "La reconstrucción representa una suculenta ornamental de 21 hojas lanceoladas independientes dentro de una maceta cerámica hueca con relieve circular. La maceta se construye mediante revolución, su textura mediante matrices polares compactas y las hojas mediante perfiles paramétricos extruidos de poco espesor. Se evita utilizar múltiples superficies orgánicas de alta resolución y operaciones booleanas innecesarias para reducir la carga computacional. Las dimensiones, las hojas posteriores y las piedras ocultas son estimaciones; la geometría final y el rendimiento deberán verificarse en WebCAD.",
+  "comandos": [
+    {
+      "accion":"crear",
+      "ref":"perfil_maceta",
+      "tipo":"Sketch",
+      "zona":"Maceta",
+      "etiqueta":"Sección completa de maceta hueca",
+      "props":{
+        "plane":"XZ",
+        "prof":"pts",
+        "pts":"0,0; 27,0; 29.5,2; 32,5; 35.5,10; 40,18; 43.5,30; 46.5,45; 48.5,60; 49.5,72; 50,82; 49.8,89; 49.3,92; 48.5,94; 47,96; 45,96; 43.7,94.5; 43.5,92; 44.5,85; 45.5,75; 44.2,60; 42,45; 39,30; 35.5,18; 31,10; 27,6; 0,6",
+        "px":0,
+        "py":0,
+        "pz":0
+      }
+    },
+    {
+      "accion":"crear",
+      "ref":"maceta",
+      "tipo":"Revolution",
+      "zona":"Maceta",
+      "etiqueta":"Maceta cerámica blanca",
+      "props":{
+        "sketch":"@perfil_maceta",
+        "axis":"v",
+        "angle":360,
+        "color":"#E9E7E0",
+        "acab":"satin",
+        "mat":"custom",
+        "dens":2.3
+      }
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_01",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 1",
+      "props":{"a":2.7,"b":3,"c":2.5,"px":38.2,"py":0,"pz":14,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_01",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Fila inferior de textura",
+      "props":{"src":"@relieve_01","count":28,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_02",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 2",
+      "props":{"a":2.8,"b":3.1,"c":2.6,"px":41.6,"py":4.4,"pz":22,"rz":6,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_02",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Segunda fila escalonada",
+      "props":{"src":"@relieve_02","count":30,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_03",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 3",
+      "props":{"a":2.8,"b":3.2,"c":2.7,"px":43.4,"py":0,"pz":30,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_03",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Tercera fila de textura",
+      "props":{"src":"@relieve_03","count":32,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_04",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 4",
+      "props":{"a":2.8,"b":3.2,"c":2.7,"px":44.8,"py":4.4,"pz":38,"rz":5.6,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_04",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Cuarta fila escalonada",
+      "props":{"src":"@relieve_04","count":32,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_05",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 5",
+      "props":{"a":2.9,"b":3.3,"c":2.7,"px":46.1,"py":0,"pz":46,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_05",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Quinta fila de textura",
+      "props":{"src":"@relieve_05","count":34,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_06",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 6",
+      "props":{"a":2.9,"b":3.3,"c":2.7,"px":47,"py":4.35,"pz":54,"rz":5.3,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_06",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Sexta fila escalonada",
+      "props":{"src":"@relieve_06","count":34,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_07",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 7",
+      "props":{"a":2.9,"b":3.3,"c":2.7,"px":48,"py":0,"pz":62,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_07",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Séptima fila de textura",
+      "props":{"src":"@relieve_07","count":36,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_08",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 8",
+      "props":{"a":2.9,"b":3.3,"c":2.7,"px":48.7,"py":4.26,"pz":70,"rz":5,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_08",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Octava fila escalonada",
+      "props":{"src":"@relieve_08","count":36,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_09",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 9",
+      "props":{"a":2.8,"b":3.3,"c":2.7,"px":49.2,"py":0,"pz":78,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_09",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Novena fila de textura",
+      "props":{"src":"@relieve_09","count":36,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"relieve_10",
+      "tipo":"Ellipsoid",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Relieve base fila 10",
+      "props":{"a":2.7,"b":3.2,"c":2.5,"px":49,"py":4.29,"pz":86,"rz":5,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"fila_10",
+      "tipo":"Polar",
+      "zona":"Relieve cerámico",
+      "etiqueta":"Última fila escalonada",
+      "props":{"src":"@relieve_10","count":36,"angle":360,"axis":"z","cx":0,"cy":0,"cz":0,"compacto":true,"color":"#E9E7E0","acab":"satin"}
+    },
+    {
+      "accion":"crear",
+      "ref":"sustrato",
+      "tipo":"Cylinder",
+      "zona":"Sustrato",
+      "etiqueta":"Relleno interior oscuro",
+      "props":{"radius":44,"height":10,"px":0,"py":0,"pz":77,"color":"#514B3E","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_01",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra beige frontal",
+      "props":{"a":8,"b":5,"c":4.2,"px":-13,"py":-36,"pz":88.4,"rx":12,"ry":8,"rz":25,"color":"#B6A483","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_02",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra gris frontal",
+      "props":{"a":6.5,"b":5,"c":4,"px":1,"py":-37,"pz":88,"rx":-8,"rz":41,"color":"#78766A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_03",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra ocre frontal",
+      "props":{"a":7,"b":5.5,"c":4.5,"px":15,"py":-34,"pz":88.5,"ry":-9,"rz":32,"color":"#A58B59","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_04",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra marrón derecha",
+      "props":{"a":7.5,"b":6,"c":4,"px":29,"py":-24,"pz":88.2,"rz":-25,"color":"#82715C","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_05",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra arena derecha",
+      "props":{"a":5.5,"b":8,"c":4.2,"px":36,"py":-10,"pz":88.4,"rz":18,"color":"#C2B59A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_06",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra gris lateral",
+      "props":{"a":6,"b":7,"c":3.7,"px":36,"py":6,"pz":88,"rz":22,"color":"#8A8A80","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_07",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra beige posterior",
+      "props":{"a":7,"b":5.5,"c":4.6,"px":28,"py":24,"pz":88.3,"rz":60,"color":"#AE9F87","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_08",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra parda posterior",
+      "props":{"a":7.5,"b":5,"c":4.3,"px":12,"py":34,"pz":88.2,"rz":-15,"color":"#716353","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_09",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra crema posterior",
+      "props":{"a":7.3,"b":5,"c":4.5,"px":-3,"py":37,"pz":88.5,"rz":12,"color":"#C5B79A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_10",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra gris posterior izquierda",
+      "props":{"a":8,"b":5,"c":4,"px":-19,"py":32,"pz":88,"rz":34,"color":"#929185","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_11",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra arena izquierda",
+      "props":{"a":6,"b":7,"c":4.5,"px":-31,"py":20,"pz":88.5,"rz":25,"color":"#B9A27F","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_12",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra oscura izquierda",
+      "props":{"a":5,"b":8,"c":4,"px":-37,"py":4,"pz":88,"rz":-10,"color":"#625E50","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_13",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra clara izquierda",
+      "props":{"a":6,"b":6,"c":4,"px":-35,"py":-13,"pz":89,"rz":45,"color":"#C6BAA0","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_14",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra marrón frontal izquierda",
+      "props":{"a":7.5,"b":5,"c":4.2,"px":-26,"py":-27,"pz":88.7,"rz":-35,"color":"#887355","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_15",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra interior frontal",
+      "props":{"a":8,"b":6,"c":4.7,"px":-8,"py":-22,"pz":89,"rz":-18,"color":"#9B9582","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_16",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra interior derecha",
+      "props":{"a":8,"b":6,"c":4.5,"px":20,"py":-15,"pz":88.5,"rz":40,"color":"#C1A778","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_17",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra interior posterior",
+      "props":{"a":9,"b":7,"c":4.5,"px":9,"py":20,"pz":88.7,"rz":22,"color":"#847D6A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_18",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Piedra interior izquierda",
+      "props":{"a":7,"b":9,"c":4,"px":-20,"py":5,"pz":88.4,"rz":-20,"color":"#A4977E","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_19",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Guijarro pequeño frontal",
+      "props":{"a":4,"b":3.5,"c":3.4,"px":8,"py":-25,"pz":90,"rz":34,"color":"#78634D","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"piedra_20",
+      "tipo":"Ellipsoid",
+      "zona":"Piedras decorativas",
+      "etiqueta":"Guijarro claro interior",
+      "props":{"a":4.5,"b":5,"c":3.5,"px":24,"py":8,"pz":89.8,"rz":18,"color":"#C6B998","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"base_roseta",
+      "tipo":"Ellipsoid",
+      "zona":"Base vegetal",
+      "etiqueta":"Centro basal de crecimiento",
+      "props":{"a":12,"b":11,"c":7.5,"px":0,"py":0,"pz":94.5,"color":"#394632","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"brote_basal_01",
+      "tipo":"Ellipsoid",
+      "zona":"Base vegetal",
+      "etiqueta":"Brote basal frontal",
+      "props":{"a":5.8,"b":3.5,"c":5.5,"px":1,"py":-12,"pz":94,"rx":30,"ry":-15,"color":"#59654A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"brote_basal_02",
+      "tipo":"Ellipsoid",
+      "zona":"Base vegetal",
+      "etiqueta":"Brote basal izquierdo",
+      "props":{"a":7,"b":3,"c":3,"px":-13,"py":-7,"pz":92,"rx":15,"ry":12,"rz":24,"color":"#6C7560","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_01",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 01",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4.1,10; -5.4,22; -5.1,35; -3.9,49; -2.1,61; 0.2,69; 2.8,74; 1.7,65; 2.8,53; 4.3,36; 5.1,22; 3.6,9; 1.8,0","px":9,"py":0.8,"pz":93,"rx":-177.7,"ry":24.9,"rz":-95.5}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_01",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior derecha larga",
+      "props":{"sketch":"@perfil_hoja_01","length":1.8,"mode":"sym","color":"#435B40","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_02",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 02",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.7,10; -6,23; -5.7,38; -4.1,53; -2.4,65; -0.5,72; 1.7,77; 1,68; 3.2,53; 5,38; 5.5,23; 3.8,10; 2,0","px":6.4,"py":4.8,"pz":94,"rx":-159.4,"ry":25,"rz":-131.6}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_02",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior posterior derecha",
+      "props":{"sketch":"@perfil_hoja_02","length":2,"mode":"sym","color":"#53644A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_03",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 03",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.9,10; -6.5,22; -6,36; -4.9,51; -3.1,63; -1.2,72; 0,78; 1.3,69; 3.5,52; 5.7,36; 6,22; 4.1,9; 2,0","px":2.3,"py":7.7,"pz":94,"rx":-143.2,"ry":10.4,"rz":-166.5}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_03",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior posterior ancha",
+      "props":{"sketch":"@perfil_hoja_03","length":2.1,"mode":"sym","color":"#465C40","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_04",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 04",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.5,0; -3.8,11; -5,23; -4.7,36; -3.5,48; -1.9,59; 0.4,68; 2.2,73; 1.6,65; 2.8,50; 4.2,35; 4.8,22; 3.1,9; 1.5,0","px":-2.9,"py":7.5,"pz":94,"rx":-150.7,"ry":-10.6,"rz":161.8}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_04",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior posterior izquierda",
+      "props":{"sketch":"@perfil_hoja_04","length":1.7,"mode":"sym","color":"#586A4D","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_05",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 05",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.6,0; -3.9,10; -5,23; -4.7,38; -3.6,53; -2.1,65; -0.3,73; 0.5,76; 1.2,67; 2.7,53; 4.4,37; 4.8,23; 3.2,10; 1.6,0","px":-8,"py":4.1,"pz":93,"rx":-168,"ry":-22.1,"rz":119.3}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_05",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior izquierda fina",
+      "props":{"sketch":"@perfil_hoja_05","length":1.6,"mode":"sym","color":"#485442","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_06",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 06",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.7,0; -4,9; -5.2,20; -4.8,34; -3.6,47; -2.8,59; -3.1,67; -4.2,72; -1.1,66; 0.7,57; 3.5,45; 4.9,32; 4.7,20; 3,8; 1.7,0","px":-8.9,"py":-1.3,"pz":93,"rx":176.1,"ry":-25.7,"rz":81.1}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_06",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior izquierda curvada",
+      "props":{"sketch":"@perfil_hoja_06","length":1.7,"mode":"sym","color":"#3C4C36","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_07",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 07",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4.2,9; -5.4,19; -5,31; -3.8,44; -1.8,55; 0.8,62; 2.5,66; 1.8,58; 3,44; 4.5,31; 5,19; 3.5,9; 1.8,0","px":-6.7,"py":-6,"pz":94,"rx":160.4,"ry":-20.4,"rz":44.4}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_07",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja frontal izquierda",
+      "props":{"sketch":"@perfil_hoja_07","length":1.9,"mode":"sym","color":"#3D5038","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_08",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 08",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.7,8; -6.3,17; -5.9,28; -4.5,40; -2.8,50; -1,57; 0.7,62; 1.8,54; 3.6,42; 5.5,28; 5.9,17; 4,8; 2,0","px":-1.4,"py":-7.9,"pz":94,"rx":146.4,"ry":-5.6,"rz":8.3}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_08",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja frontal inferior ancha",
+      "props":{"sketch":"@perfil_hoja_08","length":2.3,"mode":"sym","color":"#354A32","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_09",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 09",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4.5,10; -5.8,21; -5.4,33; -3.8,47; -1.8,59; 1.3,66; 3.2,70; 2.1,62; 3.5,48; 5,34; 5.4,21; 3.7,9; 1.8,0","px":3.9,"py":-7,"pz":94,"rx":153.2,"ry":14,"rz":-25.6}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_09",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja frontal derecha",
+      "props":{"sketch":"@perfil_hoja_09","length":2,"mode":"sym","color":"#42563C","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_10",
+      "tipo":"Sketch",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Contorno lanceolado exterior 10",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.7,0; -4.2,10; -5.3,22; -4.9,36; -3.8,50; -1.5,62; 1.1,69; 3.5,74; 2.3,65; 3.2,51; 4.6,37; 4.9,22; 3.4,9; 1.7,0","px":8,"py":-4.1,"pz":93,"rx":168.6,"ry":21.2,"rz":-60.8}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_10",
+      "tipo":"Pad",
+      "zona":"Hojas exteriores",
+      "etiqueta":"Hoja exterior derecha arqueada",
+      "props":{"sketch":"@perfil_hoja_10","length":1.7,"mode":"sym","color":"#4D6346","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_11",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 01",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.5,12; -6,27; -5.8,43; -4.5,59; -2.5,74; -0.2,85; 2.1,91; 1.6,80; 3.2,62; 4.9,45; 5.6,27; 4,12; 2,0","px":4.8,"py":1.5,"pz":94,"rx":-161.7,"ry":44.1,"rz":-115.5}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_11",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja ascendente derecha larga",
+      "props":{"sketch":"@perfil_hoja_11","length":2.2,"mode":"sym","color":"#4D6747","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_12",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 02",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.6,0; -3.7,13; -5,28; -4.8,45; -3.5,63; -2.2,78; -1.5,88; -0.5,94; 0.6,83; 2.4,65; 4.1,46; 4.7,28; 3.1,12; 1.6,0","px":2.2,"py":4.5,"pz":94,"rx":-123.8,"ry":22.1,"rz":-165.9}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_12",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja posterior ascendente estrecha",
+      "props":{"sketch":"@perfil_hoja_12","length":1.8,"mode":"sym","color":"#65775B","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_13",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 03",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.9,0; -4.3,14; -6,30; -5.7,50; -4.4,70; -2.9,86; -1.5,98; -0.2,105; 1.2,94; 3.1,74; 4.7,52; 5.7,30; 3.9,14; 1.9,0","px":-1.2,"py":3.8,"pz":95,"rx":-122.1,"ry":-14.5,"rz":171.1}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_13",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja posterior alta",
+      "props":{"sketch":"@perfil_hoja_13","length":2.2,"mode":"sym","color":"#596F50","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_14",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 04",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4.1,12; -5.6,26; -5.2,43; -4.1,59; -2.2,74; 0.2,85; 2.5,91; 1.4,81; 3,62; 4.7,44; 5.3,26; 3.6,12; 1.8,0","px":-4,"py":2.9,"pz":94,"rx":-148.7,"ry":-35.6,"rz":136.3}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_14",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja ascendente posterior izquierda",
+      "props":{"sketch":"@perfil_hoja_14","length":2,"mode":"sym","color":"#56654E","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_15",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 05",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.9,0; -4.4,12; -5.8,26; -5.4,43; -4.1,59; -2.7,73; -2.9,83; -4,90; -1,82; 1.6,72; 3.7,58; 5,42; 5.4,26; 3.6,11; 1.9,0","px":-5,"py":-0.2,"pz":94,"rx":177.9,"ry":-47,"rz":87.1}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_15",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja ascendente izquierda curvada",
+      "props":{"sketch":"@perfil_hoja_15","length":2.1,"mode":"sym","color":"#4B6045","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_16",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 06",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.5,11; -6,24; -5.7,39; -4.5,54; -2.5,68; -0.3,77; 1.2,83; 1.6,73; 3.2,56; 4.9,40; 5.6,24; 3.8,11; 2,0","px":-3.3,"py":-3.7,"pz":94,"rx":136.4,"ry":-31.8,"rz":29}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_16",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja intermedia frontal izquierda",
+      "props":{"sketch":"@perfil_hoja_16","length":2.3,"mode":"sym","color":"#354C33","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_17",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 07",
+      "props":{"plane":"XY","prof":"pts","pts":"-2,0; -4.8,10; -6.4,22; -6,36; -4.8,50; -3,63; -1.1,72; 0.5,78; 1.6,67; 3.6,52; 5.2,36; 6,22; 4.2,10; 2,0","px":0.6,"py":-4,"pz":94,"rx":120.2,"ry":6.9,"rz":-4}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_17",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja central frontal ancha",
+      "props":{"sketch":"@perfil_hoja_17","length":2.4,"mode":"sym","color":"#3E5539","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_18",
+      "tipo":"Sketch",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Contorno lanceolado intermedio 08",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4.1,11; -5.5,24; -5.1,40; -4,56; -2.1,69; 0.4,78; 2.3,84; 1.7,74; 3.1,57; 4.5,41; 5.2,24; 3.6,11; 1.8,0","px":3.8,"py":-3.3,"pz":94,"rx":142,"ry":35.3,"rz":-36.5}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_18",
+      "tipo":"Pad",
+      "zona":"Hojas intermedias",
+      "etiqueta":"Hoja intermedia frontal derecha",
+      "props":{"sketch":"@perfil_hoja_18","length":2,"mode":"sym","color":"#526749","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_19",
+      "tipo":"Sketch",
+      "zona":"Hojas centrales",
+      "etiqueta":"Perfil de hoja principal alta",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -3.9,15; -5.3,31; -5.1,50; -4.2,70; -3.8,86; -5,98; -8,106; -10,110; -5.1,107; -1.2,100; 1.7,88; 3.5,71; 4.7,50; 4.9,31; 3.4,15; 1.8,0","px":-0.9,"py":1.8,"pz":96,"rx":-103.4,"ry":-26.4,"rz":174}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_19",
+      "tipo":"Pad",
+      "zona":"Hojas centrales",
+      "etiqueta":"Hoja principal vertical con punta curvada",
+      "props":{"sketch":"@perfil_hoja_19","length":2,"mode":"sym","color":"#526B4C","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_20",
+      "tipo":"Sketch",
+      "zona":"Hojas centrales",
+      "etiqueta":"Perfil de segunda hoja central",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.8,0; -4,13; -5.4,28; -5.1,46; -3.9,63; -2.1,79; 0.1,91; 1.4,97; 1.5,85; 3.1,65; 4.5,47; 5.1,28; 3.5,13; 1.8,0","px":1.7,"py":1,"pz":96,"rx":-119.8,"ry":56.4,"rz":-154.5}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_20",
+      "tipo":"Pad",
+      "zona":"Hojas centrales",
+      "etiqueta":"Segunda hoja vertical",
+      "props":{"sketch":"@perfil_hoja_20","length":1.9,"mode":"sym","color":"#63785A","acab":"mate"}
+    },
+    {
+      "accion":"crear",
+      "ref":"perfil_hoja_21",
+      "tipo":"Sketch",
+      "zona":"Hojas centrales",
+      "etiqueta":"Perfil de hoja central joven",
+      "props":{"plane":"XY","prof":"pts","pts":"-1.5,0; -3.7,10; -5,22; -4.7,36; -3.8,50; -2.4,63; -1,72; 0.2,77; 1,68; 2.7,52; 4.1,36; 4.7,22; 3.2,10; 1.5,0","px":-0.6,"py":-1.9,"pz":96,"rx":108.9,"ry":-17.1,"rz":5.7}
+    },
+    {
+      "accion":"crear",
+      "ref":"hoja_21",
+      "tipo":"Pad",
+      "zona":"Hojas centrales",
+      "etiqueta":"Hoja joven del núcleo frontal",
+      "props":{"sketch":"@perfil_hoja_21","length":2.1,"mode":"sym","color":"#465E3E","acab":"mate"}
+    }
+  ]
+}
