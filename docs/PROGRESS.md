@@ -171,3 +171,17 @@ Pruebas: `npm test` (bloque nuevo «mover en Z» en las tres configuraciones: su
 Decisiones: Z alterna (como en Blender), conserva el desplazamiento en planta elegido antes y al volver a planta conserva la altura. Con altura distinta de cero no se usa el imán de extremos (es para líneas del mismo nivel). La caja de transformación (T) sigue siendo de planta.
 
 Limitaciones: girar y escalar siguen siendo alrededor de un eje vertical (Z), como antes; no se probó en un celular físico (el botón «Eje Z» se verificó visible en la barra).
+
+## Entrega v43 — 2026-12-09 / Claude (Opus 5.5)
+Pedido del usuario: «¿qué le faltaría para hacerlo súper profesional? … el eje Z no podía faltar». Se revisó el código y se acordó un plan en orden (puntos 1 a 8, ver docs/PARIDAD.md). Esta entrega cubre la matriz (DOC-003) y el punto 1 (CAD-011). Versión: v43. Base: main `2adee22`. Rama: `claude/v43-girar-3d-manipulador`.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DOC-003 | Hecho | `docs/PARIDAD.md` con estado y prueba por casilla; los puntos 2 a 8 quedan como casillas ⬜ con su número. |
+| CAD-011 | Implementado; verificado en Chrome real | `22-transformar.js`: `xfOf` con eje (`ax`) y altura del eje (`bz`), `xfM4` con giro en X/Y, `xfObj` compone la ubicación en 3D (pz, rx, ry, rz) y avisa para lo que es del plano; Volumen y Muro con línea giran su ubicación sin tocar el contorno. Comando Girar: teclas X/Y/Z, botón `dAx`, ángulo por movimiento horizontal del mouse o escrito. `29-manipulador.js` (nuevo): TransformControls de three.js r170, modos mover/girar (W), barra con Mover/Girar/Listo, guardas para que el arrastre y la selección por clic no compitan con las flechas. `29-inicio.js` pasa a `30-inicio.js`. |
+
+Pruebas: `npm test` (bloque «girar en X e Y y manipulador» en las tres configuraciones; las cuentas con matrices no se verifican ahí porque el arnés usa un three.js simulado) y `npm run check`. `tests/navegador-manipulador.test.mjs` en Chrome real: 15/15 (W abre, el mouse encuentra la flecha Z y sube la caja sin correrla, deshacer, el manipulador vuelve a la pieza al deshacer, W pasa a girar, el mouse encuentra un anillo y gira sobre ese eje, Esc cierra, G + X + 90 la pone de costado, 90° sobre X por el centro da [0,100,0,90,0,0] exacto y -90° la deja igual, una placa se para en Y sin tocar su contorno, sin errores). Las pruebas de navegador anteriores siguen pasando.
+
+Limitaciones: girar en X/Y no aplica a piezas del plano (líneas, textos, cotas, matrices), que avisan; escalar sigue siendo uniforme; el manipulador no se probó con el dedo en un celular físico (TransformControls usa eventos de puntero, que incluyen toque).
+
+Siguiente: punto 2 (referencias 3D y sketch sobre cara).

@@ -1,0 +1,85 @@
+# Matriz de paridad profesional
+
+Lista de lo que trae cualquier CAD profesional (AutoCAD, SketchUp, Fusion 360, FreeCAD), comparada con WebCAD. Cada casilla dice si está, con qué prueba se verifica, o qué requisito la cubrirá.
+
+**Regla:** ninguna operación se da por terminada si le falta un eje, una forma de uso o una vista sin una razón escrita acá. Una casilla vacía es un requisito pendiente y se agrega a `docs/REQUIREMENTS.md`. Esta matriz nació porque Mover no tuvo eje Z hasta la v42: con ella, ese hueco se habría visto el primer día.
+
+Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requisito pendiente) · — no corresponde.
+
+## 1. Transformar
+
+| Operación | X | Y | Z | Mouse | Teclado | Dedo | 2D | 3D | Prueba |
+|---|---|---|---|---|---|---|---|---|---|
+| Mover | ✅ | ✅ | ✅ v42 | ✅ arrastre, Z en el arrastre | ✅ D, @dx,dy,dz, flechas, Re Pág/Av Pág | ✅ botón «Eje Z» | ✅ | ✅ | navegador-mover-z, navegador-iman, smoke «mover en Z» |
+| Copiar | ✅ | ✅ | ✅ v42 | ✅ Alt al soltar | ✅ C | ✅ | ✅ | ✅ | smoke «transformar», navegador-mover-z |
+| Girar | ✅ v43 | ✅ v43 | ✅ | ✅ anillos del manipulador | ✅ G + X/Y/Z + ángulo | ✅ botón «Eje» | ✅ | ✅ | navegador-manipulador, smoke «girar en X e Y» |
+| Escalar | ✅ | ✅ | 🟡 uniforme | ✅ caja T | ✅ E + factor | ✅ | ✅ | ✅ | smoke «transformar» · escalar por eje: ⬜ |
+| Manipulador 3D (flechas y anillos) | ✅ v43 | ✅ v43 | ✅ v43 | ✅ | ✅ W | ✅ barra Mover/Girar/Listo | — | ✅ | navegador-manipulador |
+| Simetría (espejo) | ✅ | ✅ | ✅ plano XY | — | — | — | ✅ | ✅ | smoke |
+| Alinear / distribuir | ⬜ | ⬜ | ⬜ | | | | | | pendiente |
+
+## 2. Referencias (snaps) e ingreso de puntos
+
+| Referencia | 2D | 3D | Prueba |
+|---|---|---|---|
+| Extremo, punto medio, intersección, perpendicular | ✅ | ⬜ **punto 2** | navegador-iman |
+| Vértice, arista y centro de cara en 3D | — | ⬜ **punto 2** | pendiente |
+| Punto base sobre una pieza en altura | — | ⬜ **punto 2** (hoy los puntos se toman sobre el piso, Z = 0) | pendiente |
+| Sketch sobre una cara | — | ⬜ **punto 2** | pendiente |
+| Orto / Shift recto | ✅ | — | navegador-iman |
+| Coordenadas escritas (x,y · @dx,dy · largo<ángulo) | ✅ | ✅ @dx,dy,dz v42 | smoke |
+
+## 3. Modelado 3D
+
+| Operación | Estado | Requisito / prueba |
+|---|---|---|
+| Primitivas (cubo, cilindro, esfera, cono, toroide, elipsoide) | ✅ | core, smoke |
+| Pad, Pocket, Revolución, Ranura, Loft | ✅ | core, smoke |
+| Booleanas (unión, corte, común) | ✅ | core |
+| Empujar / Tirar | ✅ v38 | navegador-empujar |
+| Redondeo de aristas 3D | ⬜ **punto 3** (hoy solo en esquinas del perfil del sketch) | pendiente |
+| Chaflán de aristas 3D | ⬜ **punto 3** | pendiente |
+| Vaciado (shell) | ⬜ **punto 3** | pendiente |
+| Barrido (sweep) | ⬜ **punto 3** | pendiente |
+| Matriz lineal, polar | ✅ (en planta) | smoke |
+
+## 4. Dibujo 2D
+
+| Herramienta | Estado | Requisito |
+|---|---|---|
+| Línea, polilínea, rectángulo | ✅ | navegador-iman |
+| Círculo, arco, polilínea con arcos, polígono, elipse | ⬜ **punto 4** | pendiente |
+| Desfase (offset) | ⬜ **punto 4** | pendiente |
+| Recortar / alargar | ⬜ **punto 4** | pendiente |
+| Empalme y chaflán 2D | ⬜ **punto 4** | pendiente |
+| Sombreado | 🟡 se leen de DXF; ⬜ crear **punto 4** | pendiente |
+| Bloques propios (crear / insertar) | 🟡 se leen de DXF; ⬜ crear **punto 4** | pendiente |
+| Unir, imán de extremos, pinzamientos | ✅ v37 | navegador-iman |
+| Capas, bloquear | ✅ | smoke |
+
+## 5. Documentación y planos
+
+| Función | Estado | Requisito |
+|---|---|---|
+| Cota lineal | ✅ | smoke |
+| Cotas angular, radio y diámetro | ⬜ **punto 5** | pendiente |
+| Textos | ✅ | smoke |
+| Láminas con rótulo y escala | ⬜ **punto 5** | pendiente |
+| PDF a escala (1:50, 1:100) | ⬜ **punto 5** (hoy SVG) | pendiente |
+| Vistas y cortes generados desde el 3D | ⬜ **punto 5** | pendiente |
+| Corte de sección en vivo | ⬜ **punto 6** | pendiente |
+
+## 6. Archivo, unidades y seguridad del trabajo
+
+| Función | Estado | Requisito / prueba |
+|---|---|---|
+| Abrir DWG, DXF, STEP, IGES, STL, GLB, FBX, OBJ, DAE, 3DS, 3MF, Rhino… | ✅ | navegador-dwg, core |
+| Exportar STEP, GLB, FBX, OBJ, DAE, 3DS, 3MF, STL, DXF, SVG… | ✅ | core «exportadores» |
+| Planos pesados en el celular | ✅ v40 (plano liviano) | navegador-celular |
+| Unidades configurables (mm, cm, m, pulgadas) y precisión | ⬜ **punto 7** | pendiente |
+| Deshacer / rehacer | ✅ (dentro de la sesión) | smoke |
+| Autoguardado con versiones recuperables | ⬜ **punto 8** | pendiente |
+
+## 7. Más adelante (sin fecha)
+
+Cubo de vistas (ViewCube), escalar por eje, alinear y distribuir, nube y compartir, trabajo en equipo, otros idiomas, exportar DWG nativo.

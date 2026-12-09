@@ -8,10 +8,13 @@ const XNAME={move:'Mover',copy:'Copiar',rotate:'Girar',scale:'Escalar',paste:'Pe
 const r3=v=>Math.round(v*1000)/1000,nstr=v=>String(r3(v)),normA=a=>{a=((a%360)+360)%360;return a>180?a-360:a};
 
 /* --- la transformación del plano: p → b + s·R(a)·(p − b) + d   (a en grados, antihorario) --- */
-function xfOf(b,a=0,s=1,d=[0,0]){return {b:[+b[0]||0,+b[1]||0],a:+a||0,s:+s||1,d:[+d[0]||0,+d[1]||0],dz:+d[2]||0}}
+// ax: eje de giro ('z' vertical, 'x' o 'y' horizontales); bz: altura del eje cuando es horizontal
+function xfOf(b,a=0,s=1,d=[0,0],ax='z',bz=0){return {b:[+b[0]||0,+b[1]||0],a:+a||0,s:+s||1,d:[+d[0]||0,+d[1]||0],dz:+d[2]||0,ax:ax==='x'||ax==='y'?ax:'z',bz:+bz||0}}
+const xfHz=X=>X.ax&&X.ax!=='z'&&Math.abs(X.a)>1e-9;// giro sobre un eje horizontal
 function xfPt(X,p){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R),x=p[0]-X.b[0],y=p[1]-X.b[1];return [X.b[0]+X.s*(c*x-sn*y)+X.d[0],X.b[1]+X.s*(sn*x+c*y)+X.d[1]]}
 function xfVec(X,v){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R);return [X.s*(c*v[0]-sn*v[1]),X.s*(sn*v[0]+c*v[1])]}
-function xfM4(X){return new THREE.Matrix4().makeTranslation(X.b[0]+X.d[0],X.b[1]+X.d[1],X.dz||0).multiply(new THREE.Matrix4().makeRotationZ(X.a*D2R)).multiply(new THREE.Matrix4().makeScale(X.s,X.s,X.s)).multiply(new THREE.Matrix4().makeTranslation(-X.b[0],-X.b[1],0))}
+function xfM4(X){const hz=xfHz(X),bz=hz?X.bz:0,R=X.ax==='x'?new THREE.Matrix4().makeRotationX(X.a*D2R):X.ax==='y'?new THREE.Matrix4().makeRotationY(X.a*D2R):new THREE.Matrix4().makeRotationZ(X.a*D2R);
+ return new THREE.Matrix4().makeTranslation(X.b[0]+X.d[0],X.b[1]+X.d[1],bz+(X.dz||0)).multiply(R).multiply(new THREE.Matrix4().makeScale(X.s,X.s,X.s)).multiply(new THREE.Matrix4().makeTranslation(-X.b[0],-X.b[1],-bz))}
 const xfNone=X=>Math.abs(X.a)<1e-9&&Math.abs(X.s-1)<1e-12&&Math.abs(X.d[0])<1e-9&&Math.abs(X.d[1])<1e-9&&Math.abs(X.dz||0)<1e-9;
 
 /* --- qué se transforma: la selección y lo que la genera; qué se ve afectado: además lo que depende de eso --- */
@@ -24,7 +27,12 @@ const XLEN={Box:['length','width','height'],Cylinder:['radius','height'],Sphere:
  Equipo:['w','d','h','clear'],Wall:['t','h'],Volumen:['h'],Grid:['ext','bub'],Columns:['w','d','h'],Opening:['at','width','height','sill'],Dim:['off','h','z'],Texto:['h','z'],Zona:['h','z'],Linea:['z'],
  Pad:['length'],Pocket:['depth'],Sketch:['a','b','cx','cy','fil','cha'],Rotulo:['h','curva'],Organico:['suave'],Ellipsoid:['a','b','c'],Array:['dz'],Polar:['cz']};
 const isExpr=v=>typeof v==='string'&&v.trim().startsWith('=');
-function xfObj(o,X,W){const p=o.p,T=TYPES[o.type];if(!T)return;const lbl=o.label||o.id,expr=ks=>{const e=ks.filter(k=>isExpr(p[k]));if(e.length)W.add(`${lbl}: ${e.join(', ')} ${e.length>1?'son fórmulas':'es una fórmula'} y no se cambió`);return e.length>0};
+const PLANO2D=new Set(['Linea','Zona','Texto','Dim','Array','Polar','Mirror','Grid','Columns','Opening']);
+function xfObj(o,X,W,expl){const p=o.p,T=TYPES[o.type];if(!T)return;const lbl=o.label||o.id,expr=ks=>{const e=ks.filter(k=>isExpr(p[k]));if(e.length)W.add(`${lbl}: ${e.join(', ')} ${e.length>1?'son fórmulas':'es una fórmula'} y no se cambió`);return e.length>0};
+ // giro sobre un eje horizontal: las piezas con ubicación giran en 3D; lo que es del plano (líneas, textos, cotas, matrices) solo gira alrededor de Z
+ if(xfHz(X)){if(PLANO2D.has(o.type)||!T.P.some(d=>d.k==='px')){if(expl)W.add(`${lbl}: es del plano y solo gira alrededor del eje Z`);return}
+  const PK=['px','py','pz','rx','ry','rz'];if(expr(PK))return;const M=xfM4(X).multiply(placeM(p)),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s3=new THREE.Vector3();M.decompose(pos,q,s3);const e=new THREE.Euler().setFromQuaternion(q,'ZYX');
+  p.px=r3(pos.x);p.py=r3(pos.y);p.pz=r3(pos.z);p.rx=r3(e.x/D2R);p.ry=r3(e.y/D2R);p.rz=r3(e.z/D2R);return}
  const num=(k,f)=>{if(expr([k])||p[k]===''||p[k]==null)return;p[k]=r3(f(+p[k]))},sc=t=>parsePts(t).map(q=>q.map(v=>nstr(v*X.s)).join(',')).join('; ');
  if(X.s!==1){for(const k of XLEN[o.type]||[])num(k,v=>v*X.s);
   if(o.type==='Grid')for(const k of ['sx','sy'])p[k]=String(p[k]||'').replace(/(\d+(?:\.\d+)?)(\s*\*\s*\d+)?/g,(m,a,b)=>nstr(+a*X.s)+(b||''));
@@ -53,10 +61,10 @@ function xfApply(ids,X,copy){const W=new Set();ids=ids.filter(id=>byId(id));
  mut(()=>{let T=doc.objects.filter(o=>S.has(o.id));
   if(copy){const map=new Map(),cl=[];for(const o of T){const c=JSON.parse(JSON.stringify(o));c.id=uniq(o.type);map.set(o.id,c.id);c.label=xfLabel(o.label);
     for(const d of TYPES[o.type].P)if(d.t==='ref'&&c.p[d.k]&&map.has(c.p[d.k]))c.p[d.k]=map.get(c.p[d.k]);doc.objects.push(c);cl.push(c)}T=cl;out=ids.map(id=>map.get(id))}
-  for(const o of T)xfObj(o,X,W);sel=out.slice()});
- log(`App.transformar(${JSON.stringify(ids)},${JSON.stringify({b:X.b,a:X.a,s:X.s,d:X.d,copy:!!copy})})`);return {ids:out,W}}
+  const EX=new Set(ids);for(const o of T)xfObj(o,X,W,copy||EX.has(o.id));sel=out.slice()});
+ log(`App.transformar(${JSON.stringify(ids)},${JSON.stringify({b:X.b,a:X.a,s:X.s,d:X.dz?[...X.d,X.dz]:X.d,...(xfHz(X)?{axis:X.ax,bz:X.bz}:{}),copy:!!copy})})`);return {ids:out,W}}
 function xfReport(op,res,X,F){if(!res.ids.length){say([...res.W].join(' · ')||'No hay nada que cambiar');return}const n=res.ids.length,ob=n>1?` ${n} objetos`:'',dz=X.dz||0,h=Math.hypot(X.d[0],X.d[1]),dist=dz?(h>1e-9?`${fmt(h,0)} mm en planta y ${dz>0?'+':''}${fmt(dz,0)} mm en Z`:`${dz>0?'+':''}${fmt(dz,0)} mm en Z`):fmt(h,0)+' mm';
- let t=op==='rotate'?`Girado${ob} ${fmt(X.a,1)}°`:op==='scale'?`Escalado${ob} × ${fmt(X.s,3)}`:(op==='copy'||op==='paste')?`${n>1?n+' objetos copiados':'Copia creada'} a ${dist}`:`Movido${ob} ${dist}`;
+ let t=op==='rotate'?`Girado${ob} ${fmt(X.a,1)}°${xfHz(X)?' alrededor del eje '+X.ax.toUpperCase():''}`:op==='scale'?`Escalado${ob} × ${fmt(X.s,3)}`:(op==='copy'||op==='paste')?`${n>1?n+' objetos copiados':'Copia creada'} a ${dist}`:`Movido${ob} ${dist}`;
  const dep=F&&F.A?F.A.size-F.S.size:0;if(dep>0&&op!=='copy'&&op!=='paste')t+=` · también se acomodó lo que depende (${dep})`;if(F&&F.op==='copy')t+=' · tocá otro destino para otra copia, o Enter para terminar';
  if(res.W.size)t+=' · '+[...res.W].join(' · ');say(t)}
 
@@ -86,11 +94,13 @@ function xfHint(){const F=XF;if(!F)return;const o=F.op;let t;
  if(o==='paste')t='Pegar: tocá dónde va (la esquina inferior izquierda de lo copiado sigue al cursor), o escribí x,y. Esc cancela.';
  else if(!F.base)t=o==='rotate'?'Girar: tocá el centro de giro (o escribí x,y y Enter).':o==='scale'?'Escalar: tocá el punto fijo, el que no se mueve al ampliar (o escribí x,y).':`${XNAME[o]}: tocá el punto base, por ejemplo una esquina (o escribí x,y).`;
  else if(o==='move'||o==='copy')t=F.z?`Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta · Esc cancela.`:`Tocá el destino, o escribí la distancia (6000), @dx,dy, @dx,dy,dz o largo<ángulo y Enter. Z: mover en altura · Shift: recto${o==='copy'?' · Enter termina':''} · Esc cancela.`;
- else if(o==='rotate')t='Mové el mouse o escribí el ángulo en grados (90, -45) y Enter. Shift: de a 15° · Esc cancela.';
+ else if(o==='rotate')t=F.ax&&F.ax!=='z'?`Girando sobre el eje ${F.ax.toUpperCase()}: mové el mouse a los costados o escribí el ángulo (90, -45) y Enter. X, Y o Z cambian el eje · Shift: de a 15° · Esc cancela.`:'Mové el mouse o escribí el ángulo en grados (90, -45) y Enter. X o Y: girar sobre un eje horizontal (poner de costado) · Shift: de a 15° · Esc cancela.';
  else t=F.ref?'Mové el mouse: la distancia al punto fijo da el tamaño. Tocá para aplicar o escribí el factor.':'Escribí el factor (2 = el doble, 0.5 = la mitad, 150%) y Enter, o tocá un punto de referencia y después el nuevo tamaño.';
- say(t);$('dIn').placeholder=o==='paste'?'x,y':!F.base?'x,y':o==='rotate'?'Ángulo (°)':o==='scale'?'Factor (2, 0.5)':F.z?'Altura en Z (500, -200)':'Distancia, @dx,dy o @dx,dy,dz'}
+ say(t);$('dIn').placeholder=o==='paste'?'x,y':!F.base?'x,y':o==='rotate'?`Ángulo (°) · eje ${(F.ax||'z').toUpperCase()}`:o==='scale'?'Factor (2, 0.5)':F.z?'Altura en Z (500, -200)':'Distancia, @dx,dy o @dx,dy,dz'}
 function xfFrom(p,shift){const F=XF,b=F&&F.base;if(!b||!p)return null;
- if(F.op==='rotate'){if(Math.hypot(p[0]-b[0],p[1]-b[1])<1e-9)return null;let a=angDeg(p[0]-b[0],p[1]-b[1]);if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;return xfOf(b,normA(a))}
+ if(F.op==='rotate'){if(F.ax&&F.ax!=='z'){// eje horizontal: el ángulo sale del movimiento horizontal del mouse desde que se eligió el eje (medio grado por píxel)
+   const e=XMV;if(!e)return null;if(F.ax0==null)F.ax0=e.clientX;let a=(e.clientX-F.ax0)*.5;if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;else a=Math.round(a);return xfOf(b,normA(a),1,[0,0],F.ax,F.bz)}
+  if(Math.hypot(p[0]-b[0],p[1]-b[1])<1e-9)return null;let a=angDeg(p[0]-b[0],p[1]-b[1]);if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;return xfOf(b,normA(a))}
  if(F.op==='scale'){if(!F.ref)return null;const d0=Math.hypot(F.ref[0]-b[0],F.ref[1]-b[1]),d1=Math.hypot(p[0]-b[0],p[1]-b[1]);if(d0<1e-9||d1<1e-9)return null;return xfOf(b,0,d1/d0)}
  return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1],F.dzKeep||0])}
 function xfResolve(e){const F=XF,mv=F.base&&['move','copy','paste'].includes(F.op);return pickPt(e,{last:F.base,ortho:mv&&ORTHO!==!!e.shiftKey,skip:F.base&&F.op!=='scale'?F.A:null})}
@@ -101,13 +111,16 @@ function zDist(Z,e){const {ray}=rayAt(e),O=ray.ray.origin,v=ray.ray.direction,P0
 function zToggle(S,X,ev){if(S.z){S.dzKeep=(S.X&&S.X.dz)||S.dzKeep||0;S.z=null;return false}const d=X?X.d:[0,0];S.z={dxy:d.slice(),keep:(X&&X.dz)||S.dzKeep||0,r:[S.base[0]+d[0],S.base[1]+d[1],0],t0:null};if(ev)zDist(S.z,ev);return true}
 function zX(S,e){const Z=S.z;return xfOf(S.base,0,1,[Z.dxy[0],Z.dxy[1],Z.keep+zDist(Z,e)])}
 function zTip(S,X,e,copy){const tp=$('dtip'),sn=$('dsnap'),r=canvas.getBoundingClientRect();sn.hidden=true;tp.textContent=`${copy?'Copia · ':''}Z ${X.dz>=0?'+':''}${fmt(X.dz,Math.abs(X.dz)<10?1:0)} mm`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
-function xfZ(){const F=XF;if(!F||!['move','copy','paste'].includes(F.op))return;if(!F.base)return say('Primero tocá el punto base; después Z para moverlo en altura');const on=zToggle(F,F.X,XMV);F.mag=null;drawBtns();xfHint();if(on)say('Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta')}
+function xfAxis(ax){const F=XF;if(!F||F.op!=='rotate')return;ax=ax||({z:'x',x:'y',y:'z'})[F.ax||'z'];F.ax=ax;F.ax0=null;
+ if(ax!=='z'){const B=xfBounds(F.A);F.bz=B?(B.min.z+B.max.z)/2:0;if(!F.base&&B)F.base=[(B.min.x+B.max.x)/2,(B.min.y+B.max.y)/2]}
+ F.X=null;xfShow(F.A,null);drawBtns();xfHint();say(ax==='z'?'Girar alrededor del eje Z (vertical)':`Girar alrededor del eje ${ax.toUpperCase()}: el eje pasa por el centro de lo seleccionado. Mové el mouse a los costados o escribí el ángulo`)}
+function xfZ(){const F=XF;if(F&&F.op==='rotate')return xfAxis('z');if(!F||!['move','copy','paste'].includes(F.op))return;if(!F.base)return say('Primero tocá el punto base; después Z para moverlo en altura');const on=zToggle(F,F.X,XMV);F.mag=null;drawBtns();xfHint();if(on)say('Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta')}
 function xfMoveQ(e){XMV=e;if(XF.z&&XF.base){if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF||!XF.z)return;XF.raf=0;const ev=XMV;XF.X=zX(XF,ev);XF.cur=[XF.base[0]+XF.X.d[0],XF.base[1]+XF.X.d[1]];xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();zTip(XF,XF.X,ev,XF.op!=='move')});return}
  if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
  xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();xfMarks()})}
 function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(F&&F.z&&F.X&&XMV)return zTip(F,F.X,XMV,F.op!=='move');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
  if(F.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[F.snap]}</svg><span>${SNAPN[F.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
- const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
+ const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${xfHz(X)?'Eje '+X.ax.toUpperCase()+' · ':''}${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
  tp.textContent=t;tp.hidden=!t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px'}
 function xfClick(e){if(XF.z&&XF.base){const X=zX(XF,e);return xfCommit(X)}const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
 function xfPoint(p,{shift}={}){const F=XF;if(!F)return;
@@ -119,18 +132,18 @@ function xfCommit(X){const F=XF;if(!F)return;if(xfNone(X))return say('No hay nad
  if(F.op==='copy'&&res.ids.length){F.X=null;if(F.z){F.z.t0=null}xfGuide();return}xfEnd(true)}  // Copiar sigue desde el mismo punto base, como en AutoCAD
 function xfInput(s){const F=XF;if(!F)return false;s=String(s||'').trim().replace(/\s+/g,'').replace(/°$/,'');if(!s)return false;
  if(!F.base){const p=parsePt(s.replace(/^@/,'#'),null,null);if(typeof p==='string'){say(p);return false}xfPoint(p);return true}
- if(F.op==='rotate'){if(!/^-?\d+(\.\d+)?$/.test(s)){say('Escribí el ángulo en grados, por ejemplo 90 o -45');return false}xfCommit(xfOf(F.base,normA(+s)));return true}
+ if(F.op==='rotate'){if(!/^-?\d+(\.\d+)?$/.test(s)){say('Escribí el ángulo en grados, por ejemplo 90 o -45');return false}xfCommit(xfOf(F.base,normA(+s),1,[0,0],F.ax||'z',F.bz||0));return true}
  if(F.op==='scale'){const m=s.match(/^(\d+(?:\.\d+)?)(%)?$/);if(!m||!(+m[1]>0)){say('Escribí un factor mayor que cero: 2, 0.5 o 150%');return false}xfCommit(xfOf(F.base,0,m[2]?+m[1]/100:+m[1]));return true}
  const m3=s.match(/^@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);if(m3){xfCommit(xfOf(F.base,0,1,[+m3[1],+m3[2],+m3[3]]));return true}
  if(F.z){if(!/^-?\d+(\.\d+)?$/.test(s)){say('En el eje Z escribí la altura en mm: 500 sube, -200 baja');return false}xfCommit(xfOf(F.base,0,1,[F.z.dxy[0],F.z.dxy[1],F.z.keep+(+s)]));return true}
  const p=parsePt(s,F.base,F.cur);if(typeof p==='string'){say(p);return false}xfCommit(xfOf(F.base,0,1,[p[0]-F.base[0],p[1]-F.base[1],F.dzKeep||0]));return true}
-function xfBar(k){if(k==='z')return xfZ();if(k==='orto'||k==='snap')return drawToggle(k);if(k==='ok'||k==='x')xfEnd()}
+function xfBar(k){if(k==='ax')return xfAxis();if(k==='z')return xfZ();if(k==='orto'||k==='snap')return drawToggle(k);if(k==='ok'||k==='x')xfEnd()}
 function xfInKey(e){const t=e.target;if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(t.value.trim()){if(xfInput(t.value))t.value=''}else xfFinish();if(!XF)t.blur()}
  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(t.value)t.value='';else{t.blur();xfEnd()}}}
 function xfKey(e,tg){const stop=()=>{e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation&&e.stopPropagation()};
  if(XDRAG){if(e.key==='Escape'){xfDragCancel();stop()}else if(String(e.key).toLowerCase()==='z'&&!(e.ctrlKey||e.metaKey)&&XDRAG.on){const D=XDRAG;zToggle(D,D.X,XMV);D.mag=null;say(D.z?'Eje Z: subí o bajá el mouse y soltá. Z vuelve a la planta':'Planta: mové en X e Y');stop()}return}if(tg)return;const k=e.key,lk=String(k).toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(/^[0-9.,@#<\-%]$/.test(k)&&!mod){const i=$('dIn');i.value+=k;i.focus()}else if(k==='Enter'||k===' ')xfFinish();else if(k==='Escape')xfEnd();
- else if(lk==='z'&&!mod&&!e.altKey)xfZ();else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else if(k!=='Backspace'&&k!=='Delete')return;stop()}
+ else if(lk==='z'&&!mod&&!e.altKey)xfZ();else if((lk==='x'||lk==='y')&&!mod&&!e.altKey&&XF&&XF.op==='rotate')xfAxis(lk);else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else if(k!=='Backspace'&&k!=='Delete')return;stop()}
 
 /* --- portapapeles (Ctrl+C / Ctrl+V) --- */
 function xfClip(){const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(!ids.length)return say('Los planos importados no se copian al portapapeles');const b=xfBounds(xfAffected(xfSet(ids)));
@@ -142,7 +155,7 @@ function xfPaste(){if(!CLIP)return say('El portapapeles de WebCAD está vacío: 
 function hitSel(e){const {ray}=rayAt(e),h=ray.intersectObjects(pickables(),false).find(h=>h.object.userData.id&&sel.includes(h.object.userData.id)&&!isLocked(byId(h.object.userData.id)));return h?h.object.userData.id:null}
 function xfDragCancel(){const D=XDRAG;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(D&&D.on){xfShow(D.A,null);say('Movimiento cancelado')}}
 if(THREE){
- window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||PP||measuring||!sel.length)return;
+ window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||PP||measuring||!sel.length||(GZ&&(GZ.tc.axis||GZ.tc.dragging)))return;
   const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(ids.length!==sel.length||!hitSel(e))return; // un plano importado se mueve con el comando Mover, no arrastrando
   const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
  window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;XMV=e;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
@@ -199,6 +212,6 @@ document.addEventListener('keydown',e=>{if(DRAW||XF||XDRAG||SK.o||$('modal').cla
  else if(/^Arrow/.test(k)&&sel.length){e.preventDefault();const s=nudgeStep()*(e.shiftKey?10:1),v={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,s],ArrowDown:[0,-s]}[k];nudge(v[0],v[1])}});
 
 {const term=App.terminar;Object.assign(App,{
- transformar:(ids,o={})=>{ids=Array.isArray(ids)?ids:[ids];const b=o.base||[0,0],X=o.op==='rotate'?xfOf(b,o.angle):o.op==='scale'?xfOf(b,0,o.factor):xfOf(b,0,1,o.d||[0,0]);const r=xfApply(ids,X,o.op==='copy');return {ids:r.ids,avisos:[...r.W]}},
+ transformar:(ids,o={})=>{ids=Array.isArray(ids)?ids:[ids];const b=o.base||[0,0],X=o.op==='rotate'?xfOf(b,o.angle,1,[0,0],o.axis||'z',o.bz||0):o.op==='scale'?xfOf(b,0,o.factor):xfOf(b,0,1,o.d||[0,0]);const r=xfApply(ids,X,o.op==='copy');return {ids:r.ids,avisos:[...r.W]}},
  comando:k=>{xfStart({mover:'move',copiar:'copy',girar:'rotate',escalar:'scale'}[k]||k);return !!XF},copiarSel:()=>{xfClip();return !!CLIP},pegar:()=>{xfPaste();return !!XF},
- cajaTransformar:()=>{xfBoxToggle();return !!XBOX},_sel:ids=>{sel=(Array.isArray(ids)?ids:[ids]).filter(id=>byId(id))},terminar:c=>{if(XF){xfFinish();return null}return term(c)},_xf:{xfPt,xfOf,nudgeStep,z:()=>{xfZ();return !!(XF&&XF.z)},nudge,estado:()=>XF?{op:XF.op,base:XF.base,z:!!XF.z}:null}})}
+ cajaTransformar:()=>{xfBoxToggle();return !!XBOX},_sel:ids=>{sel=(Array.isArray(ids)?ids:[ids]).filter(id=>byId(id))},terminar:c=>{if(XF){xfFinish();return null}return term(c)},_xf:{xfPt,xfOf,nudgeStep,eje:a=>{xfAxis(a);return XF?XF.ax:null},z:()=>{xfZ();return !!(XF&&XF.z)},nudge,estado:()=>XF?{op:XF.op,base:XF.base,z:!!XF.z}:null}})}

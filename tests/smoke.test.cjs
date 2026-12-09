@@ -273,6 +273,15 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A._sel([bx]);eq(A.comando('mover'),true,'Mover');A.punto([3010,3020]);A.entrada('@0,0,100');eq(A.get(bx).p.pz,400,'@dx,dy,dz');
   A._sel([bx]);A.comando('mover');eq(A._xf.z(),false,'sin punto base no entra al eje Z');A.punto([3010,3020]);eq(A._xf.z(),true,'tecla Z activa el eje Z');A.entrada('-150');eq(A.get(bx).p.pz,250,'en el eje Z un número es la altura');
   A._sel([bx]);A._xf.nudge(0,0,10);eq(A.get(bx).p.pz,260,'Re Pág empuja en Z');frames(2)});
+ await run('girar en X e Y y manipulador',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const bx=A.add('Box',{length:100,width:100,height:100,px:0,py:0,pz:0},'Caja eje');
+  // las cuentas con matrices se verifican con three.js real en tests/navegador-manipulador.test.mjs; acá, que el giro en X cambie la pieza, se deshaga y no rompa
+  const r0=A.transformar(bx,{op:'rotate',angle:90,axis:'x',base:[50,50],bz:50});eq(r0.ids,[bx],'gira sobre X');A.undo();eq(A.get(bx).p.rx,0,'deshacer');
+  const ln=A.add('Linea',{pts:'0,0; 100,0; 100,100; 0,100',closed:true},'Contorno eje'),vo=A.add('Volumen',{lin:ln,h:20},'Placa eje');const pts0=A.get(ln).p.pts;
+  const r=A.transformar(ln,{op:'rotate',angle:90,axis:'y',base:[0,0],bz:0});eq(A.get(ln).p.pts,pts0,'una línea sola no gira en Y');if(!r.avisos.some(w=>/solo gira alrededor del eje Z/.test(w)))throw new Error('falta el aviso de la línea');
+  A.transformar(vo,{op:'rotate',angle:90,axis:'y',base:[50,50],bz:10});eq(A.get(ln).p.pts,pts0,'la placa gira en Y y su contorno queda igual');
+  A._sel([bx]);A.comando('girar');eq(A._xf.eje('x'),'x','tecla X: eje X');eq(A._xf.eje('y'),'y','tecla Y: eje Y');eq(A._xf.eje('z'),'z','tecla Z: vuelve al eje vertical');A.terminar();
+  A._sel([bx]);await A._gz.abrir('translate');A._gz.cerrar();frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();
