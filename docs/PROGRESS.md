@@ -198,3 +198,16 @@ Pruebas: núcleo (cubo 8/12/6, dos cubos unidos sin la costura, centro de la tap
 Limitaciones: Dibujar línea sigue pasando a la vista en planta, así que tocar una pieza no le da altura a la línea (sí desde la barra o la API con el primer punto); en piezas de más de 30 000 caras solo se ofrece el punto de la cara, sin vértices ni centros; no hay referencia a la arista más cercana (solo su punto medio).
 
 Siguiente: punto 3 (redondeo y chaflán de aristas en 3D, vaciado, barrido).
+
+## Entrega v45 — 2026-12-09 / Claude (Opus 5.5)
+Punto 3 del plan (docs/PARIDAD.md): redondeo y chaflán de aristas en 3D, vaciado y barrido.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-013 | Implementado; verificado en Chrome real | `core/06-modelado-3d.js` (nuevo): `edgeCut` arma, para una arista recta entre dos caras planas, la sección entre la arista y el arco (o el triángulo del chaflán) y la extruye; convexa se resta, cóncava se suma; `filletEdges` ubica las aristas por su punto medio (`snapCands` ahora devuelve también las aristas con la normal y el lado de cada cara). `insetSolid`/`shell`: cada vértice se corre para que cada cara quede al espesor (cuadrados mínimos con regularización), con control de espesor excesivo; la cara abierta se hace con el interior trasladado. `sweep`/`sweepShapes`: marco que no gira, inglete por plano bisector, tapas por triangulación de orejas, agujeros restados. El núcleo exporta `polys` y `outward`. Tipos `Fillet3D`, `Chamfer3D`, `Shell`, `Sweep`; `31-aristas-3d.js` (nuevo) con los modos de elección; `31-inicio.js` pasa a `32-inicio.js`. |
+
+Pruebas: núcleo (17 casos nuevos con volúmenes exactos o con la tolerancia del arco: chaflán −5000, redondeo ≈ 100·(r²−πr²/4), cuatro aristas, arista inexistente, rincón de una L que agrega material, vaciado cerrado y abierto, espesor excesivo, vaso cilíndrico, barrido en L de 20000, de pie, cerrado de 40000, tubo con agujero, triangulación en L, recorrido que vuelve), smoke «redondeo, chaflán, vaciado y barrido» en las tres configuraciones, `tests/navegador-modelado-3d.test.mjs` en Chrome real (9 de 9: iluminar y elegir dos aristas con el mouse, radio 50 y Enter, cambiar el radio a 20, chaflán exacto, vaciado tocando la tapa con volumen exacto, barrido de 4 800 000). Capturas en el informe de la entrega.
+
+Limitaciones: solo aristas rectas entre caras planas (no las de un cilindro ni las curvas); donde se juntan tres aristas redondeadas la esquina queda como el cruce de los cilindros, sin la esfera de esquina; el vaciado con cara abierta en piezas no convexas puede abrir de más; el barrido sigue una Línea (horizontal, a su altura), no una curva 3D libre.
+
+Siguiente: punto 4 (dibujo 2D completo: círculo, arco, polilínea con arcos, polígono, desfase, recortar/alargar, empalme 2D, sombreado, bloques propios).

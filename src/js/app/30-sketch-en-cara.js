@@ -3,7 +3,7 @@
    (origen en el centro de la cara, normal hacia afuera) y abre el editor. Después, Pad lo levanta desde la cara.
    En una cara curva (el costado de un cilindro) usa el plano tangente en el punto tocado. Esc sale. */
 let SKF=null;
-function skfStart(){if(SKF)return;if(DRAW)drawFinish(false);if(XF)xfEnd(false);if(PP)ppStop();if(GZ)gzStop();SKF={hov:null};canvas.style.cursor='crosshair';
+function skfStart(){if(SKF)return;if(DRAW)drawFinish(false);if(XF)xfEnd(false);if(PP)ppStop();if(GZ)gzStop();if(ED)edStop();if(SHM)shStop();SKF={hov:null};canvas.style.cursor='crosshair';
  if(is2D)say('Sketch sobre cara: pasá a la vista 3D y tocá la cara de una pieza');else say('Sketch sobre cara: tocá la cara de una pieza donde querés dibujar · Esc para salir')}
 function skfStop(){if(!SKF)return;SKF=null;ppHL(null);canvas.style.cursor=''}
 // plano de la cara tocada: centro de la cara plana que contiene el punto, o el punto mismo en una cara curva
@@ -18,7 +18,7 @@ canvas.addEventListener('pointermove',e=>{if(!SKF)return;const H=skfPick(e);SKF.
 canvas.addEventListener('pointerdown',e=>{if(!SKF||e.button!==0)return;const H=skfPick(e);if(!H){say('Tocá la cara de una pieza (no un plano ni una línea)');return}
  e.preventDefault();e.stopPropagation();const P=skfPlane(H);skfStop();const sk=skfMake(H.id,P.o,P.n,P.flat);if(sk)openSketch(byId(sk.id))},true);
 window.addEventListener('keydown',e=>{if(SKF&&e.key==='Escape'){skfStop();say('Sketch sobre cara cancelado')}});
-Object.assign(App,{_ref3d:{pick:(x,y,z)=>{const r=pickPt({clientX:x,clientY:y},{z});return r&&{p:r.p,z:r.z==null?null:r.z,snap:r.snap}},bbox:id=>RT[id]&&RT[id].polys?C.bbox(RT[id].polys):null,refs:id=>RT[id]&&RT[id].polys?C.snapCands(RT[id].polys):null},
+Object.assign(App,{_ref3d:{pick:(x,y,z)=>{const r=pickPt({clientX:x,clientY:y},{z});return r&&{p:r.p,z:r.z==null?null:r.z,snap:r.snap}},bbox:id=>RT[id]&&RT[id].polys?C.bbox(RT[id].polys):null,volumen:id=>RT[id]&&RT[id].polys?C.volume(RT[id].polys):null,error:id=>RT[id]&&RT[id].error||null,refs:id=>RT[id]&&RT[id].polys?C.snapCands(RT[id].polys):null},
  _skf:{editor:()=>$('ske').classList.contains('on'),salirEditor:()=>{if(SK.o)skClose(false)},plano:skfPlane,crear:(id,o,n)=>{const sk=skfMake(id,o,n,true);return sk&&sk.id},activo:()=>!!SKF,abrir:skfStart,cerrar:skfStop,
  // atajo para pruebas: un Sketch en la cara de la pieza `id` cuya normal se parece a n
  enCara:(id,n)=>{const r=RT[id],K=r&&r.polys&&C.snapCands(r.polys);if(!K)return null;const L=Math.hypot(...n)||1,u=n.map(v=>v/L);let best=null;for(const f of K.f){const fl=Math.hypot(...f.n)||1,d=(f.n[0]*u[0]+f.n[1]*u[1]+f.n[2]*u[2])/fl;if(!best||d>best.d)best={d,f}}if(!best||best.d<.99)return null;const sk=skfMake(id,best.f.c,best.f.n.map(v=>v/(Math.hypot(...best.f.n)||1)),true);return sk&&sk.id}}});

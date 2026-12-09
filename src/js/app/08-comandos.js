@@ -40,6 +40,10 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'selbox':return selMode(SELMODE===1?0:1);case 'selfence':return selMode(SELMODE===2?0:2);case 'selmulti':{const m=$('multi');m.checked=!m.checked;return say(m.checked?'Selección múltiple activada: cada clic suma o quita (también con Ctrl+clic)':'Selección múltiple desactivada')}
  case 'selall':return selAll();case 'selinv':return selInv();case 'selnone':return selNone();case 'lock':return lockToggle();case 'unlockall':return unlockAll();
  case 'lib':return libDialog();
+ case 'fillet3d':return ED&&ED.kind==='fillet'?edStop(true):edStart('fillet');
+ case 'chamfer3d':return ED&&ED.kind==='chamfer'?edStop(true):edStart('chamfer');
+ case 'shell3d':return SHM?shStop():shStart();
+ case 'sweep3d':return sweepCmd();
  case 'skface':return SKF?skfStop():skfStart();
  case 'skedit':{const o2=selOf('sketch')[0];if(o2)return openSketch(o2);const n=add('Sketch',{prof:'draw',geo:JSON.stringify(C.skNew())});return openSketch(byId(n.id))}
  case 'wall':{const s2=selOf('sketch')[0];return add('Wall',s2?{src:s2.id}:{},null,s2?[s2.id]:[])}

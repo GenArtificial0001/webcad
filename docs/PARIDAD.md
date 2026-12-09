@@ -37,10 +37,10 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Pad, Pocket, Revolución, Ranura, Loft | ✅ | core, smoke |
 | Booleanas (unión, corte, común) | ✅ | core |
 | Empujar / Tirar | ✅ v38 | navegador-empujar |
-| Redondeo de aristas 3D | ⬜ **punto 3** (hoy solo en esquinas del perfil del sketch) | pendiente |
-| Chaflán de aristas 3D | ⬜ **punto 3** | pendiente |
-| Vaciado (shell) | ⬜ **punto 3** | pendiente |
-| Barrido (sweep) | ⬜ **punto 3** | pendiente |
+| Redondeo de aristas 3D | ✅ v45 aristas rectas entre caras planas, convexas (quita) y cóncavas (agrega); tocándolas con el mouse | core, navegador-modelado-3d |
+| Chaflán de aristas 3D | ✅ v45 | core, navegador-modelado-3d |
+| Vaciado (shell) | ✅ v45 cerrado o con una cara abierta (tocándola) | core, navegador-modelado-3d |
+| Barrido (sweep) | ✅ v45 por una Línea (abierta o cerrada), cortes a inglete, perfiles con agujeros | core, navegador-modelado-3d |
 | Matriz lineal, polar | ✅ (en planta) | smoke |
 
 ## 4. Dibujo 2D
