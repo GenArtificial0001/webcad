@@ -20,7 +20,7 @@ jobs:
         run: node tests/navegador-empujar.test.mjs
       - name: Navegador real como iPhone (plano pesado y liviano)
         run: node tests/navegador-celular.test.mjs
-      - name: Navegador real (DWG con LibreDWG: descargar una vez y abrir solo)
+      - name: Navegador real (DWG con LibreDWG, descargar una vez y abrir solo)
         run: node tests/navegador-dwg.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
