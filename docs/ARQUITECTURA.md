@@ -61,7 +61,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `25-unir-lineas.js` | Imán de extremos al mover, barra y comando Unir (J), Solidificar y pinzamientos de vértices | `Draft Join`, `Draft Upgrade` (cara → sólido), grips de AutoCAD |
 | `26-empujar-tirar.js` | Empujar / Tirar (Q): caras de sólidos con el mouse, medida escrita, levantar contornos; cálculo en `C.ppPlan` del núcleo | `PartDesign Pad` editado desde la cara, Push/Pull de SketchUp, Press Pull de Fusion 360 |
 | `27-plano-liviano.js` | Planos pesados en el celular: estimación de memoria y aviso antes de convertir, exportar y abrir el plano liviano .wcplano (núcleo en `core/05-plano-liviano.js`: simplificación del trazo y empaquetado) | — |
-| `28-inicio.js` | Inicio de la aplicación | — |
+| `28-acerca-de.js` | «Acerca de»: marca WebCAD™ de Futur@, versión, licencias del software libre y avisos de marcas | `Help → About FreeCAD` |
+| `29-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

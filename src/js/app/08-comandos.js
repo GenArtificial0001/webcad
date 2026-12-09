@@ -56,6 +56,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'eglb':return exportGLB();
+ case 'about':return aboutDialog();
  case 'elite':return exportLite();
  case 'joinl':return joinLines(sel);
  case 'solidify':return solidDialog();

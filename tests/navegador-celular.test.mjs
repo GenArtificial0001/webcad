@@ -61,6 +61,10 @@ try {
   const o = await ev(`(()=>{const id=App.list()[App.list().length-1].split(' ')[0],o=App.get(id);return [o.type,o.p.file]})()`);
   t('el plano liviano se abre en el celular', n1 === n0 + 1 && o[0] === 'DXF', `${path.basename(WCP)} (${(fs.statSync(WCP).size / 1048576).toFixed(1)} MB) · ${((Date.now() - t1) / 1000).toFixed(1)} s · ${JSON.stringify(o)} · ${st.slice(0, 160)}`);
   await shot('cel-2-plano.png');
+  // Acerca de en la pantalla del celular: se abre tocando la versión
+  await ev(`[...document.querySelectorAll('#modal button')].forEach(b=>{if(/Entendido|Cerrar/.test(b.textContent))b.click()})`); await sleep(200);
+  await ev(`document.getElementById('ver').click()`); await sleep(300); const ab = await ev(`(()=>{const m=document.getElementById('modal');return m&&m.classList.contains('on')?m.textContent:''})()`);
+  t('tocar la versión abre «Acerca de» con la marca y las licencias', /Futur@/.test(ab) && /LibreDWG/.test(ab) && /FreeCAD/.test(ab) && !/®/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 90)); await shot('cel-3-acerca.png');
   const errs = logs.filter(l => /EXC|Error/.test(l)); t('sin errores en la consola', !errs.length, errs.slice(0, 3).join(' | '));
 } catch (e) { console.log('ERROR', e.stack || e.message); bad++ }
 finally { console.log(`Navegador como iPhone (plano pesado y liviano): ${ok} bien, ${bad} mal`); try { ws && ws.close() } catch { } chrome.kill(); srv.close(); try { fs.rmSync(prof, { recursive: true, force: true }); fs.rmSync(tmp, { recursive: true, force: true }) } catch { } process.exit(bad ? 1 : 0) }

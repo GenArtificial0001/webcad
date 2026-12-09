@@ -1,6 +1,6 @@
 # WebCAD
 
-CAD paramétrico que funciona en el navegador, con la arquitectura de [FreeCAD](https://github.com/FreeCAD/FreeCAD): documento con objetos y propiedades, recálculo por dependencias, árbol de operaciones y editor de propiedades.
+**WebCAD™ de Futur@.** CAD paramétrico que funciona en el navegador, con arquitectura base modificada de [FreeCAD](https://github.com/FreeCAD/FreeCAD), con mejoras: documento con objetos y propiedades, recálculo por dependencias, árbol de operaciones y editor de propiedades.
 
 ## Usarlo
 

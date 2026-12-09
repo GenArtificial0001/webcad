@@ -145,3 +145,16 @@ Segundo defecto informado por el usuario en la misma entrega: «me hace subir el
 Pruebas: `npm test` y `npm run check`; `tests/navegador-celular.test.mjs` suma dos comprobaciones (50,7 MB sin «Intentar igual»; 18 MB con «Intentar igual»); smoke verifica `permiteIntentar()`.
 
 Limitación que sigue: el DWG pesado no se puede convertir dentro del celular (solo leerlo ya usa unos 1,5 GB con LibreDWG). Pendiente de decisión del usuario: convertidor en la nube, conversión con GitHub Actions en repositorio privado, o automatizar el paso PC → celular.
+
+## Entrega v41 — 2026-12-09 / Claude (Opus 5.5)
+Requisito: DOC-002 (nuevo; pedido del usuario: identificar la marca como Futur@ y el producto como WebCAD, agregar un «Acerca de», mencionar LibreDWG y FreeCAD para evitar problemas legales, y describir FreeCAD como «arquitectura base modificada de FreeCAD, con mejoras»). Versión: v41. Base: main `ae097da`. Rama: `claude/v41-acerca-de`.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DOC-002 | Implementado; verificado en Chrome como iPhone | `src/js/app/28-acerca-de.js` (nuevo), encabezado y título en `src/index.html`, comando `about` y grupo Ayuda en Archivo, diálogo «Arquitectura» en `20-menu.js`, README. `28-inicio.js` pasa a `29-inicio.js`. |
+
+Decisión: se usa ™ y no ®. El usuario pidió «marca registrada», pero no consta registro ante el INPI (Ley 22.362, art. 4: la propiedad se obtiene con el registro). Además existe una marca WEBCAD vigente en EE. UU. (USPTO 5215455, VEST Inc., clase 42, CAD en el navegador); se le informó al usuario. Cuando haya número de registro, cambiar el símbolo en `28-acerca-de.js`, `src/index.html` y README.
+
+Pruebas: `npm test` (bloque nuevo «acerca de» en las tres configuraciones: textos obligatorios, versión y ausencia de ®) y `npm run check`; `tests/navegador-celular.test.mjs` 8/8 (tocar la versión abre «Acerca de» con Futur@, LibreDWG y FreeCAD, sin ®). La comprobación previa de «no incluye código de FreeCAD» se basa en que el código fuente de WebCAD está escrito en JavaScript en este repositorio; no hay archivos de FreeCAD en él.
+
+Pendiente de decisión del usuario: obligaciones de la licencia GPL-3.0 de LibreDWG si WebCAD se distribuye como producto cerrado (consultar con un abogado).
