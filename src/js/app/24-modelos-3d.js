@@ -107,7 +107,7 @@ async function importZip(f){say('Descomprimiendo '+f.name+'…');let Z;
  try{const {unzipSync}=await import('three/addons/libs/fflate.module.js');Z=unzipSync(new Uint8Array(await f.arrayBuffer()))}catch(e){return say('No se pudo descomprimir '+f.name+': '+modelErr(e))}
  const files=new Map();for(const [n,u] of Object.entries(Z))if(u&&u.length&&!/(^|\/)(__MACOSX\/|\.)/.test(n))files.set(n.split('/').pop(),u);
  const mains=[...files.keys()].filter(n=>C.MODEL_FMT[extOf(n)]).sort((a,b)=>MODEL_ORDER.indexOf(extOf(a))-MODEL_ORDER.indexOf(extOf(b)));
- const other=[...files.keys()].filter(n=>/\.(dxf|dwg|step|stp|iges|igs|brep|stl|json)$/i.test(n));
+ const other=[...files.keys()].filter(n=>/\.(dxf|dwg|step|stp|iges|igs|brep|stl|json|wcplano)$/i.test(n));
  if(mains.length){const best=extOf(mains[0]),aux=new Map([...files].filter(([n])=>MODEL_AUX.test(n)));
   for(const m of mains.filter(n=>extOf(n)===best)){const fs=new Map(aux);fs.set(m,files.get(m));await importModel(m,fs)}}
  for(const n of other)await importFile(new File([files.get(n)],n));

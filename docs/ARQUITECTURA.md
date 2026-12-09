@@ -60,7 +60,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `24-modelos-3d.js` | Modelos 3D de otros programas (GLB/glTF, FBX, OBJ+MTL, DAE/KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ, 3DM, ZIP) y exportación a 14 formatos (escritores en `core/04-exportadores-3d.js`) | `Mod/Mesh` e importadores de `Mod/Import` |
 | `25-unir-lineas.js` | Imán de extremos al mover, barra y comando Unir (J), Solidificar y pinzamientos de vértices | `Draft Join`, `Draft Upgrade` (cara → sólido), grips de AutoCAD |
 | `26-empujar-tirar.js` | Empujar / Tirar (Q): caras de sólidos con el mouse, medida escrita, levantar contornos; cálculo en `C.ppPlan` del núcleo | `PartDesign Pad` editado desde la cara, Push/Pull de SketchUp, Press Pull de Fusion 360 |
-| `27-inicio.js` | Inicio de la aplicación | — |
+| `27-plano-liviano.js` | Planos pesados en el celular: estimación de memoria y aviso antes de convertir, exportar y abrir el plano liviano .wcplano (núcleo en `core/05-plano-liviano.js`: simplificación del trazo y empaquetado) | — |
+| `28-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

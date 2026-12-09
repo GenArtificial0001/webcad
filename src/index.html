@@ -16,7 +16,7 @@
 @@INCLUDE css/cabecera-menu.css@@
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v39.1</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v40</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -75,6 +75,7 @@
 @@INCLUDE js/core/02-lector-dxf.js@@
 @@INCLUDE js/core/03-sketcher-cam-zip.js@@
 @@INCLUDE js/core/04-exportadores-3d.js@@
+@@INCLUDE js/core/05-plano-liviano.js@@
 </script>
 
 <script type="module">
@@ -107,7 +108,8 @@
 @@INCLUDE js/app/24-modelos-3d.js@@
 @@INCLUDE js/app/25-unir-lineas.js@@
 @@INCLUDE js/app/26-empujar-tirar.js@@
-@@INCLUDE js/app/27-inicio.js@@
+@@INCLUDE js/app/27-plano-liviano.js@@
+@@INCLUDE js/app/28-inicio.js@@
 </script>
 </body>
 </html>
