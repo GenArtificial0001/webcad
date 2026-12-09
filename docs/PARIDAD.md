@@ -62,11 +62,11 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Función | Estado | Requisito |
 |---|---|---|
 | Cota lineal | ✅ | smoke |
-| Cotas angular, radio y diámetro | ⬜ **punto 5** | pendiente |
+| Cotas angular, radio y diámetro | ✅ v48 angular con tres clics; radio y diámetro tocando el arco (siguen a la línea) | smoke, navegador-vistas-cotas |
 | Textos | ✅ | smoke |
-| Láminas con rótulo y escala | ⬜ **punto 5** | pendiente |
-| PDF a escala (1:50, 1:100) | ⬜ **punto 5** (hoy SVG) | pendiente |
-| Vistas y cortes generados desde el 3D | ⬜ **punto 5** | pendiente |
+| Láminas con rótulo y escala | ⬜ **punto 5 (v49)** | pendiente |
+| PDF a escala (1:50, 1:100) | ⬜ **punto 5 (v49)** (hoy SVG) | pendiente |
+| Vistas y cortes generados desde el 3D | ✅ v48 frente, planta, laterales, posterior, inferior e isométrica, con aristas ocultas; corte rayado; paramétricas | core «frente de una caja…», «corte por el medio…», navegador-vistas-cotas |
 | Corte de sección en vivo | ⬜ **punto 6** | pendiente |
 
 ## 6. Archivo, unidades y seguridad del trabajo

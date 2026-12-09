@@ -34,6 +34,8 @@ jobs:
         run: node tests/navegador-dibujo-2d.test.mjs
       - name: Navegador real (sombreado y bloques)
         run: node tests/navegador-sombreado-bloques.test.mjs
+      - name: Navegador real (vistas, cortes y cotas)
+        run: node tests/navegador-vistas-cotas.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs
