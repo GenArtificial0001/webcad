@@ -7,7 +7,7 @@ const SECMAT=()=>new THREE.MeshBasicMaterial({color:SECCOL,side:THREE.BackSide,p
 function secBox(){const b=new THREE.Box3(),v=new THREE.Vector3();for(const o of doc.objects){if(!o.vis)continue;const r=RT[o.id];if(!r||r.error||!r.polys||!r.polys.length)continue;const q=C.bbox(r.polys);b.expandByPoint(v.set(q[0],q[1],q[2]));b.expandByPoint(v.set(q[3],q[4],q[5]))}return b.isEmpty()?null:b}
 function secPlane(){const S=SEC,n=new THREE.Vector3(S.ax==='x'?1:0,S.ax==='y'?1:0,S.ax==='z'?1:0).multiplyScalar(S.flip?1:-1);return new THREE.Plane(n,-n.dot(new THREE.Vector3(S.ax==='x'?S.pos:0,S.ax==='y'?S.pos:0,S.ax==='z'?S.pos:0)))}
 function secStart(ax){if(!THREE)return say('El motor 3D no está disponible');const b=secBox();if(!b)return say('No hay piezas 3D visibles para cortar');if(is2D)setMode(false);
- const a=ax||'z',k={x:'x',y:'y',z:'z'}[a],mid=(b.min[k]+b.max[k])/2;SEC={ax:a,pos:mid,flip:false,min:b.min[k],max:b.max[k]};secBarShow();render();say(`Corte en vivo a ${fmt(mid,0)} mm en ${a.toUpperCase()} · movelo con la barra · el modelo no cambia`)}
+ const a=ax||'z',k={x:'x',y:'y',z:'z'}[a],mid=(b.min[k]+b.max[k])/2;SEC={ax:a,pos:mid,flip:false,min:b.min[k],max:b.max[k]};secBarShow();render();say(`Corte en vivo a ${fmtL(mid)} en ${a.toUpperCase()} · movelo con la barra · el modelo no cambia`)}
 function secStop(){if(!SEC)return;SEC=null;secBarShow();render();say('Corte quitado')}
 function secAxis(ax){if(!SEC)return secStart(ax);const b=secBox();if(!b)return;const k=ax;SEC.ax=ax;SEC.min=b.min[k];SEC.max=b.max[k];SEC.pos=(SEC.min+SEC.max)/2;secBarShow();render()}
 function secSet(v){if(!SEC)return;SEC.pos=+v;const i=$('secV');if(i&&document.activeElement!==i)i.value=fmtN(SEC.pos);const r=$('secR');if(r&&document.activeElement!==r)r.value=SEC.pos;render()}

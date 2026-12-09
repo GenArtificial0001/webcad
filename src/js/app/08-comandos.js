@@ -35,6 +35,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'unidades':return unitsDlg();
  case 'corte3d':return SEC?secStop():secStart('z');
  case 'lamina':return sheetMake();
  case 'pdfesc':return pdfCmd();
@@ -76,7 +77,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'groove':{const s2=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch con el perfil a quitar');const b2=need(selOf('solid')[0]||last('solid'),'La ranura necesita un sólido base');return add('Groove',{base:b2.id,sketch:s2.id,angle:360},null,[s2.id,b2.id])}
  case 'loft':{let sk=selOf('sketch');if(sk.length<2)sk=doc.objects.filter(o=>kindOf(o)==='sketch'&&!RT[o.id]?.error).slice(-2);need(sk.length>=2,'Loft necesita dos Sketches (por ejemplo, uno abajo y otro más arriba)');return add('Loft',{s1:sk[0].id,s2:sk[1].id},null,[sk[0].id,sk[1].id])}
  case 'conv':if(conv.state==='ready')return say('El conversor DWG ya está listo: abrí tu archivo .dwg');if(conv.state==='error'){conv.state='none'}modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(()=>{say('Conversor DWG listo: ya podés abrir archivos de AutoCAD');modal('<h2>Conversor DWG listo</h2><p>Ya podés abrir archivos .dwg de AutoCAD.</p>',[['Abrir archivo',()=>{$('file').click()}],['Más tarde']])},e=>dwgDialog('el conversor',{},e.message));return;
- case 'save':return offer('proyecto.webcad.json',JSON.stringify({format:'webcad',version:1,objects:doc.objects,blobs:doc.blobs,tags:doc.tags||{},layers:doc.layers||null,lib:LIB.filter(it=>doc.objects.some(o=>o.type==='Lib'&&o.p.item===it.id))}),'Proyecto');
+ case 'save':return offer('proyecto.webcad.json',JSON.stringify({format:'webcad',version:1,objects:doc.objects,blobs:doc.blobs,tags:doc.tags||{},layers:doc.layers||null,units:UNI,lib:LIB.filter(it=>doc.objects.some(o=>o.type==='Lib'&&o.p.item===it.id))}),'Proyecto');
  case 'new':mut(()=>{doc.objects=[];sel=[]});phReset();return;
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();

@@ -43,7 +43,7 @@ function ppSet(D,d,commit){const ch=D.plan.f(d),line=D.o.type==='Volumen'?byId(R
 function ppSave(D){const line=D.o.type==='Volumen'&&RT[D.o.id]?byId(RT[D.o.id].rp.lin):null;D.orig={p:{...D.o.p},lp:line?{...line.p}:null,line}}
 function ppRestore(D){if(!D.orig)return;Object.assign(D.o.p,D.orig.p);if(D.orig.line)Object.assign(D.orig.line.p,D.orig.lp)}
 function ppCancel(){const D=PP&&PP.drag;if(!D)return;PP.drag=null;if(!D.line){ppRestore(D);recompute()}else ppLineGhost(null);controls.enabled=true;$('dtip').hidden=true;say('Cambio cancelado')}
-function ppTip(D,e){const tp=$('dtip'),r=canvas.getBoundingClientRect();tp.textContent=`${D.plan.label}: ${D.typed?D.typed+' (Enter)':fmt(D.base+D.d,D.base+D.d<10?1:0)+' mm'} · ${D.d>=0?'+':''}${fmt(D.d,Math.abs(D.d)<10?1:0)}`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
+function ppTip(D,e){const tp=$('dtip'),r=canvas.getBoundingClientRect();tp.textContent=`${D.plan.label}: ${D.typed?D.typed+' (Enter)':fmtL(D.base+D.d)} · ${D.d>=0?'+':''}${fmt(D.d,Math.abs(D.d)<10?1:0)}`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
 function ppBase(D){if(D.line)return 0;const ch=D.plan.f(0),k=Object.keys(ch).find(k=>!k.startsWith('_')&&!/^p[xyz]$/.test(k));return k?+ch[k]:0}
 // contorno que se levanta: un sólido fantasma hasta confirmar
 function ppLineGhost(D){if(PPH&&!D){ppHL(null)}if(!D)return;const L=linePath(D.id);if(!L)return;const h=D.d;if(PPH){scene.remove(PPH);dispose(PPH);PPH=null}if(Math.abs(h)<1e-6)return;
@@ -52,8 +52,8 @@ function ppLineGhost(D){if(PPH&&!D){ppHL(null)}if(!D)return;const L=linePath(D.i
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pr,3));PPH=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));PPH.userData.nopick=true;scene.add(PPH)}
 function ppCommit(D,d){PP.drag=null;PP.hk='';controls.enabled=true;$('dtip').hidden=true;if(!isFinite(d)||Math.abs(d)<1e-9){if(!D.line){ppRestore(D);recompute()}else ppLineGhost(null);return say('Sin cambios')}
  if(D.line){ppLineGhost(null);const L=byId(D.id),T=TYPES.Volumen,p={};for(const x of T.P)p[x.k]=x.d;Object.assign(p,{lin:D.id,h:r3v(Math.abs(d)),pz:d<0?r3v(d):0,layer:L.p.layer||'0'});
-  mut(()=>{const o={id:uniq('Volumen'),type:'Volumen',label:uniq('Volumen'),vis:true,p};doc.objects.push(o);L.vis=false;sel=[o.id]});say(`Sólido de ${fmt(Math.abs(d),0)} mm creado desde la línea (queda unido: si movés sus vértices, se actualiza)`);return}
- ppSet(D,d,true);say(`${D.plan.label}: ${fmt(D.base+d,D.base+d<10?1:0)} mm (${d>=0?'+':''}${fmt(d,Math.abs(d)<10?1:0)})`)}
+  mut(()=>{const o={id:uniq('Volumen'),type:'Volumen',label:uniq('Volumen'),vis:true,p};doc.objects.push(o);L.vis=false;sel=[o.id]});say(`Sólido de ${fmtL(Math.abs(d))} creado desde la línea (queda unido: si movés sus vértices, se actualiza)`);return}
+ ppSet(D,d,true);say(`${D.plan.label}: ${fmtL(D.base+d)} (${d>=0?'+':''}${fmt(d,Math.abs(d)<10?1:0)})`)}
 let ppRaf=0,ppEv=null;
 function ppMove(e){if(!PP)return;const D=PP.drag;
  if(!D){if(e.buttons)return;ppEv=e;if(ppRaf)return;ppRaf=requestAnimationFrame(()=>{ppRaf=0;if(!PP||PP.drag)return;const H=ppHit(ppEv);const k=H?H.id+'|'+H.n.map(v=>v.toFixed(3)).join()+(H.line?'L':''):'';if(k!==PP.hk){PP.hk=k;PP.hov=H;ppHL(H)}canvas.style.cursor=H?'pointer':'crosshair'});return}

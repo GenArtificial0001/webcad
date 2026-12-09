@@ -63,7 +63,7 @@ function xfApply(ids,X,copy){const W=new Set();ids=ids.filter(id=>byId(id));
     for(const d of TYPES[o.type].P)if(d.t==='ref'&&c.p[d.k]&&map.has(c.p[d.k]))c.p[d.k]=map.get(c.p[d.k]);doc.objects.push(c);cl.push(c)}T=cl;out=ids.map(id=>map.get(id))}
   const EX=new Set(ids);for(const o of T)xfObj(o,X,W,copy||EX.has(o.id));sel=out.slice()});
  log(`App.transformar(${JSON.stringify(ids)},${JSON.stringify({b:X.b,a:X.a,s:X.s,d:X.dz?[...X.d,X.dz]:X.d,...(xfHz(X)?{axis:X.ax,bz:X.bz}:{}),copy:!!copy})})`);return {ids:out,W}}
-function xfReport(op,res,X,F){if(!res.ids.length){say([...res.W].join(' · ')||'No hay nada que cambiar');return}const n=res.ids.length,ob=n>1?` ${n} objetos`:'',dz=X.dz||0,h=Math.hypot(X.d[0],X.d[1]),dist=dz?(h>1e-9?`${fmt(h,0)} mm en planta y ${dz>0?'+':''}${fmt(dz,0)} mm en Z`:`${dz>0?'+':''}${fmt(dz,0)} mm en Z`):fmt(h,0)+' mm';
+function xfReport(op,res,X,F){if(!res.ids.length){say([...res.W].join(' · ')||'No hay nada que cambiar');return}const n=res.ids.length,ob=n>1?` ${n} objetos`:'',dz=X.dz||0,h=Math.hypot(X.d[0],X.d[1]),dist=dz?(h>1e-9?`${fmtL(h)} en planta y ${dz>0?'+':''}${fmtL(dz)} en Z`:`${dz>0?'+':''}${fmtL(dz)} en Z`):fmtL(h);
  let t=op==='rotate'?`Girado${ob} ${fmt(X.a,1)}°${xfHz(X)?' alrededor del eje '+X.ax.toUpperCase():''}`:op==='scale'?`Escalado${ob} × ${fmt(X.s,3)}`:(op==='copy'||op==='paste')?`${n>1?n+' objetos copiados':'Copia creada'} a ${dist}`:`Movido${ob} ${dist}`;
  const dep=F&&F.A?F.A.size-F.S.size:0;if(dep>0&&op!=='copy'&&op!=='paste')t+=` · también se acomodó lo que depende (${dep})`;if(F&&F.op==='copy')t+=' · tocá otro destino para otra copia, o Enter para terminar';
  if(res.W.size)t+=' · '+[...res.W].join(' · ');say(t)}
@@ -111,7 +111,7 @@ function zDist(Z,e){const {ray}=rayAt(e),O=ray.ray.origin,v=ray.ray.direction,P0
  const t=den<.03?-(e.clientY)*wpp:(b*v.dot(w0)-w0.z)/den;if(Z.t0==null)Z.t0=t;const st=Math.pow(10,Math.floor(Math.log10(Math.max(wpp*2,1e-3))));return Math.round((t-Z.t0)/st)*st}
 function zToggle(S,X,ev){if(S.z){S.dzKeep=(S.X&&S.X.dz)||S.dzKeep||0;S.z=null;return false}const d=X?X.d:[0,0];S.z={dxy:d.slice(),keep:(X&&X.dz)||S.dzKeep||0,r:[S.base[0]+d[0],S.base[1]+d[1],0],t0:null};if(ev)zDist(S.z,ev);return true}
 function zX(S,e){const Z=S.z;return xfOf(S.base,0,1,[Z.dxy[0],Z.dxy[1],Z.keep+zDist(Z,e)])}
-function zTip(S,X,e,copy){const tp=$('dtip'),sn=$('dsnap'),r=canvas.getBoundingClientRect();sn.hidden=true;tp.textContent=`${copy?'Copia · ':''}Z ${X.dz>=0?'+':''}${fmt(X.dz,Math.abs(X.dz)<10?1:0)} mm`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
+function zTip(S,X,e,copy){const tp=$('dtip'),sn=$('dsnap'),r=canvas.getBoundingClientRect();sn.hidden=true;tp.textContent=`${copy?'Copia · ':''}Z ${X.dz>=0?'+':''}${fmtL(X.dz)}`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
 function xfAxis(ax){const F=XF;if(!F||F.op!=='rotate')return;ax=ax||({z:'x',x:'y',y:'z'})[F.ax||'z'];F.ax=ax;F.ax0=null;
  if(ax!=='z'){const B=xfBounds(F.A);F.bz=F.basez!=null?F.basez:B?(B.min.z+B.max.z)/2:0;if(!F.base&&B)F.base=[(B.min.x+B.max.x)/2,(B.min.y+B.max.y)/2]}
  F.X=null;xfShow(F.A,null);drawBtns();xfHint();say(ax==='z'?'Girar alrededor del eje Z (vertical)':`Girar alrededor del eje ${ax.toUpperCase()}: el eje pasa por el centro de lo seleccionado. Mové el mouse a los costados o escribí el ángulo`)}
@@ -121,7 +121,7 @@ function xfMoveQ(e){XMV=e;if(XF.z&&XF.base){if(XF.raf)return;XF.raf=requestAnima
  xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();xfMarks()})}
 function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(F&&F.z&&F.X&&XMV)return zTip(F,F.X,XMV,F.op!=='move');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],F.curz||0),r);
  if(F.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[F.snap]}</svg><span>${SNAPN[F.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
- const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${xfHz(X)?'Eje '+X.ax.toUpperCase()+' · ':''}${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
+ const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${xfHz(X)?'Eje '+X.ax.toUpperCase()+' · ':''}${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmtL(Math.hypot(X.d[0],X.d[1]))} · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
  tp.textContent=t;tp.hidden=!t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px'}
 function xfClick(e){if(XF.z&&XF.base){const X=zX(XF,e);return xfCommit(X)}const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;XF.curz=r.z;xfPoint(r.p,{shift:e.shiftKey,z:r.z})}
 function xfPoint(p,{shift,z}={}){const F=XF;if(!F)return;
@@ -135,8 +135,8 @@ function xfInput(s){const F=XF;if(!F)return false;s=String(s||'').trim().replace
  if(!F.base){const p=parsePt(s.replace(/^@/,'#'),null,null);if(typeof p==='string'){say(p);return false}xfPoint(p);return true}
  if(F.op==='rotate'){if(!/^-?\d+(\.\d+)?$/.test(s)){say('Escribí el ángulo en grados, por ejemplo 90 o -45');return false}xfCommit(xfOf(F.base,normA(+s),1,[0,0],F.ax||'z',F.bz||0));return true}
  if(F.op==='scale'){const m=s.match(/^(\d+(?:\.\d+)?)(%)?$/);if(!m||!(+m[1]>0)){say('Escribí un factor mayor que cero: 2, 0.5 o 150%');return false}xfCommit(xfOf(F.base,0,m[2]?+m[1]/100:+m[1]));return true}
- const m3=s.match(/^@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);if(m3){xfCommit(xfOf(F.base,0,1,[+m3[1],+m3[2],+m3[3]]));return true}
- if(F.z){if(!/^-?\d+(\.\d+)?$/.test(s)){say('En el eje Z escribí la altura en mm: 500 sube, -200 baja');return false}xfCommit(xfOf(F.base,0,1,[F.z.dxy[0],F.z.dxy[1],F.z.keep+(+s)]));return true}
+ const m3=s.match(/^@(-?\d+(?:\.\d+)?)(mm|cm|m|in)?,(-?\d+(?:\.\d+)?)(mm|cm|m|in)?,(-?\d+(?:\.\d+)?)(mm|cm|m|in)?$/);if(m3){xfCommit(xfOf(F.base,0,1,[toMM(m3[1],m3[2]),toMM(m3[3],m3[4]),toMM(m3[5],m3[6])]));return true}
+ if(F.z){const mz=s.match(/^(-?\d+(?:\.\d+)?)(mm|cm|m|in)?$/);if(!mz){say(`En el eje Z escribí la altura (en ${UNI.u}): 500 sube, -200 baja`);return false}xfCommit(xfOf(F.base,0,1,[F.z.dxy[0],F.z.dxy[1],F.z.keep+toMM(mz[1],mz[2])]));return true}
  const p=parsePt(s,F.base,F.cur);if(typeof p==='string'){say(p);return false}xfCommit(xfOf(F.base,0,1,[p[0]-F.base[0],p[1]-F.base[1],F.dzKeep||0]));return true}
 function xfBar(k){if(k==='ax')return xfAxis();if(k==='z')return xfZ();if(k==='orto'||k==='snap')return drawToggle(k);if(k==='ok'||k==='x')xfEnd()}
 function xfInKey(e){const t=e.target;if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(t.value.trim()){if(xfInput(t.value))t.value=''}else xfFinish();if(!XF)t.blur()}
@@ -164,7 +164,7 @@ if(THREE){
   const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1],P.z!=null&&P.snap!=='f3'?P.z-(D.basez||0):(D.dzKeep||0)]);D.mag=D.X.dz?null:magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
   const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],P.z||0),r),sn=$('dsnap'),tp=$('dtip');
   if(P.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[P.snap]}</svg><span>${SNAPN[P.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
-  tp.textContent=`${D.copy?'Copia · ':''}${fmt(Math.hypot(D.X.d[0],D.X.d[1]),0)} mm`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false},true);
+  tp.textContent=`${D.copy?'Copia · ':''}${fmtL(Math.hypot(D.X.d[0],D.X.d[1]))}`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false},true);
  window.addEventListener('pointerup',e=>{const D=XDRAG;if(!D)return;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(!D.on)return;
   xfShow(D.A,null);if(!D.X||xfNone(D.X))return;const res=xfApply(D.ids,D.X,D.copy);xfReport(D.copy?'copy':'move',res,D.X,D);joinAfter(res,D.mag,D.copy,D.ids)},true);
  window.addEventListener('pointercancel',()=>{if(XDRAG)xfDragCancel()},true);
@@ -192,7 +192,7 @@ function xfBoxDraw(X){const B=XBOX,s=$('xbox');if(!B||!B.b)return;const r=canvas
  s.addEventListener('pointerdown',e=>{const B=XBOX,h=e.target.closest&&e.target.closest('[data-h]');if(!B||!h||e.button!==0||!B.b)return;e.preventDefault();e.stopPropagation();const p0=h.dataset.h==='in'?(pickPt(e,{})||{}).p:planePt(e);if(!p0)return;
   const b=B.b;B.drag={k:h.dataset.h,p0,ids:B.ids,S:B.S,A:B.A,X:null,copy:false,ctr:[(b[0]+b[2])/2,(b[1]+b[3])/2],C:xfCorners(b)};try{s.setPointerCapture(e.pointerId)}catch(_){}});
  s.addEventListener('pointermove',e=>{const B=XBOX,G=B&&B.drag;if(!G)return;const P=G.k==='in'?pickPt(e,{last:G.p0,ortho:ORTHO!==!!e.shiftKey,skip:G.A}):{p:planePt(e)},p=P&&P.p;if(!p)return;let t;
-  if(G.k==='in'){G.copy=e.altKey||e.ctrlKey||e.metaKey;G.X=xfOf(G.p0,0,1,[p[0]-G.p0[0],p[1]-G.p0[1]]);t=`${G.copy?'Copia · ':''}${fmt(Math.hypot(G.X.d[0],G.X.d[1]),0)} mm`}
+  if(G.k==='in'){G.copy=e.altKey||e.ctrlKey||e.metaKey;G.X=xfOf(G.p0,0,1,[p[0]-G.p0[0],p[1]-G.p0[1]]);t=`${G.copy?'Copia · ':''}${fmtL(Math.hypot(G.X.d[0],G.X.d[1]))}`}
   else if(G.k==='r'){let a=normA(angDeg(p[0]-G.ctr[0],p[1]-G.ctr[1])-angDeg(G.p0[0]-G.ctr[0],G.p0[1]-G.ctr[1]));if(e.shiftKey)a=Math.round(a/15)*15;G.X=xfOf(G.ctr,a);t=`${fmt(a,1)}°`}
   else{const i=+G.k.slice(1),c=G.C[i],f=e.altKey?G.ctr:G.C[(i+2)%4],v=[c[0]-f[0],c[1]-f[1]],L2=v[0]*v[0]+v[1]*v[1];if(L2<1e-12)return;const k=Math.max(((p[0]-f[0])*v[0]+(p[1]-f[1])*v[1])/L2,.01);G.X=xfOf(f,0,k);t=`× ${fmt(k,3)}`}
   xfShow(G.A,G.X,G.copy);xfBoxDraw(G.X);const tp=$('dtip'),r=canvas.getBoundingClientRect();tp.textContent=t;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false});
