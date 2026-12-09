@@ -282,6 +282,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.transformar(vo,{op:'rotate',angle:90,axis:'y',base:[50,50],bz:10});eq(A.get(ln).p.pts,pts0,'la placa gira en Y y su contorno queda igual');
   A._sel([bx]);A.comando('girar');eq(A._xf.eje('x'),'x','tecla X: eje X');eq(A._xf.eje('y'),'y','tecla Y: eje Y');eq(A._xf.eje('z'),'z','tecla Z: vuelve al eje vertical');A.terminar();
   A._sel([bx]);await A._gz.abrir('translate');A._gz.cerrar();frames(2)});
+ await run('referencias 3D y sketch sobre cara',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  // la puntería con el mouse se verifica en Chrome real (tests/navegador-referencias-3d.test.mjs); acá, el modo, las referencias de una pieza, el Sketch en una cara y la línea con altura
+  // (con el THREE de prueba las piezas no tienen malla; las referencias de una pieza real están en el núcleo y en Chrome)
+  const bx=A.add('Box',{length:100,width:60,height:40,px:0,py:0,pz:0},'Caja ref');
+  A.accion('skface');eq(A._skf.activo(),true,'el modo se activa');A.accion('skface');eq(A._skf.activo(),false,'el mismo comando lo apaga');
+  A.accion('skface');A._skf.cerrar();eq(A._skf.activo(),false,'cerrar sale del modo');
+  const sk=A._skf.crear(bx,[50,30,40],[0,0,1]),o=A.get(sk);eq([o.type,o.p.px,o.p.py,o.p.pz,o.p.rx,o.p.ry,o.p.prof,o.p.plane],['Sketch',50,30,40,0,0,'draw','XY'],'Sketch en la tapa');
+  const s2=A.get(A._skf.crear(bx,[50,0,20],[0,-1,0])).p;eq([s2.px,s2.py,s2.pz,s2.rx],[50,0,20,90],'Sketch en la cara de adelante: parado');
+  A.dibujar('line');A.punto(0,0,40);A.punto(100,0);A.terminar&&A.terminar();
+  const l=A.list(),li=A.get(l[l.length-1].split(' ')[0]);eq([li.type,li.p.z],['Linea',40],'la línea toma la altura del primer punto');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

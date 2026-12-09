@@ -13,7 +13,7 @@ function xfOf(b,a=0,s=1,d=[0,0],ax='z',bz=0){return {b:[+b[0]||0,+b[1]||0],a:+a|
 const xfHz=X=>X.ax&&X.ax!=='z'&&Math.abs(X.a)>1e-9;// giro sobre un eje horizontal
 function xfPt(X,p){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R),x=p[0]-X.b[0],y=p[1]-X.b[1];return [X.b[0]+X.s*(c*x-sn*y)+X.d[0],X.b[1]+X.s*(sn*x+c*y)+X.d[1]]}
 function xfVec(X,v){const c=Math.cos(X.a*D2R),sn=Math.sin(X.a*D2R);return [X.s*(c*v[0]-sn*v[1]),X.s*(sn*v[0]+c*v[1])]}
-function xfM4(X){const hz=xfHz(X),bz=hz?X.bz:0,R=X.ax==='x'?new THREE.Matrix4().makeRotationX(X.a*D2R):X.ax==='y'?new THREE.Matrix4().makeRotationY(X.a*D2R):new THREE.Matrix4().makeRotationZ(X.a*D2R);
+function xfM4(X){const hz=xfHz(X),bz=hz||X.s!==1?X.bz||0:0,R=X.ax==='x'?new THREE.Matrix4().makeRotationX(X.a*D2R):X.ax==='y'?new THREE.Matrix4().makeRotationY(X.a*D2R):new THREE.Matrix4().makeRotationZ(X.a*D2R);
  return new THREE.Matrix4().makeTranslation(X.b[0]+X.d[0],X.b[1]+X.d[1],bz+(X.dz||0)).multiply(R).multiply(new THREE.Matrix4().makeScale(X.s,X.s,X.s)).multiply(new THREE.Matrix4().makeTranslation(-X.b[0],-X.b[1],-bz))}
 const xfNone=X=>Math.abs(X.a)<1e-9&&Math.abs(X.s-1)<1e-12&&Math.abs(X.d[0])<1e-9&&Math.abs(X.d[1])<1e-9&&Math.abs(X.dz||0)<1e-9;
 
@@ -42,7 +42,7 @@ function xfObj(o,X,W,expl){const p=o.p,T=TYPES[o.type];if(!T)return;const lbl=o.
   if((o.type==='Wall'&&(p.lin||p.src))||o.type==='Volumen'){ // su forma sale de la línea: la ubicación es un ajuste relativo
    if(PK.some(k=>+p[k])){const XM=xfM4(X),M=XM.clone().multiply(placeM(p)).multiply(XM.clone().invert()),pos=new THREE.Vector3(),q=new THREE.Quaternion(),s3=new THREE.Vector3();M.decompose(pos,q,s3);const e=new THREE.Euler().setFromQuaternion(q,'ZYX');
     p.px=r3(pos.x);p.py=r3(pos.y);p.pz=r3(pos.z);p.rx=r3(e.x/D2R);p.ry=r3(e.y/D2R);p.rz=r3(e.z/D2R)}}
-  else{const q=xfPt(X,[+p.px||0,+p.py||0]);p.px=r3(q[0]);p.py=r3(q[1]);p.pz=r3((+p.pz||0)*X.s+(X.dz||0));if(X.a)p.rz=r3(normA((+p.rz||0)+X.a))}}}
+  else{const q=xfPt(X,[+p.px||0,+p.py||0]),bz=X.bz||0;p.px=r3(q[0]);p.py=r3(q[1]);p.pz=r3(((+p.pz||0)-bz)*X.s+bz+(X.dz||0));if(X.a)p.rz=r3(normA((+p.rz||0)+X.a))}}}
  if(o.type==='Linea'||o.type==='Zona'){try{p.pts=parsePts(p.pts).map(q=>xfPt(X,q).map(nstr).join(',')).join('; ')}catch(e){W.add(`${lbl}: puntos inválidos`)}}
  // altura: las piezas del plano (línea, zona, texto, cota) tienen su propia Z
  if(X.dz&&['Linea','Zona','Texto','Dim'].includes(o.type))num('z',v=>v+X.dz);
@@ -97,12 +97,13 @@ function xfHint(){const F=XF;if(!F)return;const o=F.op;let t;
  else if(o==='rotate')t=F.ax&&F.ax!=='z'?`Girando sobre el eje ${F.ax.toUpperCase()}: mové el mouse a los costados o escribí el ángulo (90, -45) y Enter. X, Y o Z cambian el eje · Shift: de a 15° · Esc cancela.`:'Mové el mouse o escribí el ángulo en grados (90, -45) y Enter. X o Y: girar sobre un eje horizontal (poner de costado) · Shift: de a 15° · Esc cancela.';
  else t=F.ref?'Mové el mouse: la distancia al punto fijo da el tamaño. Tocá para aplicar o escribí el factor.':'Escribí el factor (2 = el doble, 0.5 = la mitad, 150%) y Enter, o tocá un punto de referencia y después el nuevo tamaño.';
  say(t);$('dIn').placeholder=o==='paste'?'x,y':!F.base?'x,y':o==='rotate'?`Ángulo (°) · eje ${(F.ax||'z').toUpperCase()}`:o==='scale'?'Factor (2, 0.5)':F.z?'Altura en Z (500, -200)':'Distancia, @dx,dy o @dx,dy,dz'}
-function xfFrom(p,shift){const F=XF,b=F&&F.base;if(!b||!p)return null;
+function xfFrom(p,shift,z){const F=XF,b=F&&F.base;if(!b||!p)return null;
  if(F.op==='rotate'){if(F.ax&&F.ax!=='z'){// eje horizontal: el ángulo sale del movimiento horizontal del mouse desde que se eligió el eje (medio grado por píxel)
    const e=XMV;if(!e)return null;if(F.ax0==null)F.ax0=e.clientX;let a=(e.clientX-F.ax0)*.5;if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;else a=Math.round(a);return xfOf(b,normA(a),1,[0,0],F.ax,F.bz)}
   if(Math.hypot(p[0]-b[0],p[1]-b[1])<1e-9)return null;let a=angDeg(p[0]-b[0],p[1]-b[1]);if(shift)a=Math.round(a/15)*15;else if(ORTHO)a=Math.round(a/90)*90;return xfOf(b,normA(a))}
- if(F.op==='scale'){if(!F.ref)return null;const d0=Math.hypot(F.ref[0]-b[0],F.ref[1]-b[1]),d1=Math.hypot(p[0]-b[0],p[1]-b[1]);if(d0<1e-9||d1<1e-9)return null;return xfOf(b,0,d1/d0)}
- return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1],F.dzKeep||0])}
+ if(F.op==='scale'){if(!F.ref)return null;const d0=Math.hypot(F.ref[0]-b[0],F.ref[1]-b[1]),d1=Math.hypot(p[0]-b[0],p[1]-b[1]);if(d0<1e-9||d1<1e-9)return null;return xfOf(b,0,d1/d0,[0,0],'z',F.basez||0)}
+ // con referencias 3D, el destino enganchado a una pieza también da la altura (esquina sobre esquina)
+ return xfOf(b,0,1,[p[0]-b[0],p[1]-b[1],z!=null?z-(F.basez||0):(F.dzKeep||0)])}
 function xfResolve(e){const F=XF,mv=F.base&&['move','copy','paste'].includes(F.op);return pickPt(e,{last:F.base,ortho:mv&&ORTHO!==!!e.shiftKey,skip:F.base&&F.op!=='scale'?F.A:null})}
 // mover en altura: distancia a lo largo de la vertical del punto de referencia (rayo del mouse contra esa vertical); de frente, por el movimiento vertical en pantalla
 function zDist(Z,e){const {ray}=rayAt(e),O=ray.ray.origin,v=ray.ray.direction,P0=new THREE.Vector3(Z.r[0],Z.r[1],Z.r[2]||0),w0=P0.clone().sub(O),b=v.z,den=1-b*b,r=canvas.getBoundingClientRect();
@@ -112,21 +113,21 @@ function zToggle(S,X,ev){if(S.z){S.dzKeep=(S.X&&S.X.dz)||S.dzKeep||0;S.z=null;re
 function zX(S,e){const Z=S.z;return xfOf(S.base,0,1,[Z.dxy[0],Z.dxy[1],Z.keep+zDist(Z,e)])}
 function zTip(S,X,e,copy){const tp=$('dtip'),sn=$('dsnap'),r=canvas.getBoundingClientRect();sn.hidden=true;tp.textContent=`${copy?'Copia · ':''}Z ${X.dz>=0?'+':''}${fmt(X.dz,Math.abs(X.dz)<10?1:0)} mm`;tp.style.left=(e.clientX-r.left+16)+'px';tp.style.top=(e.clientY-r.top+16)+'px';tp.hidden=false}
 function xfAxis(ax){const F=XF;if(!F||F.op!=='rotate')return;ax=ax||({z:'x',x:'y',y:'z'})[F.ax||'z'];F.ax=ax;F.ax0=null;
- if(ax!=='z'){const B=xfBounds(F.A);F.bz=B?(B.min.z+B.max.z)/2:0;if(!F.base&&B)F.base=[(B.min.x+B.max.x)/2,(B.min.y+B.max.y)/2]}
+ if(ax!=='z'){const B=xfBounds(F.A);F.bz=F.basez!=null?F.basez:B?(B.min.z+B.max.z)/2:0;if(!F.base&&B)F.base=[(B.min.x+B.max.x)/2,(B.min.y+B.max.y)/2]}
  F.X=null;xfShow(F.A,null);drawBtns();xfHint();say(ax==='z'?'Girar alrededor del eje Z (vertical)':`Girar alrededor del eje ${ax.toUpperCase()}: el eje pasa por el centro de lo seleccionado. Mové el mouse a los costados o escribí el ángulo`)}
 function xfZ(){const F=XF;if(F&&F.op==='rotate')return xfAxis('z');if(!F||!['move','copy','paste'].includes(F.op))return;if(!F.base)return say('Primero tocá el punto base; después Z para moverlo en altura');const on=zToggle(F,F.X,XMV);F.mag=null;drawBtns();xfHint();if(on)say('Eje Z: subí o bajá el mouse y tocá, o escribí la altura (500, -200) y Enter. Z vuelve a la planta')}
 function xfMoveQ(e){XMV=e;if(XF.z&&XF.base){if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF||!XF.z)return;XF.raf=0;const ev=XMV;XF.X=zX(XF,ev);XF.cur=[XF.base[0]+XF.X.d[0],XF.base[1]+XF.X.d[1]];xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();zTip(XF,XF.X,ev,XF.op!=='move')});return}
- if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
+ if(XF.raf)return;XF.raf=requestAnimationFrame(()=>{if(!XF)return;XF.raf=0;const ev=XMV,r=xfResolve(ev);if(!r)return;XF.cur=r.p;XF.curz=r.z;XF.snap=r.snap;XF.X=xfFrom(r.p,ev.shiftKey,r.z);XF.mag=XF.base&&XF.X&&['move','copy','paste'].includes(XF.op)?magnet(XF.ids,XF.A,XF.X):null;if(XF.mag)XF.X=XF.mag.X;
  xfShow(XF.A,XF.X,XF.op==='copy'||XF.op==='paste');xfGuide();xfMarks()})}
-function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(F&&F.z&&F.X&&XMV)return zTip(F,F.X,XMV,F.op!=='move');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],0),r);
+function xfMarks(){const F=XF,sn=$('dsnap'),tp=$('dtip');if(F&&F.z&&F.X&&XMV)return zTip(F,F.X,XMV,F.op!=='move');if(!F||!F.cur){sn.hidden=true;tp.hidden=true;return}if(F.mag&&magMark(F.mag,F.op!=='move'))return;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(F.cur[0],F.cur[1],F.curz||0),r);
  if(F.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[F.snap]}</svg><span>${SNAPN[F.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
  const X=F.X,t=!F.base?`X ${fmt(F.cur[0],0)} · Y ${fmt(F.cur[1],0)}`:!X?(F.op==='scale'?'Tocá la referencia':''):F.op==='rotate'?`${xfHz(X)?'Eje '+X.ax.toUpperCase()+' · ':''}${fmt(X.a,1)}°`:F.op==='scale'?`× ${fmt(X.s,3)}`:`${fmt(Math.hypot(X.d[0],X.d[1]),0)} mm · ${fmt(angDeg(X.d[0],X.d[1]),1)}°`;
  tp.textContent=t;tp.hidden=!t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px'}
-function xfClick(e){if(XF.z&&XF.base){const X=zX(XF,e);return xfCommit(X)}const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;xfPoint(r.p,{shift:e.shiftKey})}
-function xfPoint(p,{shift}={}){const F=XF;if(!F)return;
- if(!F.base){F.base=p;xfHint();return}
+function xfClick(e){if(XF.z&&XF.base){const X=zX(XF,e);return xfCommit(X)}const r=xfResolve(e);if(!r)return say('Tocá sobre el plano');if(XF.base&&XF.mag&&XF.X&&['move','copy','paste'].includes(XF.op))return xfCommit(XF.X);XF.cur=r.p;XF.curz=r.z;xfPoint(r.p,{shift:e.shiftKey,z:r.z})}
+function xfPoint(p,{shift,z}={}){const F=XF;if(!F)return;
+ if(!F.base){F.base=p;F.basez=z!=null?z:null;xfHint();return}
  if(F.op==='scale'&&!F.ref){if(Math.hypot(p[0]-F.base[0],p[1]-F.base[1])<1e-6)return say('La referencia tiene que estar lejos del punto fijo');F.ref=p;xfHint();return}
- const X=xfFrom(p,shift);if(X)xfCommit(X)}
+ const X=xfFrom(p,shift,z);if(X)xfCommit(X)}
 function xfCommit(X){const F=XF;if(!F)return;if(xfNone(X))return say('No hay nada que cambiar: el destino coincide con el punto base');const copy=F.op==='copy'||F.op==='paste';
  xfShow(F.A,null);const MG=F.mag&&F.mag.X===X?F.mag:null;F.mag=null;const res=xfApply(F.ids,X,copy);if(res.ids.length)F.n++;xfReport(F.op,res,X,F);if(['move','copy','paste'].includes(F.op))joinAfter(res,MG,copy,F.ids);
  if(F.op==='copy'&&res.ids.length){F.X=null;if(F.z){F.z.t0=null}xfGuide();return}xfEnd(true)}  // Copiar sigue desde el mismo punto base, como en AutoCAD
@@ -157,11 +158,11 @@ function xfDragCancel(){const D=XDRAG;XDRAG=null;controls.enabled=true;canvas.st
 if(THREE){
  window.addEventListener('pointerdown',e=>{if(XDRAG)return xfDragCancel();if(e.target!==canvas||e.button!==0||!e.isPrimary||DRAW||XF||PP||measuring||!sel.length||(GZ&&(GZ.tc.axis||GZ.tc.dragging)))return;
   const ids=sel.filter(id=>{const o=byId(id);return o&&o.type!=='DXF'});if(ids.length!==sel.length||!hitSel(e))return; // un plano importado se mueve con el comando Mover, no arrastrando
-  const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
+  const P=pickPt(e,{});if(!P)return;controls.enabled=false;const S=xfSet(ids);XDRAG={x:e.clientX,y:e.clientY,base:P.p,basez:P.z!=null?P.z:null,ids,S,A:xfAffected(S),on:false,X:null,copy:false}},true);
  window.addEventListener('pointermove',e=>{const D=XDRAG;if(!D)return;XMV=e;if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<=5)return;D.on=true;canvas.style.cursor='move'}
   if(D.z){D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=zX(D,e);xfShow(D.A,D.X,D.copy);zTip(D,D.X,e,D.copy);return}
-  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1],D.dzKeep||0]);D.mag=D.dzKeep?null:magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
-  const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],0),r),sn=$('dsnap'),tp=$('dtip');
+  const P=pickPt(e,{last:D.base,ortho:ORTHO!==!!e.shiftKey,skip:D.A});if(!P)return;D.copy=e.altKey||e.ctrlKey||e.metaKey;D.X=xfOf(D.base,0,1,[P.p[0]-D.base[0],P.p[1]-D.base[1],P.z!=null&&P.snap!=='f3'?P.z-(D.basez||0):(D.dzKeep||0)]);D.mag=D.X.dz?null:magnet(D.ids,D.A,D.X);if(D.mag)D.X=D.mag.X;xfShow(D.A,D.X,D.copy);if(magMark(D.mag,D.copy))return;
+  const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],P.z||0),r),sn=$('dsnap'),tp=$('dtip');
   if(P.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[P.snap]}</svg><span>${SNAPN[P.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
   tp.textContent=`${D.copy?'Copia · ':''}${fmt(Math.hypot(D.X.d[0],D.X.d[1]),0)} mm`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false},true);
  window.addEventListener('pointerup',e=>{const D=XDRAG;if(!D)return;XDRAG=null;controls.enabled=true;canvas.style.cursor='';$('dsnap').hidden=true;$('dtip').hidden=true;if(!D.on)return;

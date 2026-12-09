@@ -192,5 +192,12 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  let bad='';try{C.unpackGeom(new Uint8Array(20))}catch(e){bad=e.message}t('liviano: rechaza lo que no es un plano liviano',/no es un plano liviano/.test(bad));
  t('memoria: DWG de 50 MB ≈ 2,5 GB (medido 2,3 GB)',Math.abs(C.openCostMB('dwg',50.7*1048576)-2584)<5&&C.openCostMB('dwg',3.5*1048576)<400);
 }
+{ // referencias 3D: un cubo tiene 8 vértices, 12 aristas y 6 caras; las aristas internas de caras partidas no cuentan; plano de un sketch sobre una cara
+ const S=C.snapCands(C.box(100,60,40));t('cubo: 8 vértices, 12 medios, 6 centros',S.v.length===8&&S.m.length===12&&S.f.length===6,[S.v.length,S.m.length,S.f.length].join());
+ const top=S.f.find(f=>f.n[2]>.99);t('centro de la tapa',top&&Math.abs(top.c[0]-50)<1e-9&&Math.abs(top.c[1]-30)<1e-9&&Math.abs(top.c[2]-40)<1e-9);
+ const U=C.union(C.box(100,60,40),C.xform(C.box(100,60,40),[1,0,0,0,0,1,0,0,0,0,1,0,100,0,0,1])),S2=C.snapCands(U);t('dos cubos unidos: 8 vértices y 6 caras (sin la costura del medio)',S2.v.length===8&&S2.f.length===6,[S2.v.length,S2.m.length,S2.f.length].join());
+ const cy=C.snapCands(C.cone(10,10,30,24)),tc=cy.f.find(f=>f.n[2]>.99);t('cilindro: el centro de la tapa es el centro del círculo',tc&&Math.hypot(tc.c[0],tc.c[1])<1e-9&&Math.abs(tc.c[2]-30)<1e-9);
+ for(const n of [[0,0,1],[1,0,0],[0,-1,0],[0,0,-1],[.6,0,.8]]){const f=C.faceFrame([1,2,3],n),R=C.rotZYX(f.rx,f.ry,f.rz),zl=[R[0][2],R[1][2],R[2][2]];t('sketch sobre cara con normal '+n.join(','),zl.every((v,i)=>Math.abs(v-n[i])<1e-6)&&(Math.abs(n[2])>.999||Math.abs(R[2][0])<1e-6),zl.map(v=>v.toFixed(3)).join())}
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

@@ -60,10 +60,12 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `24-modelos-3d.js` | Modelos 3D de otros programas (GLB/glTF, FBX, OBJ+MTL, DAE/KMZ de SketchUp, 3DS, 3MF, AMF, PLY, VRML, USDZ, 3DM, ZIP) y exportación a 14 formatos (escritores en `core/04-exportadores-3d.js`) | `Mod/Mesh` e importadores de `Mod/Import` |
 | `25-unir-lineas.js` | Imán de extremos al mover, barra y comando Unir (J), Solidificar y pinzamientos de vértices | `Draft Join`, `Draft Upgrade` (cara → sólido), grips de AutoCAD |
 | `26-empujar-tirar.js` | Empujar / Tirar (Q): caras de sólidos con el mouse, medida escrita, levantar contornos; cálculo en `C.ppPlan` del núcleo | `PartDesign Pad` editado desde la cara, Push/Pull de SketchUp, Press Pull de Fusion 360 |
+| `21-dibujo.js` (v44) | `snap3D`: referencias en 3D sobre la pieza bajo el mouse (vértice, medio de arista, centro de cara, punto de la cara) con caché por malla; `pickPt` devuelve `z` | Object Snap 3D de AutoCAD, inferencias de SketchUp |
 | `27-plano-liviano.js` | Planos pesados en el celular: estimación de memoria y aviso antes de convertir, exportar y abrir el plano liviano .wcplano (núcleo en `core/05-plano-liviano.js`: simplificación del trazo y empaquetado) | — |
 | `28-acerca-de.js` | «Acerca de»: marca WebCAD™ de Futur@, versión, licencias del software libre y avisos de marcas | `Help → About FreeCAD` |
 | `29-manipulador.js` | Manipulador 3D (W): TransformControls de three.js sobre lo seleccionado, convertido a Mover/Girar del motor de transformaciones | Draggers de FreeCAD, gizmo de Fusion 360 |
-| `30-inicio.js` | Inicio de la aplicación | — |
+| `30-sketch-en-cara.js` | Sketch sobre cara: la cara bajo el mouse se ilumina y un clic crea un Sketch apoyado en ella y abre el editor | «Sketch on face» de SolidWorks y Fusion 360, Attach de FreeCAD |
+| `31-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

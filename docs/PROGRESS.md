@@ -185,3 +185,16 @@ Pruebas: `npm test` (bloque «girar en X e Y y manipulador» en las tres configu
 Limitaciones: girar en X/Y no aplica a piezas del plano (líneas, textos, cotas, matrices), que avisan; escalar sigue siendo uniforme; el manipulador no se probó con el dedo en un celular físico (TransformControls usa eventos de puntero, que incluyen toque).
 
 Siguiente: punto 2 (referencias 3D y sketch sobre cara).
+
+## Entrega v44 — 2026-12-09 / Claude (Opus 5.5)
+Punto 2 del plan (docs/PARIDAD.md): referencias 3D y Sketch sobre cara.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-012 | Implementado; verificado en Chrome real | Núcleo (`core/05-plano-liviano.js`): `snapCands` saca de la malla vértices, medios de arista y centros de cara; una arista cuenta si separa caras de distinto plano o si su punto medio toca una arista de otra cara (así las costuras de la triangulación y de las uniones no aparecen), y las aristas partidas sobre la misma recta se funden. `faceFrame` da la ubicación (px..rz, ZYX como `placeM`) de un plano con origen y normal. `21-dibujo.js`: `snap3D` en `pickPt` (solo vista 3D y con referencias activas; marcas nuevas v3/m3/c3/f3), opción `z` para tomar puntos en un plano a esa altura; la línea guarda la altura del primer punto. `22-transformar.js`: punto base con altura (`basez`), destino enganchado con altura (`dz`), escalar y girar alrededor del punto base en altura; el arrastre toma la altura solo con una referencia exacta. `30-sketch-en-cara.js` (nuevo): comando `skface`; `30-inicio.js` pasa a `31-inicio.js`. |
+
+Pruebas: núcleo (cubo 8/12/6, dos cubos unidos sin la costura, centro de la tapa de un cilindro, plano de un sketch en cinco normales), smoke «referencias 3D y sketch sobre cara» en las tres configuraciones, `tests/navegador-referencias-3d.test.mjs` en Chrome real con three.js r170 (15 de 15: engancha vértice, medio de arista y centro de la tapa con su altura; Mover esquina sobre esquina apoya una pieza arriba de otra; punto base en la tapa a 600 va al centro de la tapa a 400; deshacer; Sketch tocando la tapa a 400 y editor abierto; Pad en la cara +X crece hacia afuera). Las pruebas de Chrome anteriores (imán, empujar, mover en Z, manipulador, celular, DWG) siguen pasando.
+
+Limitaciones: Dibujar línea sigue pasando a la vista en planta, así que tocar una pieza no le da altura a la línea (sí desde la barra o la API con el primer punto); en piezas de más de 30 000 caras solo se ofrece el punto de la cara, sin vértices ni centros; no hay referencia a la arista más cercana (solo su punto medio).
+
+Siguiente: punto 3 (redondeo y chaflán de aristas en 3D, vaciado, barrido).
