@@ -3,9 +3,9 @@
    modo orto (F8 o Shift); entrada exacta por teclado: 6000 · @dx,dy · x,y · #x,y · largo<ángulo. */
 let DLAST=null,ORTHO=false,OSNAP=true,CURLAY='0',DMOVE=null;
 const DG=THREE?new THREE.Group():null;if(DG)scene.add(DG);
-const SNAPN={end:'Extremo',own:'Punto dibujado',int:'Intersección',mid:'Punto medio',per:'Perpendicular'};
+const SNAPN={v3:'Vértice',m3:'Punto medio de arista',c3:'Centro de cara',f3:'Sobre la cara',end:'Extremo',own:'Punto dibujado',int:'Intersección',mid:'Punto medio',per:'Perpendicular'};
 const SNAPK={end:0,own:0,int:1,mid:2,per:3};
-const SNAPSVG={end:'<rect x="2" y="2" width="12" height="12"/>',own:'<rect x="2" y="2" width="12" height="12"/>',mid:'<path d="M8 2L14.5 14H1.5z"/>',int:'<path d="M2 2l12 12M14 2L2 14"/>',per:'<path d="M2 14h12M7 14V2M2 9h5"/>'};
+const SNAPSVG={v3:'<rect x="2" y="2" width="12" height="12"/>',m3:'<path d="M8 2L14.5 14H1.5z"/>',c3:'<circle cx="8" cy="8" r="6"/><path d="M8 5v6M5 8h6"/>',f3:'<path d="M2 5l6-3 6 3v6l-6 3-6-3z"/>',end:'<rect x="2" y="2" width="12" height="12"/>',own:'<rect x="2" y="2" width="12" height="12"/>',mid:'<path d="M8 2L14.5 14H1.5z"/>',int:'<path d="M2 2l12 12M14 2L2 14"/>',per:'<path d="M2 14h12M7 14V2M2 9h5"/>'};
 const r1=v=>Math.round(v*10)/10,num=v=>String(r1(v)),angDeg=(dx,dy)=>{let a=Math.atan2(dy,dx)*180/Math.PI;if(a<0)a+=360;return a};
 const orthoPt=(a,p)=>Math.abs(p[0]-a[0])>=Math.abs(p[1]-a[1])?[p[0],a[1]]:[a[0],p[1]];
 
@@ -40,18 +40,31 @@ function segsNear(x,y,tol,segs,pts,skip){for(const o of doc.objects){const r=RT[
   for(let i=0;i<V.length;i+=2)if(Math.abs(V[i]-x)<=tol&&Math.abs(V[i+1]-y)<=tol)pts.push([V[i],V[i+1],'end'])}}
 
 /* --- punto bajo el cursor, con referencias y orto --- */
-function pickPt(e,o={}){const {ray,px}=rayAt(e),hit=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),hit))return null;
+// referencias en 3D: con la vista 3D, sobre una pieza se engancha a vértices, medios de arista y centros de cara (o al punto de la cara)
+const SNAP3=new WeakMap();
+function snap3Cands(polys){let c=SNAP3.get(polys);if(c===undefined){c=C.snapCands(polys);SNAP3.set(polys,c)}return c}
+function snap3D(e,ray,skip){const hs=ray.intersectObjects(pickables(),false);
+ for(const h of hs){const id=h.object.userData&&h.object.userData.id,o=id&&byId(id);if(!o||(skip&&skip.has(id))||!h.face||TYPES[o.type].kind!=='solid')continue;const r=RT[id];if(!r||!r.polys)continue;
+  const rc=canvas.getBoundingClientRect(),V=new THREE.Vector3(),mx=e.clientX-rc.left,my=e.clientY-rc.top,K=snap3Cands(r.polys);let best=null;
+  if(K)for(const [list,t,pen] of [[K.v,'v3',0],[K.m,'m3',3],[K.f.map(f=>f.c),'c3',5]])for(const q of list){const s=toScr(V.set(q[0],q[1],q[2]),rc),d=Math.hypot(s[0]-mx,s[1]-my);if(d<=12&&(!best||d+pen<best.d))best={d:d+pen,q,t}}
+  if(best)return {p:[best.q[0],best.q[1]],z:best.q[2],snap:best.t,id};
+  return {p:[h.point.x,h.point.y],z:h.point.z,snap:'f3',id}}
+ return null}
+function pickPt(e,o={}){const {ray,px}=rayAt(e),hit=new THREE.Vector3();
+ // con una altura fija (segundo punto de una línea sobre una cara) solo valen las referencias exactas; tocar la cara cae al plano de esa altura
+ if(!is2D&&OSNAP&&!o.no3d){const s=snap3D(e,ray,o.skip);if(s&&!(o.z!=null&&s.snap==='f3')){s.px=px;return s}}
+ const pz=+o.z||0;if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-pz),hit))return null;
  const tol=px*10,last=o.last||null;let p=[hit.x,hit.y],snap=null;
  if(OSNAP){const segs=[],pts=[];segsNear(hit.x,hit.y,tol,segs,pts,o.skip);const own=o.own||[];for(let i=0;i<own.length;i++){const q=own[i];pts.push([q[0],q[1],'own']);if(i)segs.push([own[i-1][0],own[i-1][1],q[0],q[1],true])}
   const s=snapPick(hit.x,hit.y,tol,segs,pts,o.perp?last:null);if(s){p=s.p;snap=s.t}}
  if(!snap&&last&&o.ortho)p=orthoPt(last,p);return {p,snap,px}}
-function drawResolve(e){const D=DRAW,last=D.pts[D.pts.length-1];return pickPt(e,{last,own:D.pts,perp:D.kind==='line',ortho:D.kind==='line'&&ORTHO!==!!e.shiftKey})}
+function drawResolve(e){const D=DRAW,last=D.pts[D.pts.length-1];return pickPt(e,{last,own:D.pts,perp:D.kind==='line',ortho:D.kind==='line'&&ORTHO!==!!e.shiftKey,z:D.pts.length?D.z:null})}
 
 /* --- vista previa, marca de referencia y medida junto al cursor --- */
 function drawPreview(){if(!DG)return;for(const c of [...DG.children]){DG.remove(c);dispose(c)}const D=DRAW;if(!D)return;let P=D.pts.slice();if(D.cur)P.push(D.cur);
  if(D.kind==='rect'&&D.pts.length===1&&D.cur){const a=D.pts[0],b=D.cur;P=[a,[b[0],a[1]],b,[a[0],b[1]],a]}
- if(P.length>=2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.map(q=>new THREE.Vector3(q[0],q[1],0))),new THREE.LineBasicMaterial({color:0xffd23f,depthTest:false,transparent:true}));l.renderOrder=20;DG.add(l)}
- if(D.pts.length){const d=new THREE.Points(new THREE.BufferGeometry().setFromPoints(D.pts.map(q=>new THREE.Vector3(q[0],q[1],0))),new THREE.PointsMaterial({color:0xffd23f,size:6,sizeAttenuation:false,depthTest:false,transparent:true}));d.renderOrder=20;DG.add(d)}}
+ if(P.length>=2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.map(q=>new THREE.Vector3(q[0],q[1],D.z||0))),new THREE.LineBasicMaterial({color:0xffd23f,depthTest:false,transparent:true}));l.renderOrder=20;DG.add(l)}
+ if(D.pts.length){const d=new THREE.Points(new THREE.BufferGeometry().setFromPoints(D.pts.map(q=>new THREE.Vector3(q[0],q[1],D.z||0))),new THREE.PointsMaterial({color:0xffd23f,size:6,sizeAttenuation:false,depthTest:false,transparent:true}));d.renderOrder=20;DG.add(d)}}
 function drawMarks(){const D=DRAW,sn=$('dsnap'),tp=$('dtip');if(!D||!D.cur){sn.hidden=true;tp.hidden=true;return}const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(D.cur[0],D.cur[1],0),r);
  if(D.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[D.snap]}</svg><span>${SNAPN[D.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
  const last=D.pts[D.pts.length-1];let t;if(!last)t=`X ${fmt(D.cur[0],0)} · Y ${fmt(D.cur[1],0)}`;else if(D.kind==='rect')t=`${fmt(Math.abs(D.cur[0]-last[0]),0)} × ${fmt(Math.abs(D.cur[1]-last[1]),0)} mm`;
@@ -69,15 +82,15 @@ function drawStart(kind){if(!THREE)return say('El motor 3D no está disponible')
  $('dbar').hidden=false;$('dTit').textContent=kind==='rect'?'Rectángulo':'Línea';$('dOk').textContent='Terminar';$('dOk').hidden=false;$('dIn').placeholder='Largo, @dx,dy o x,y';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
  canvas.style.cursor='crosshair';$('htip').hidden=true;HOV=null;setEntHL('hov',null);drawHint()}
 function drawStop(){DRAW=null;drawPreview();$('dbar').hidden=true;$('dsnap').hidden=true;$('dtip').hidden=true;canvas.style.cursor=''}
-function drawAdd(p){const D=DRAW;if(!D)return;p=[r1(p[0]),r1(p[1])];const last=D.pts[D.pts.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<1e-6)return;D.pts.push(p);
+function drawAdd(p,z){const D=DRAW;if(!D)return;if(!D.pts.length)D.z=z!=null?r1(z):0;p=[r1(p[0]),r1(p[1])];const last=D.pts[D.pts.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<1e-6)return;D.pts.push(p);
  if(D.kind==='rect'&&D.pts.length===2)return drawFinish(false);drawPreview();drawHint()}
 function drawUndo(){const D=DRAW;if(!D)return;if(!D.pts.length)return say('No hay puntos para deshacer');D.pts.pop();drawPreview();drawHint()}
-function drawClick(e){const r=drawResolve(e);if(!r)return say('Tocá sobre el plano');DRAW.cur=r.p;DRAW.snap=r.snap;drawAdd(r.p)}
+function drawClick(e){const r=drawResolve(e);if(!r)return say('Tocá sobre el plano');DRAW.cur=r.p;DRAW.snap=r.snap;drawAdd(r.p,r.z)}
 function drawFinish(close){const D=DRAW;if(!D)return null;const P=D.pts;drawStop();
  if(D.kind==='rect'){if(P.length<2){say('Rectángulo cancelado');return null}const [a,b]=P;if(Math.abs(b[0]-a[0])<1e-6||Math.abs(b[1]-a[1])<1e-6){say('El rectángulo no puede tener ancho o alto cero');return null}
-  const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);return drawMake([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],true,'Rectángulo',uniq('Rectangulo'))}
- if(P.length<2){say('Línea cancelada');return null}return drawMake(P,!!close&&P.length>=3,close&&P.length>=3?'Contorno cerrado':'Línea')}
-function drawMake(P,closed,what,label){const o=add('Linea',{pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY},label);say(`${what} creada en la capa ${CURLAY} · Enter para dibujar otra`);return o}
+  const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);return drawMake([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],true,'Rectángulo',uniq('Rectangulo'),D.z)}
+ if(P.length<2){say('Línea cancelada');return null}return drawMake(P,!!close&&P.length>=3,close&&P.length>=3?'Contorno cerrado':'Línea',undefined,D.z)}
+function drawMake(P,closed,what,label,z){const pr={pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY};if(z)pr.z=z;const o=add('Linea',pr,label);say(`${what} creada en la capa ${CURLAY}${z?' a '+fmt(z,0)+' mm de altura':''} · Enter para dibujar otra`);return o}
 // entrada por teclado: 6000 (largo hacia el cursor) · @dx,dy (relativo) · #x,y (absoluto) · x,y (absoluto el primero, relativo los siguientes) · largo<ángulo
 // coordenada escrita: devuelve un punto o un texto de error. last = punto anterior, cur = cursor (dirección para un largo solo)
 function parsePt(s,last,cur,lenOk=true){const N='(-?\\d+(?:\\.\\d+)?)';let m;
@@ -112,7 +125,7 @@ document.addEventListener('keydown',e=>{const tg=e.target&&e.target.closest&&e.t
  else if(lk==='c'&&!mod)drawFinish(true);
  else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else done=false;
  if(done){e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation&&e.stopPropagation()}},true);
-Object.assign(App,{dibujar:k=>{drawStart(k==='rect'||k==='rectangulo'?'rect':'line');return !!DRAW},punto:(x,y)=>{if(XF){XF.cur=null;xfPoint([+x,+y],{});return true}if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y]);return true},
+Object.assign(App,{dibujar:k=>{drawStart(k==='rect'||k==='rectangulo'?'rect':'line');return !!DRAW},punto:(x,y,z)=>{const h=z==null?undefined:+z;if(XF){XF.cur=null;xfPoint([+x,+y],{z:h});return true}if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y],h);return true},
  entrada:s=>XF?xfInput(s):drawInput(s),terminar:(cerrar)=>{const o=drawFinish(!!cerrar);return o?o.id:null},cancelar:()=>{if(DRAW)drawStop()},orto:on=>{ORTHO=on==null?!ORTHO:!!on;drawBtns();return ORTHO},
  _referencia:(x,y,tol,segs,pts,last)=>snapPick(x,y,tol,segs,pts||[],last||null)});
 

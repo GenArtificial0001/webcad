@@ -26,6 +26,8 @@ jobs:
         run: node tests/navegador-mover-z.test.mjs
       - name: Navegador real (manipulador 3D y girar en X o Y)
         run: node tests/navegador-manipulador.test.mjs
+      - name: Navegador real (referencias 3D y sketch sobre cara)
+        run: node tests/navegador-referencias-3d.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

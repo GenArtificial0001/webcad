@@ -22,10 +22,10 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 
 | Referencia | 2D | 3D | Prueba |
 |---|---|---|---|
-| Extremo, punto medio, intersección, perpendicular | ✅ | ⬜ **punto 2** | navegador-iman |
-| Vértice, arista y centro de cara en 3D | — | ⬜ **punto 2** | pendiente |
-| Punto base sobre una pieza en altura | — | ⬜ **punto 2** (hoy los puntos se toman sobre el piso, Z = 0) | pendiente |
-| Sketch sobre una cara | — | ⬜ **punto 2** | pendiente |
+| Extremo, punto medio, intersección, perpendicular | ✅ | ✅ v44 (en una pieza: vértice y medio de arista) | navegador-iman, navegador-referencias-3d |
+| Vértice, arista y centro de cara en 3D | — | ✅ v44 (las costuras entre caras coplanares no cuentan) | core «cubo: 8 vértices…», navegador-referencias-3d |
+| Punto base sobre una pieza en altura | — | ✅ v44 Mover/Copiar/Girar/Escalar y arrastre: esquina sobre esquina, centro sobre centro | navegador-referencias-3d |
+| Sketch sobre una cara | — | ✅ v44 (cara plana: centro; cara curva: plano tangente) | core «sketch sobre cara…», smoke, navegador-referencias-3d |
 | Orto / Shift recto | ✅ | — | navegador-iman |
 | Coordenadas escritas (x,y · @dx,dy · largo<ángulo) | ✅ | ✅ @dx,dy,dz v42 | smoke |
 

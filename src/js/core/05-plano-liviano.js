@@ -40,5 +40,33 @@ function unpackGeom(u8){if(new TextDecoder().decode(u8.subarray(0,8))!==MAGIC)th
  if(o>u8.length)throw new Error('el plano liviano está incompleto');return g}
 // memoria aproximada para abrir un archivo (MB), medida con un DWG de 50 MB: LibreDWG + DXF de 327 MB + geometría ≈ 2,3–2,5 GB
 function openCostMB(ext,bytes){const mb=bytes/1048576;return Math.round(ext==='dwg'?mb*48+150:ext==='dxf'?mb*7+100:ext==='wcplano'?mb*14+80:mb*4)}
+
+/* ===== Referencias 3D: vértices, puntos medios de arista y centros de cara de una pieza =====
+   Las aristas internas entre caras coplanares (las que deja la triangulación o las booleanas) no cuentan. */
+function snapCands(polys,max=30000){if(!polys||!polys.length||polys.length>max)return null;const key=v=>v.map(x=>Math.round(x*1e4)/1e4).join(','),plane=p=>p.n.map(x=>Math.round(x*1e3)).join(',')+'|'+Math.round((p.n[0]*p.v[0][0]+p.n[1]*p.v[0][1]+p.n[2]*p.v[0][2])*100);
+ const E=new Map(),F=new Map();let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const p of polys){const pk=plane(p),n=p.v.length;let a=0,cx=0,cy=0,cz=0;
+  for(let i=0;i<n;i++){const A=p.v[i],B=p.v[(i+1)%n],ka=key(A),kb=key(B);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],A[k]);hi[k]=Math.max(hi[k],A[k])}if(ka===kb)continue;const ek=ka<kb?ka+'#'+kb:kb+'#'+ka;let e=E.get(ek);if(!e){e={a:A,b:B,pl:new Set()};E.set(ek,e)}e.pl.add(pk)}
+  for(let i=1;i<n-1;i++){const A=p.v[0],B=p.v[i],C=p.v[i+1],u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],w=[C[0]-A[0],C[1]-A[1],C[2]-A[2]],t=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;a+=t;cx+=t*(A[0]+B[0]+C[0])/3;cy+=t*(A[1]+B[1]+C[1])/3;cz+=t*(A[2]+B[2]+C[2])/3}
+  let f=F.get(pk);if(!f){f={a:0,c:[0,0,0],n:p.n.slice()};F.set(pk,f)}f.a+=a;f.c[0]+=cx;f.c[1]+=cy;f.c[2]+=cz}
+ const diag=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1,tol=diag*1e-6+1e-9,cs=diag/48,cell=(x,y,z)=>Math.floor((x-lo[0])/cs)+','+Math.floor((y-lo[1])/cs)+','+Math.floor((z-lo[2])/cs);
+ // índice espacial de aristas para saber si el medio de una arista toca una arista de otra cara (arista real) o no (costura entre caras coplanares)
+ const G=new Map(),all=[...E.values()];all.forEach((e,i)=>{const mn=[0,1,2].map(k=>Math.floor((Math.min(e.a[k],e.b[k])-lo[k])/cs)),mx=[0,1,2].map(k=>Math.floor((Math.max(e.a[k],e.b[k])-lo[k])/cs));
+  for(let x=mn[0];x<=mx[0];x++)for(let y=mn[1];y<=mx[1];y++)for(let z=mn[2];z<=mx[2];z++){const k=x+','+y+','+z;let l=G.get(k);if(!l)G.set(k,l=[]);l.push(i)}});
+ const onSeg=(m,e)=>{const d=[e.b[0]-e.a[0],e.b[1]-e.a[1],e.b[2]-e.a[2]],L2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2];if(!L2)return false;const t=((m[0]-e.a[0])*d[0]+(m[1]-e.a[1])*d[1]+(m[2]-e.a[2])*d[2])/L2;if(t<-1e-9||t>1+1e-9)return false;return Math.hypot(e.a[0]+d[0]*t-m[0],e.a[1]+d[1]*t-m[1],e.a[2]+d[2]*t-m[2])<=tol*10};
+ const feat=all.filter(e=>{if(e.pl.size>1)return true;const pk=[...e.pl][0],m=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2,(e.a[2]+e.b[2])/2],l=G.get(cell(...m))||[];return l.some(i=>{const o=all[i];return o!==e&&![...o.pl].every(q=>q===pk)&&onSeg(m,o)})});
+ // aristas partidas sobre la misma recta se funden en una
+ const lines=new Map();for(const e of feat){let d=[e.b[0]-e.a[0],e.b[1]-e.a[1],e.b[2]-e.a[2]];const L=Math.hypot(...d);d=d.map(v=>v/L);const sg=d[0]<-1e-9||(Math.abs(d[0])<=1e-9&&(d[1]<-1e-9||(Math.abs(d[1])<=1e-9&&d[2]<0)))?-1:1;d=d.map(v=>v*sg);
+  const ta=e.a[0]*d[0]+e.a[1]*d[1]+e.a[2]*d[2],tb=e.b[0]*d[0]+e.b[1]*d[1]+e.b[2]*d[2],o=[e.a[0]-ta*d[0],e.a[1]-ta*d[1],e.a[2]-ta*d[2]],lk=d.map(v=>Math.round(v*1e4)).join(',')+'|'+o.map(v=>Math.round(v*1e3)).join(',');
+  let l=lines.get(lk);if(!l)lines.set(lk,l={d,o,iv:[]});l.iv.push([Math.min(ta,tb),Math.max(ta,tb)])}
+ const V=new Map(),M=[];for(const l of lines.values()){l.iv.sort((p,q)=>p[0]-q[0]);const out=[];for(const iv of l.iv){const t=out[out.length-1];if(t&&iv[0]<=t[1]+tol*10)t[1]=Math.max(t[1],iv[1]);else out.push(iv.slice())}
+  for(const [t0,t1] of out){const A=[0,1,2].map(k=>l.o[k]+l.d[k]*t0),B=[0,1,2].map(k=>l.o[k]+l.d[k]*t1);V.set(key(A),A);V.set(key(B),B);M.push([(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2])}}
+ const Fc=[...F.values()].filter(f=>f.a>1e-9).map(f=>({c:f.c.map(x=>x/f.a),n:f.n}));return {v:[...V.values()],m:M,f:Fc}}
+// ubicación (px..rz, grados, orden ZYX como placeM) de un plano con origen o y normal n: el X local queda horizontal en caras verticales
+function faceFrame(o,n){const L=Math.hypot(...n)||1,z=n.map(v=>v/L);let x=Math.abs(z[2])>.999?[1,0,0]:[-z[1],z[0],0];const xl=Math.hypot(...x);x=x.map(v=>v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+ // R = [x y z] por columnas → Euler ZYX
+ const R=[[x[0],y[0],z[0]],[x[1],y[1],z[1]],[x[2],y[2],z[2]]],D=180/Math.PI,ry=Math.asin(Math.max(-1,Math.min(1,-R[2][0]))),rx=Math.atan2(R[2][1],R[2][2]),rz=Math.atan2(R[1][0],R[0][0]),r=v=>Math.round(v*1e6)/1e6;
+ return {px:r(o[0]),py:r(o[1]),pz:r(o[2]),rx:r(rx*D),ry:r(ry*D),rz:r(rz*D)}}
+Object.assign(C,{snapCands,faceFrame});
 Object.assign(C,{geomThin,packGeom,unpackGeom,openCostMB,WCPLANO:MAGIC});
 })(typeof window!=='undefined'?window:globalThis);
