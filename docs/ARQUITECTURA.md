@@ -63,6 +63,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `core/06-modelado-3d.js` | `edgeCut`/`filletEdges` (herramienta prismática por arista: resta en convexas, suma en cóncavas), `insetSolid`/`shell` (vértices corridos por cuadrados mínimos), `sweep`/`sweepShapes` (cortes a inglete, marco que no gira), `earcut2` | Part::Fillet, Part::Thickness, Part::Sweep |
 | `core/07-dibujo-2d.js` | Polilíneas con combas (bulge): `bulgeArc`, `bulgeTess`, `bulgeFrom3`, `tangentBulge`, `nearestOnPath`; `offsetPath`, `crossings`/`subPath`/`trimPath`, `extendPath`, `filletCorner`, `polygonPts` | LWPOLYLINE de DXF; OFFSET/TRIM/EXTEND/FILLET de AutoCAD |
 | `core/08-vistas.js` | `viewBasis`, `viewEdges` (aristas con ángulo entre caras o silueta; visibles/ocultas por muestras contra las caras de frente, con grilla), `section` (corte por un plano y caras del corte) | TechDraw de FreeCAD |
+| `core/09-pdf.js` | `pdfPage` (lápiz en mm de papel: líneas con grosor y trazo, polígonos, rellenos par-impar, textos Helvetica WinAnsi, recorte) y `pdfDoc` (objetos, xref, trailer), `PAPER` | — (escrito a mano, sin bibliotecas) |
 | `21-dibujo.js` (v44) | `snap3D`: referencias en 3D sobre la pieza bajo el mouse (vértice, medio de arista, centro de cara, punto de la cara) con caché por malla; `pickPt` devuelve `z` | Object Snap 3D de AutoCAD, inferencias de SketchUp |
 | `27-plano-liviano.js` | Planos pesados en el celular: estimación de memoria y aviso antes de convertir, exportar y abrir el plano liviano .wcplano (núcleo en `core/05-plano-liviano.js`: simplificación del trazo y empaquetado) | — |
 | `28-acerca-de.js` | «Acerca de»: marca WebCAD™ de Futur@, versión, licencias del software libre y avisos de marcas | `Help → About FreeCAD` |
@@ -72,7 +73,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `32-editar-2d.js` | Desfase, Recortar, Alargar y Empalme tocando las líneas (barra con la medida, quedan activos hasta Esc); `pickModes()` evita que la selección y el arrastre compitan con los modos de elegir | OFFSET, TRIM, EXTEND y FILLET de AutoCAD |
 | `33-sombreado-bloques.js` | Sombrear (tocar adentro; contorno más chico y huecos directos), Crear / Insertar / Editar bloque; tipos `Hatch`, `Block` (definición, sin dibujo propio) e `Insert` (copia con ubicación y escala) en `02-tipos-de-objetos.js`; `mut` anidado guarda un solo paso de deshacer | HATCH, BLOCK, INSERT y BEDIT de AutoCAD |
 | `34-vistas-cotas.js` | Vistas (frente, planta y lateral en ISO E), Corte, Cota angular, Cota de radio y de diámetro; tipos `View`, `DimAng`, `DimRad` en `02-tipos-de-objetos.js` | TechDraw (vistas, cortes, cotas) de FreeCAD; DIMANGULAR/DIMRADIUS/DIMDIAMETER de AutoCAD |
-| `35-inicio.js` | Inicio de la aplicación | — |
+| `35-laminas-pdf.js` | Lámina alrededor del dibujo (`sheetFit` elige la escala normal), PDF a escala (`sheetPdf`: recorta al marco, grosores por tipo, trazos/eje, textos, rellenos, sólidos en planta con `viewEdges`); tipo `Sheet` en `02-tipos-de-objetos.js` | TechDraw Page/Template de FreeCAD; Layout y Plot de AutoCAD |
+| `36-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

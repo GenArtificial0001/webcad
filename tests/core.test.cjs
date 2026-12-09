@@ -272,5 +272,13 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  t('la cara del corte mide 100 × 40',Math.abs(ca-4000)<1e-6,ca);
  const iso=C.viewEdges(B,'iso');t('isométrica: 9 aristas visibles y 3 ocultas',iso.vis.length===9&&iso.hid.length===3,iso.vis.length+'/'+iso.hid.length);
 }
+{ // PDF vectorial: tamaño de página, offsets de la tabla xref, línea a escala, texto con tilde
+ const P=C.pdfPage(...C.PAPER.A3);P.line(10,10,110,10,{lw:.5});P.text('Planta · Ñandú',20,20,3.5);P.fill([[0,0],[10,0],[10,10],[0,10]],[[[2,2],[2,8],[8,8],[8,2]]]);
+ const s=C.pdfDoc([P],{title:'Prueba'});t('PDF: cabecera y página A3 (1190,55 × 841,89 pt)',s.startsWith('%PDF-1.4')&&s.includes('/MediaBox [0 0 1190.55 841.89]'));
+ const x=+s.match(/startxref\n(\d+)/)[1],tab=s.slice(x).split('\n'),n=+tab[1].split(' ')[1];let okx=s.slice(x,x+4)==='xref';for(let i=1;i<n;i++){const o=+tab[2+i].slice(0,10);if(!s.startsWith(i+' 0 obj',o))okx=false}t('PDF: cada objeto está donde dice la tabla xref',okx);
+ t('PDF: una línea de 100 mm mide 283,46 pt',s.includes('28.35 28.35 m 311.81 28.35 l'));t('PDF: texto en latin1 (Ñ y ú como un byte)',s.includes('(Planta \xb7 \xd1and\xfa) Tj')&&[...s].every(c=>c.charCodeAt(0)<256));
+ {const Q=C.pdfPage(...C.PAPER.A4);Q.text('Proyecto — WebCAD™ «1:50» 20 €',0,0,3);const q=C.pdfDoc([Q]);t('PDF: raya, ™ y € en WinAnsi',q.includes('(Proyecto \x97 WebCAD\x99 \xab1:50\xbb 20 \x80) Tj'))}
+ t('PDF: relleno con hueco (par-impar)',/ h .* h f\*/.test(s));
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

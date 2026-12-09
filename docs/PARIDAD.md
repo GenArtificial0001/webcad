@@ -64,8 +64,8 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Cota lineal | ✅ | smoke |
 | Cotas angular, radio y diámetro | ✅ v48 angular con tres clics; radio y diámetro tocando el arco (siguen a la línea) | smoke, navegador-vistas-cotas |
 | Textos | ✅ | smoke |
-| Láminas con rótulo y escala | ⬜ **punto 5 (v49)** | pendiente |
-| PDF a escala (1:50, 1:100) | ⬜ **punto 5 (v49)** (hoy SVG) | pendiente |
+| Láminas con rótulo y escala | ✅ v49 A4…A0, apaisada o vertical, escala normal automática, rótulo de Futur@ | smoke, navegador-laminas-pdf |
+| PDF a escala (1:50, 1:100) | ✅ v49 vectorial, medida real del papel, tipos de línea y grosores, textos con tildes | core «PDF…», navegador-laminas-pdf (y qpdf/pdftoppm al desarrollar) |
 | Vistas y cortes generados desde el 3D | ✅ v48 frente, planta, laterales, posterior, inferior e isométrica, con aristas ocultas; corte rayado; paramétricas | core «frente de una caja…», «corte por el medio…», navegador-vistas-cotas |
 | Corte de sección en vivo | ⬜ **punto 6** | pendiente |
 
