@@ -248,6 +248,14 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  let fr=null;try{C.filletCorner([[0,0],[10,0],[10,10]],[0,0],false,1,50)}catch(e){fr=e.message}t('radio demasiado grande: error claro',/demasiado grande/.test(fr||''));
  const nq=C.nearestOnPath([[10,0],[-10,0]],[1,1],true,[0,20]);t('punto más cercano sobre un círculo',nq&&nq.k===0&&Math.abs(nq.t-.5)<1e-9&&Math.abs(nq.d-10)<1e-9,JSON.stringify(nq));
  const nl=C.nearestOnPath([[0,0],[100,0],[100,100]],[0,0],false,[50,-7]);t('punto más cercano sobre un tramo recto',nl.k===0&&Math.abs(nl.t-.5)<1e-9&&Math.abs(nl.d-7)<1e-9);
+ { // sombreado: cuadrado de 100 con hueco de 40; rayas horizontales cada 10
+  const sqL=[[0,0],[100,0],[100,100],[0,100]],ho=[[30,30],[70,30],[70,70],[30,70]],H0=C.hatchLines([sqL],0,10),H1=C.hatchLines([sqL,ho],0,10),len=H=>H.reduce((a,s)=>a+Math.hypot(s[2]-s[0],s[3]-s[1]),0);
+  t('rayado horizontal de un cuadrado: 9 rayas interiores (y = 10…90) más los bordes',H0.length>=9&&Math.abs(len(H0.filter(s=>s[1]>1e-9&&s[1]<100-1e-9))-900)<1e-6,H0.length+' '+len(H0));
+  t('el hueco no se raya (4 rayas cortadas en 40: 900 − 160)',Math.abs(len(H1.filter(s=>s[1]>1e-9&&s[1]<100-1e-9))-740)<1e-6&&H1.every(s=>!(s[1]>30&&s[1]<70&&Math.min(s[0],s[2])<50&&Math.max(s[0],s[2])>50)),len(H1));
+  const D=C.hatchLines([sqL],45,10);t('rayado a 45°: todas las rayas dentro del cuadrado',D.length>10&&D.every(s=>[s[0],s[1],s[2],s[3]].every(v=>v>-1e-6&&v<100+1e-6)));
+  t('punto dentro y fuera',C.inLoop([50,50],sqL)&&!C.inLoop([150,50],sqL)&&C.loopArea(sqL)===10000);
+  let e=null;try{C.hatchLines([sqL],0,1e-6)}catch(x){e=x.message}t('separación demasiado chica: error claro',/separación/.test(e||''));
+ }
  const pg=C.polygonPts([0,0],[10,0],6);t('hexágono regular',pg.length===6&&pg.every(q=>nr(Math.hypot(...q),10))&&np(pg[1],[5,Math.sqrt(75)]));
 }
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');

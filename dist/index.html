@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v46</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v47</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -1176,7 +1176,20 @@ function nearestOnPath(P,B,closed,x){let best=null;const n=nseg(P,closed);
   else{const A=bulgeArc(a,b,bu),tw=2*Math.PI;let q=Math.atan2(x[1]-A.c[1],x[0]-A.c[0])-A.a0;q=A.th>0?((q%tw)+tw)%tw:-((((-q)%tw)+tw)%tw);t=q/A.th;if(t>1){const e1=Math.abs(q-A.th),e0=tw-Math.abs(q);t=e1<e0?1:0}}
   const pt=segPt(P,B,closed,k,t),d=d2(pt,x);if(!best||d<best.d)best={k,t,d,pt}}
  return best}
-Object.assign(C,{nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
+// ---- sombreado ----
+// punto dentro de un contorno (par-impar)
+function inLoop(x,L){let c=false;for(let i=0,j=L.length-1;i<L.length;j=i++){const a=L[i],b=L[j];if((a[1]>x[1])!==(b[1]>x[1])&&x[0]<(b[0]-a[0])*(x[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// rayado de los contornos `loops` (borde y huecos, regla par-impar) con rectas a `ang` grados separadas `sp`; segmentos [x1,y1,x2,y2]
+function hatchLines(loops,ang,sp,max=200000){if(!(sp>0))throw new Error('La separación tiene que ser mayor que 0');const a=ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const R=loops.map(L=>L.map(q=>[q[0]*c+q[1]*s,-q[0]*s+q[1]*c]));let y0=Infinity,y1=-Infinity;for(const L of R)for(const q of L){y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+ if((y1-y0)/sp>max)throw new Error('La separación es muy chica para este contorno');const out=[];
+ for(let y=Math.ceil(y0/sp)*sp;y<=y1;y+=sp){const X=[];for(const L of R)for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];if((p[1]>y)!==(q[1]>y))X.push(p[0]+(y-p[1])*(q[0]-p[0])/(q[1]-p[1]))}
+  X.sort((u,v)=>u-v);for(let i=0;i+1<X.length;i+=2){const u=X[i],v=X[i+1];if(v-u<1e-9)continue;out.push([u*c-y*s,u*s+y*c,v*c-y*s,v*s+y*c])}
+  if(out.length>max)throw new Error('El sombreado tiene demasiadas líneas: usá una separación mayor')}
+ return out}
+// área con signo (positiva antihoraria)
+function loopArea(L){let a=0;for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
+Object.assign(C,{inLoop,hatchLines,loopArea,nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
 })(typeof window!=='undefined'?window:globalThis);
 </script>
 
@@ -1184,7 +1197,7 @@ Object.assign(C,{nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v46';const ERRS=[];let errSeen=new Set();
+const VER='v47';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1267,7 +1280,7 @@ function dxfData(blob){if(DXFC.has(blob))return DXFC.get(blob);const t=doc.blobs
 function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c})};
  A.poly=(P,cl,st)=>{for(let i=0;i<P.length-(cl?0:1);i++){const a=P[i],b=P[(i+1)%P.length];A.line(a[0],a[1],b[0],b[1],st)}};
  A.circle=(x,y,r,st,N=36)=>{for(let k=0;k<N;k++){const t1=2*Math.PI*k/N,t2=2*Math.PI*(k+1)/N;A.line(x+r*Math.cos(t1),y+r*Math.sin(t1),x+r*Math.cos(t2),y+r*Math.sin(t2),st)}};
- A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c)=>{A.F.push({P,c})};return A}
+ A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c,H)=>{A.F.push({P,c,H:H||[]})};return A}
 function cumul(s){const out=[0];for(const part of String(s||'').split(/[;,\s]+/).filter(Boolean)){const m=part.match(/^(\d+(?:[.,]\d+)?)[*x×](\d+(?:[.,]\d+)?)$/i);
   if(m){let a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a<b)[a,b]=[b,a];const n=Math.round(b);if(!(a>0)||n<1||n>300)throw new Error('Separación inválida: '+part);for(let i=0;i<n;i++)out.push(out[out.length-1]+a)}
   else{const v=+part.replace(',','.');if(!(v>0))throw new Error('Separación inválida: '+part);out.push(out[out.length-1]+v)}}if(out.length<2)throw new Error('Indicá al menos una separación');return out}
@@ -1284,6 +1297,7 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const HATCH_PAT=[['diag','Rayado a 45° (ANSI31)'],['cruz','Cuadriculado (ANSI37)'],['horiz','Horizontal'],['vert','Vertical'],['solido','Relleno sólido']];
 const SHELL_OPEN=[['','Ninguna (cerrado)'],['+z','Arriba (+Z)'],['-z','Abajo (−Z)'],['+x','+X'],['-x','−X'],['+y','+Y'],['-y','−Y']],SHELL_DIR={'+z':[0,0,1],'-z':[0,0,-1],'+x':[1,0,0],'-x':[-1,0,0],'+y':[0,1,0],'-y':[0,-1,0]};
 const parseMids=t=>String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>x.split(',').map(Number)).filter(q=>q.length===3&&q.every(Number.isFinite));
 function edgeOp(p,get,kind){const B=solid(get(p.base)),M=parseMids(p.aristas),r=pos(p.r,kind==='chamfer'?'Distancia':'Radio');if(!M.length)throw new Error('Elegí al menos una arista');
@@ -1318,6 +1332,21 @@ const TYPES={
  Sweep:{l:'Barrido',cat:'pd',b:'Ba',kind:'solid',P:[{k:'sketch',l:'Perfil (Sketch)',t:'ref',kind:'sketch',d:''},{k:'path',l:'Recorrido (Línea)',t:'ref',kind:'linea',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch)),R=get(p.path);if(!R||!R.path)throw new Error('El recorrido tiene que ser una Línea');const P=lineaOf(R).pts.map(q=>[q[0],q[1],R.path.z]);
     let r=C.sweepShapes(s.shapes,P,R.path.closed);if(!r.length)throw new Error('El barrido no generó volumen');if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
+ Hatch:{l:'Sombreado',cat:'sp',b:'Sb',kind:'draft',P:[{k:'lin',l:'Contorno (Línea cerrada)',t:'ref',kind:'linea',d:''},{k:'huecos',l:'Huecos (líneas cerradas, ids separados por coma)',t:'text',d:''},{k:'patron',l:'Patrón',t:'sel',o:HATCH_PAT,d:'diag'},{k:'esc',l:'Separación (mm)',t:'num',d:100},{k:'ang',l:'Ángulo (°)',t:'num',d:45},{k:'color',l:'Color',t:'color',d:'#8aa0d6'},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:(p,get)=>{const B=lineaOf(get(p.lin));if(!B.closed)throw new Error('El contorno tiene que ser una línea cerrada');const loops=[B.pts];
+    for(const id of String(p.huecos||'').split(/[,;\s]+/).filter(Boolean)){const H=lineaOf(get(id));if(!H.closed)throw new Error('Los huecos tienen que ser líneas cerradas');loops.push(H.pts)}
+    const A=annNew(300),c=p.color||'#8aa0d6',st={c};if(p.patron==='solido')A.fill(B.pts,c,loops.slice(1));
+    else{const sp=pos(p.esc,'Separación'),a=+p.ang||0,dirs=p.patron==='cruz'?[a,a+90]:p.patron==='horiz'?[0]:p.patron==='vert'?[90]:[a];for(const d of dirs)for(const s of C.hatchLines(loops,d,sp))A.line(s[0],s[1],s[2],s[3],st)}
+    return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,(+get(p.lin).path.z||0)+.1),hatch:true}}},
+ Block:{l:'Definición de bloque',cat:'sp',b:'Bq',kind:'bloque',P:[{k:'nombre',l:'Nombre',t:'text',d:'Bloque'},{k:'bx',l:'Punto base X',t:'num',d:0},{k:'by',l:'Punto base Y',t:'num',d:0},{k:'miembros',l:'Contenido (ids)',t:'ro',d:''}],
+   build:(p,get)=>{const A=annNew(300),v=new THREE.Vector3(),ids=String(p.miembros||'').split(/[,;\s]+/).filter(Boolean);if(!ids.length)throw new Error('El bloque está vacío');
+    for(const id of ids){const r=get(id),M=r.annM||r.M||new THREE.Matrix4();if(!r.ann)continue;const o=byId(id),Ly=o&&LAY(o.p.layer),cd=Ly&&Ly.c;
+     for(const l of r.ann.L){v.set(l.p[0],l.p[1],0).applyMatrix4(M);const x1=v.x-p.bx,y1=v.y-p.by;v.set(l.p[3],l.p[4],0).applyMatrix4(M);A.line(x1,y1,v.x-p.bx,v.y-p.by,{lt:l.lt,c:l.c||cd})}
+     for(const t of r.ann.T){v.set(t.x,t.y,0).applyMatrix4(M);A.T.push(Object.assign({},t,{x:v.x-p.bx,y:v.y-p.by,c:t.c||cd}))}
+     for(const f of r.ann.F){const P=f.P.map(q=>{v.set(q[0],q[1],0).applyMatrix4(M);return [v.x-p.bx,v.y-p.by]});const H=(f.H||[]).map(h=>h.map(q=>{v.set(q[0],q[1],0).applyMatrix4(M);return [v.x-p.bx,v.y-p.by]}));A.F.push({P,c:f.c||cd,H})}}
+    return {blk:A,n:ids.length}}},
+ Insert:{l:'Bloque insertado',cat:'sp',b:'Bi',kind:'draft',P:[{k:'bloque',l:'Bloque',t:'ref',kind:'bloque',d:''},...PL,{k:'esc',l:'Escala',t:'num',d:1},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:(p,get,o)=>{const B=get(p.bloque);if(!B.blk)throw new Error('La referencia tiene que ser un bloque');const s=+p.esc||1;return {ann:B.blk,M:placeM(p).multiply(new THREE.Matrix4().makeScale(s,s,s))}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
@@ -1406,7 +1435,8 @@ function recompute(opt={}){const rt={},t0=performance.now(),E=engine();
  RT=rt;render();renderTree();renderProps();save();
  const errs=doc.objects.filter(o=>RT[o.id].error).length;say(`Recalculado en ${fmt(performance.now()-t0,0)} ms · ${doc.objects.length} objetos`+(errs?` · ${errs} con error`:''))}
 const snap=()=>JSON.stringify(doc.objects);
-function mut(f){undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;f();recompute()}
+// un cambio que adentro agrega objetos (add también usa mut) se deshace en un solo paso: solo el mut de afuera guarda el estado
+let MUTD=0;function mut(f){if(MUTD){f();recompute();return}undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;MUTD++;try{f()}finally{MUTD--}recompute()}
 function uniq(base){let i=0,n=base;const ids=new Set(doc.objects.map(o=>o.id));while(ids.has(n)){i++;n=base+String(i).padStart(3,'0')}return n}
 function add(type,props={},label,hide=[]){const T=TYPES[type];if(!T)throw new Error('Tipo desconocido: '+type);const p={};for(const d of T.P)p[d.k]=d.d;Object.assign(p,props);
  const o={id:uniq(type),type,label:label||uniq(T.l.split(' ')[0]),vis:true,p};mut(()=>{doc.objects.push(o);for(const h of hide){const x=byId(h);if(x)x.vis=false}sel=[o.id]});
@@ -1463,7 +1493,7 @@ function annObj(r,o,on){const A=r.ann,G=new THREE.Group(),Ly=LAY(o.p.layer)||{c:
  for(const s2 of A.L){const lt=s2.lt||Ly.lt,c=on?'#1cad1c':(s2.c||Ly.c),k=lt+'|'+c;if(!grp.has(k))grp.set(k,{lt,c,p:[]});const P=grp.get(k).p;P.push(s2.p[0],s2.p[1],z,s2.p[3],s2.p[4],z)}
  for(const g2 of grp.values()){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(g2.p,3));const dash=g2.lt!=='cont';
   const m=dash?new THREE.LineDashedMaterial({color:g2.c,dashSize:g2.lt==='eje'?A.ds*2.4:A.ds,gapSize:A.ds*(g2.lt==='eje'?.6:.7)}):new THREE.LineBasicMaterial({color:g2.c});const l=new THREE.LineSegments(bg,m);if(dash)l.computeLineDistances();l.userData.id=o.id;G.add(l)}
- for(const f of A.F){let t;try{t=THREE.ShapeUtils.triangulateShape(f.P.map(q=>new THREE.Vector2(q[0],q[1])),[])}catch{continue}const P=[];for(const tr of t)for(const k of tr)P.push(f.P[k][0],f.P[k][1],z-1);
+ for(const f of A.F){const H=f.H||[],all=[f.P,...H].flat();let t;try{t=THREE.ShapeUtils.triangulateShape(f.P.map(q=>new THREE.Vector2(q[0],q[1])),H.map(h=>h.map(q=>new THREE.Vector2(q[0],q[1]))))}catch{continue}const P=[];for(const tr of t)for(const k of tr)P.push(all[k][0],all[k][1],z-1);
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));const m=new THREE.Mesh(bg,new THREE.MeshBasicMaterial({color:on?'#1cad1c':(f.c||Ly.c),transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));m.userData.id=o.id;G.add(m)}
  if(A.T.length){const tw=A.T.reduce((s2,t)=>s2+String(t.s).length*17+10,0),S=tw<4000?512:tw<30000?1024:2048;
   for(const t of textMeshes(A.T.map(t=>({p:[t.x,t.y,(t.z||0)+z],h:t.h,r:t.r,s:String(t.s),c:0x1000000|parseInt(String(on?'#1cad1c':(t.c||Ly.c)).slice(1),16),l:0,ha:t.ha,va:t.va})),S)){t.mesh.userData.id=o.id;G.add(t.mesh)}}
@@ -1738,6 +1768,10 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'hatch2d':return HT?htStop():htStart();
+ case 'blockmake':return blkMake();
+ case 'blockins':return BI?biStop():biStart();
+ case 'blockedit':return beToggle();
  case 'offset2d':return E2&&E2.op==='offset'?e2Stop(true):e2Start('offset');
  case 'trim2d':return E2&&E2.op==='trim'?e2Stop(true):e2Start('trim');
  case 'extend2d':return E2&&E2.op==='extend'?e2Stop(true):e2Start('extend');
@@ -2817,7 +2851,7 @@ const ICON={};for(const [,bs] of TB)for(const [k,l,ic] of bs)ICON[k]=ic;
 const IC2={gizmo:'<path d="M12 12V4M12 4l-2 2M12 4l2 2M12 12l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="2"/>',about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',elite:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 8h4M10 11h4M10 14h2"/>',pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
 const MENU=[
  {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Ayuda',[['about','Acerca de WebCAD','Versión, Futur@ y licencias del software libre']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['elite','Plano liviano para el celular','DWG o DXF pesado → .wcplano que el celular abre en segundos'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
- {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
+ {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Sombreado y bloques',[['hatch2d','Sombrear','Tocá adentro de una línea cerrada'],['blockmake','Crear bloque','Lo seleccionado pasa a ser un bloque'],['blockins','Insertar bloque','Más copias del bloque seleccionado'],['blockedit','Editar bloque','Cambia el contenido y actualiza todas las copias']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
  {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Editar con el mouse',[['gizmo','Manipulador 3D','Flechas para mover en X, Y, Z y anillos para girar','W'],['pushpull','Empujar / Tirar','Arrastrá una cara: alto, largo, ancho o radio · o levantá un contorno','Q'],['xscale','Escalar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['skface','Sketch sobre cara','Tocá una cara de una pieza y dibujá apoyado en ella'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Terminaciones',[['fillet3d','Redondear aristas','Tocá las aristas y escribí el radio'],['chamfer3d','Achaflanar aristas','Tocá las aristas y escribí la distancia'],['shell3d','Vaciar','Cáscara con paredes de un espesor, con una cara abierta'],['sweep3d','Barrido','Un perfil (Sketch) recorre una línea']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
  {k:'herr',l:'Herramientas',ic:'tool',g:[['Consultar',[['search','Buscar','Textos, bloques y capas','Ctrl+F'],['measure','Medir','Distancia entre dos puntos','M'],['mclear','Borrar medidas','Quita las medidas del visor']]],['Datos',[['lib','Biblioteca','Bloques y piezas reutilizables'],['params','Parámetros','Valores para usar en expresiones'],['bom','Lista de materiales','Cantidades, volumen y masa'],['cnc','CNC','G-code de contorneado']]]]},
@@ -3906,7 +3940,7 @@ Object.assign(App,{_aristas:{abrir:edStart,cerrar:()=>edStop(true),estado:()=>ED
    (no los planos importados, que pueden tener millones de trazos). */
 let E2=null,E2G=null;
 // modos que eligen con un clic (Sketch sobre cara, aristas, vaciado, modificar 2D): la selección y el arrastre no compiten con ellos
-function pickModes(){return !!(E2||ED||SHM||SKF)}
+function pickModes(){return !!(E2||ED||SHM||SKF||HT||BI)}
 const E2N={offset:'Desfase',trim:'Recortar',extend:'Alargar',fillet:'Empalme'};let E2D={offset:100,fillet:100};
 function e2Bar(){let b=$('e2bar');if(!b||!b.isConnected){b=document.createElement('div');b.id='e2bar';b.setAttribute('role','toolbar');
   b.style.cssText='position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;gap:6px;align-items:center;background:#141a2b;color:#fff;border:1px solid #3a4a78;border-radius:12px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.35);font:500 13px Inter,sans-serif';cv.appendChild(b);
@@ -3953,6 +3987,43 @@ window.addEventListener('keydown',e=>{if(!E2)return;const tg=e.target&&e.target.
 Object.assign(App,{_e2:{abrir:e2Start,cerrar:()=>e2Stop(),estado:()=>E2&&{op:E2.op,id:E2.id,hov:E2.hov},medida:(op,v)=>{E2D[op]=+v;if(E2)e2BarShow();return E2D[op]},
  // para pruebas: el mismo clic con coordenadas de pantalla
  clic:(x,y)=>{if(!E2)return false;e2Click({clientX:x,clientY:y});return true}}});
+/* ======= Sombreado y bloques propios (HATCH, BLOCK, INSERT y BEDIT de AutoCAD) =======
+   Sombrear: tocar adentro de una línea cerrada; las líneas cerradas que están adentro quedan como huecos.
+   El sombreado sigue a su contorno: si el contorno cambia, se rehace.
+   Crear bloque: lo seleccionado (líneas, textos, cotas, sombreados) pasa a ser la definición, se oculta y queda
+   una copia insertada en su lugar. Insertar: cada clic pone otra copia. Editar bloque: muestra el contenido
+   para cambiarlo; al terminar, todas las copias se actualizan. */
+let HT=null,BI=null,BE=null;
+function htStart(){if(DRAW)drawFinish(false);if(XF)xfEnd(false);if(E2)e2Stop();if(ED)edStop();if(SHM)shStop();if(SKF)skfStop();biStop();if(!is2D)setMode(true);HT={};canvas.style.cursor='crosshair';say('Sombrear: tocá adentro de una línea cerrada · Esc termina')}
+function htStop(){if(!HT)return;HT=null;canvas.style.cursor=''}
+function htLoops(){const out=[];for(const o of doc.objects){if(o.type!=='Linea'||!o.vis)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const r=RT[o.id];if(!r||r.error||!r.path||!r.path.closed)continue;const L=lineaOf(r).pts;out.push({id:o.id,L,a:Math.abs(C.loopArea(L))})}return out}
+// contorno más chico que contiene x y sus huecos directos
+function htFind(x){const all=htLoops(),cont=all.filter(c=>C.inLoop(x,c.L)).sort((a,b)=>a.a-b.a),B=cont[0];if(!B)return null;
+ const inside=all.filter(c=>c.id!==B.id&&c.a<B.a&&c.L.every(q=>C.inLoop(q,B.L))&&!C.inLoop(x,c.L)),holes=inside.filter(c=>!inside.some(d=>d!==c&&d.a>c.a&&c.L.every(q=>C.inLoop(q,d.L))));return {B,holes}}
+let HTPAT='diag';
+function htMake(x){const F=htFind(x);if(!F)return say('Ahí no hay ninguna línea cerrada alrededor');const sp=Math.sqrt(F.B.a)/25,p=Math.pow(10,Math.floor(Math.log10(sp||1))),esc=Math.max(p,Math.round(sp/p)*p),L=byId(F.B.id);
+ const o=add('Hatch',{lin:F.B.id,huecos:F.holes.map(h=>h.id).join(', '),patron:HTPAT,esc,layer:L?L.p.layer:CURLAY});const r=RT[o.id];
+ if(r&&r.error)say('No se pudo sombrear: '+r.error);else say(`Sombreado${F.holes.length?' con '+F.holes.length+' hueco'+(F.holes.length>1?'s':''):''} · patrón y separación en Propiedades · tocá otro contorno o Esc`);return o.id}
+function e2Pt(e){const {ray}=rayAt(e),h=new THREE.Vector3();return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),h)?[h.x,h.y]:null}
+// ---- bloques ----
+const BLOCKABLE=new Set(['Linea','Texto','Dim','Hatch','Insert','Zona']);
+function blkMake(){const S=sel.map(byId).filter(o=>o&&BLOCKABLE.has(o.type)&&RT[o.id]&&!RT[o.id].error);if(!S.length)return say('Seleccioná líneas, textos, cotas o sombreados y volvé a elegir Crear bloque');
+ let x0=Infinity,y0=Infinity;for(const o of S){const r=o.type==='Hatch'&&RT[o.p.lin]&&RT[o.p.lin].path?RT[o.p.lin]:RT[o.id];if(r.path){for(const q of lineaOf(r).pts){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1])}continue}const L=objSegs(r).L;for(let i=0;i<L.length;i+=2){x0=Math.min(x0,L[i]);y0=Math.min(y0,L[i+1])}}if(!isFinite(x0)){x0=0;y0=0}
+ const ids=S.map(o=>o.id),nm=blkName();let B,I;mut(()=>{B=add('Block',{nombre:nm,bx:+fmtN(x0),by:+fmtN(y0),miembros:ids.join(', ')},nm,ids);I=add('Insert',{bloque:B.id,px:+fmtN(x0),py:+fmtN(y0),layer:CURLAY},nm+' 1')});
+ const r=RT[B.id];if(r&&r.error)say('No se pudo crear el bloque: '+r.error);else say(`Bloque «${nm}» con ${ids.length} elemento${ids.length>1?'s':''} · Insertar bloque pone más copias; Editar bloque cambia todas`);return {bloque:B.id,inserto:I.id}}
+function blkName(){const used=new Set(doc.objects.filter(o=>o.type==='Block').map(o=>o.p.nombre));let i=1;while(used.has('Bloque '+i))i++;return 'Bloque '+i}
+function blkOfSel(){for(const id of sel){const o=byId(id);if(!o)continue;if(o.type==='Block')return o;if(o.type==='Insert')return byId(o.p.bloque)}return null}
+function biStart(){const B=blkOfSel();if(!B)return say('Seleccioná un bloque (o una copia) y volvé a elegir Insertar bloque');if(DRAW)drawFinish(false);if(XF)xfEnd(false);htStop();BI={id:B.id};canvas.style.cursor='crosshair';say(`Insertar «${B.p.nombre}»: tocá dónde va cada copia (con referencias) · Esc termina`)}
+function biStop(){if(!BI)return;BI=null;canvas.style.cursor=''}
+function biPlace(p,z){const B=byId(BI.id);if(!B)return biStop();const n=doc.objects.filter(o=>o.type==='Insert'&&o.p.bloque===B.id).length+1;let I;mut(()=>{I=add('Insert',{bloque:B.id,px:+fmtN(p[0]),py:+fmtN(p[1]),pz:+fmtN(z||0),layer:CURLAY},B.p.nombre+' '+n)});say(`Copia ${n} de «${B.p.nombre}» · tocá otro lugar o Esc`);return I.id}
+function beToggle(){if(BE){const B=byId(BE.id);mut(()=>{for(const id of BE.ids){const o=byId(id);if(o)o.vis=false}sel=sel.filter(id=>!BE.ids.includes(id))});const n=doc.objects.filter(o=>o.type==='Insert'&&o.p.bloque===BE.id).length;BE=null;return say(`Bloque «${B?B.p.nombre:''}» guardado: ${n} copia${n===1?'':'s'} actualizada${n===1?'':'s'}`)}
+ const B=blkOfSel();if(!B)return say('Seleccioná una copia del bloque y volvé a elegir Editar bloque');const ids=String(B.p.miembros||'').split(/[,;\s]+/).filter(Boolean).filter(id=>byId(id));BE={id:B.id,ids};
+ mut(()=>{for(const id of ids)byId(id).vis=true;sel=ids.slice()});say(`Editando «${B.p.nombre}»: cambiá su contenido (está seleccionado) y volvé a elegir Editar bloque para terminar`)}
+canvas.addEventListener('pointerdown',e=>{if((!HT&&!BI)||e.button!==0)return;e.preventDefault();e.stopPropagation();
+ if(HT){const x=e2Pt(e);if(x)htMake(x);return}const r=pickPt(e,{});if(r)biPlace(r.p,r.z)},true);
+window.addEventListener('keydown',e=>{if(e.key!=='Escape'||(!HT&&!BI))return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;e.preventDefault();htStop();biStop();say('Listo')},true);
+Object.assign(App,{_hatch:{segs:id=>RT[id]&&RT[id].ann?RT[id].ann.L.map(l=>[l.p[0],l.p[1],l.p[3],l.p[4]]):null,rellenos:id=>RT[id]&&RT[id].ann?RT[id].ann.F.map(f=>(f.H||[]).length):null,abrir:htStart,cerrar:htStop,activo:()=>!!HT,en:(x,y)=>htMake([+x,+y]),patron:v=>(HTPAT=v)},
+ _bloque:{crear:blkMake,insertar:biStart,poner:(x,y)=>BI?biPlace([+x,+y],0):null,cerrar:biStop,editar:beToggle,editando:()=>BE&&BE.id}});
 /* ======= arranque ======= */
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();

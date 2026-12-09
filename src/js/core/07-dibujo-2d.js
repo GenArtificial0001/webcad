@@ -88,5 +88,18 @@ function nearestOnPath(P,B,closed,x){let best=null;const n=nseg(P,closed);
   else{const A=bulgeArc(a,b,bu),tw=2*Math.PI;let q=Math.atan2(x[1]-A.c[1],x[0]-A.c[0])-A.a0;q=A.th>0?((q%tw)+tw)%tw:-((((-q)%tw)+tw)%tw);t=q/A.th;if(t>1){const e1=Math.abs(q-A.th),e0=tw-Math.abs(q);t=e1<e0?1:0}}
   const pt=segPt(P,B,closed,k,t),d=d2(pt,x);if(!best||d<best.d)best={k,t,d,pt}}
  return best}
-Object.assign(C,{nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
+// ---- sombreado ----
+// punto dentro de un contorno (par-impar)
+function inLoop(x,L){let c=false;for(let i=0,j=L.length-1;i<L.length;j=i++){const a=L[i],b=L[j];if((a[1]>x[1])!==(b[1]>x[1])&&x[0]<(b[0]-a[0])*(x[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// rayado de los contornos `loops` (borde y huecos, regla par-impar) con rectas a `ang` grados separadas `sp`; segmentos [x1,y1,x2,y2]
+function hatchLines(loops,ang,sp,max=200000){if(!(sp>0))throw new Error('La separación tiene que ser mayor que 0');const a=ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const R=loops.map(L=>L.map(q=>[q[0]*c+q[1]*s,-q[0]*s+q[1]*c]));let y0=Infinity,y1=-Infinity;for(const L of R)for(const q of L){y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+ if((y1-y0)/sp>max)throw new Error('La separación es muy chica para este contorno');const out=[];
+ for(let y=Math.ceil(y0/sp)*sp;y<=y1;y+=sp){const X=[];for(const L of R)for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];if((p[1]>y)!==(q[1]>y))X.push(p[0]+(y-p[1])*(q[0]-p[0])/(q[1]-p[1]))}
+  X.sort((u,v)=>u-v);for(let i=0;i+1<X.length;i+=2){const u=X[i],v=X[i+1];if(v-u<1e-9)continue;out.push([u*c-y*s,u*s+y*c,v*c-y*s,v*s+y*c])}
+  if(out.length>max)throw new Error('El sombreado tiene demasiadas líneas: usá una separación mayor')}
+ return out}
+// área con signo (positiva antihoraria)
+function loopArea(L){let a=0;for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
+Object.assign(C,{inLoop,hatchLines,loopArea,nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
 })(typeof window!=='undefined'?window:globalThis);

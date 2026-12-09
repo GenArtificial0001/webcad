@@ -312,6 +312,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   for(const op of ['offset','trim','extend','fillet']){A._e2.abrir(op);eq(A._e2.estado().op,op,'modo '+op);A._e2.cerrar();eq(A._e2.estado(),null,'cierra '+op)}
   A.accion('offset2d');eq(A._e2.estado().op,'offset','Desfase desde el menú');A.accion('offset2d');eq(A._e2.estado(),null,'el mismo comando lo cierra');
   eq(A._e2.medida('fillet',250),250,'radio del empalme');frames(2)});
+ await run('sombreado y bloques',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  // el dibujo y la posición de las copias se verifican en Chrome real (tests/navegador-sombreado-bloques.test.mjs)
+  const out=A.add('Linea',{pts:'90000,0; 90100,0; 90100,100; 90000,100',closed:true}),hole=A.add('Linea',{pts:'90030,30; 90070,30; 90070,70; 90030,70',closed:true});frames(1);
+  A.accion('hatch2d');eq(A._hatch.activo(),true,'Sombrear abre el modo');const h=A._hatch.en(90010,10);eq([A.get(h).type,A.get(h).p.lin,A.get(h).p.huecos],['Hatch',out,hole],'sombreado con su hueco');
+  const h2=A._hatch.en(90050,50);eq(A.get(h2).p.lin,hole,'tocar adentro del hueco sombrea el hueco');A._hatch.cerrar();eq(A._hatch.activo(),false,'cierra');
+  const n0=A.list().length;A._sel([out,hole,h]);const r=A._bloque.crear();eq([A.get(r.bloque).type,A.get(r.inserto).type,A.get(r.inserto).p.bloque],['Block','Insert',r.bloque],'Crear bloque deja la definición y una copia');
+  eq([A.get(out).vis,A.get(hole).vis,A.get(h).vis],[false,false,false],'el contenido queda oculto');eq([A.get(r.bloque).p.bx,A.get(r.bloque).p.by],[90000,0],'punto base en la esquina');
+  A._sel([r.inserto]);A._bloque.insertar();const c2=A._bloque.poner(95000,0);eq([A.get(c2).p.bloque,A.get(c2).p.px],[r.bloque,95000],'Insertar pone otra copia');A._bloque.cerrar();
+  A._sel([c2]);A._bloque.editar();eq(A._bloque.editando(),r.bloque,'Editar bloque');eq(A.get(out).vis,true,'muestra el contenido');A._bloque.editar();eq([A._bloque.editando(),A.get(out).vis],[null,false],'terminar lo vuelve a ocultar');
+  A.undo();A.undo();A.undo();A.undo();eq(A.get(r.bloque)==null&&A.get(out).vis===true,true,'deshacer: crear bloque en un paso');eq(A.list().length,n0,'quedan los objetos de antes');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

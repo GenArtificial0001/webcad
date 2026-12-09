@@ -224,3 +224,16 @@ Pruebas: núcleo (23 casos nuevos: arcos, largo, teselado, arco por 3 puntos y t
 Limitaciones: sin elipse; el empalme es en la esquina de una misma polilínea (no entre dos líneas distintas) y no hay chaflán 2D; alargar solo extremos rectos; Unir líneas con arcos los convierte en tramos rectos cortos; el DXF exporta los arcos como tramos rectos.
 
 Siguiente: punto 4, segunda parte (sombreado y bloques propios), después punto 5.
+
+## Entrega v47 — 2026-12-09 / Claude (Opus 5.5)
+Punto 4 del plan, segunda parte: sombreado y bloques propios. Con esto el punto 4 queda completo salvo elipse, empalme entre dos líneas y chaflán 2D (anotados en PARIDAD).
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DIB-002 | Implementado; verificado en Chrome real | `core/07-dibujo-2d.js`: `hatchLines` (rectas giradas, regla par-impar con huecos, tope de cantidad), `inLoop`, `loopArea`. Tipos `Hatch`, `Block`, `Insert`; los rellenos de anotación aceptan huecos (`A.fill(P,c,H)` y el visor los triangula). `33-sombreado-bloques.js` (nuevo); `33-inicio.js` pasa a `34-inicio.js`. `mut` anidado ya no guarda pasos intermedios de deshacer. |
+
+Pruebas: núcleo (5 casos nuevos de sombreado), smoke «sombreado y bloques» en las tres configuraciones (incluye deshacer en un paso), `tests/navegador-sombreado-bloques.test.mjs` en Chrome real (11 de 11: sombrear con hueco tocando, rayas fuera del hueco y dentro del contorno, relleno sólido con hueco, crear bloque, insertar con el mouse enganchado a un extremo, la copia se dibuja y se engancha en su lugar, editar el bloque cambia todas las copias, el contenido vuelve a ocultarse).
+
+Limitaciones: el sombreado toma líneas de WebCAD (no contornos de un plano DXF importado); no hay «descomponer» un bloque; los bloques no se exportan como BLOCK/INSERT en DXF (salen como líneas).
+
+Siguiente: punto 5 (láminas con rótulo y escala, PDF a escala, vistas y cortes desde el 3D, cotas angulares y radiales).

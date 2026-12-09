@@ -2,7 +2,7 @@
 function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c})};
  A.poly=(P,cl,st)=>{for(let i=0;i<P.length-(cl?0:1);i++){const a=P[i],b=P[(i+1)%P.length];A.line(a[0],a[1],b[0],b[1],st)}};
  A.circle=(x,y,r,st,N=36)=>{for(let k=0;k<N;k++){const t1=2*Math.PI*k/N,t2=2*Math.PI*(k+1)/N;A.line(x+r*Math.cos(t1),y+r*Math.sin(t1),x+r*Math.cos(t2),y+r*Math.sin(t2),st)}};
- A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c)=>{A.F.push({P,c})};return A}
+ A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c,H)=>{A.F.push({P,c,H:H||[]})};return A}
 function cumul(s){const out=[0];for(const part of String(s||'').split(/[;,\s]+/).filter(Boolean)){const m=part.match(/^(\d+(?:[.,]\d+)?)[*x×](\d+(?:[.,]\d+)?)$/i);
   if(m){let a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a<b)[a,b]=[b,a];const n=Math.round(b);if(!(a>0)||n<1||n>300)throw new Error('Separación inválida: '+part);for(let i=0;i<n;i++)out.push(out[out.length-1]+a)}
   else{const v=+part.replace(',','.');if(!(v>0))throw new Error('Separación inválida: '+part);out.push(out[out.length-1]+v)}}if(out.length<2)throw new Error('Indicá al menos una separación');return out}
@@ -19,6 +19,7 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const HATCH_PAT=[['diag','Rayado a 45° (ANSI31)'],['cruz','Cuadriculado (ANSI37)'],['horiz','Horizontal'],['vert','Vertical'],['solido','Relleno sólido']];
 const SHELL_OPEN=[['','Ninguna (cerrado)'],['+z','Arriba (+Z)'],['-z','Abajo (−Z)'],['+x','+X'],['-x','−X'],['+y','+Y'],['-y','−Y']],SHELL_DIR={'+z':[0,0,1],'-z':[0,0,-1],'+x':[1,0,0],'-x':[-1,0,0],'+y':[0,1,0],'-y':[0,-1,0]};
 const parseMids=t=>String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>x.split(',').map(Number)).filter(q=>q.length===3&&q.every(Number.isFinite));
 function edgeOp(p,get,kind){const B=solid(get(p.base)),M=parseMids(p.aristas),r=pos(p.r,kind==='chamfer'?'Distancia':'Radio');if(!M.length)throw new Error('Elegí al menos una arista');
@@ -53,6 +54,21 @@ const TYPES={
  Sweep:{l:'Barrido',cat:'pd',b:'Ba',kind:'solid',P:[{k:'sketch',l:'Perfil (Sketch)',t:'ref',kind:'sketch',d:''},{k:'path',l:'Recorrido (Línea)',t:'ref',kind:'linea',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch)),R=get(p.path);if(!R||!R.path)throw new Error('El recorrido tiene que ser una Línea');const P=lineaOf(R).pts.map(q=>[q[0],q[1],R.path.z]);
     let r=C.sweepShapes(s.shapes,P,R.path.closed);if(!r.length)throw new Error('El barrido no generó volumen');if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
+ Hatch:{l:'Sombreado',cat:'sp',b:'Sb',kind:'draft',P:[{k:'lin',l:'Contorno (Línea cerrada)',t:'ref',kind:'linea',d:''},{k:'huecos',l:'Huecos (líneas cerradas, ids separados por coma)',t:'text',d:''},{k:'patron',l:'Patrón',t:'sel',o:HATCH_PAT,d:'diag'},{k:'esc',l:'Separación (mm)',t:'num',d:100},{k:'ang',l:'Ángulo (°)',t:'num',d:45},{k:'color',l:'Color',t:'color',d:'#8aa0d6'},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:(p,get)=>{const B=lineaOf(get(p.lin));if(!B.closed)throw new Error('El contorno tiene que ser una línea cerrada');const loops=[B.pts];
+    for(const id of String(p.huecos||'').split(/[,;\s]+/).filter(Boolean)){const H=lineaOf(get(id));if(!H.closed)throw new Error('Los huecos tienen que ser líneas cerradas');loops.push(H.pts)}
+    const A=annNew(300),c=p.color||'#8aa0d6',st={c};if(p.patron==='solido')A.fill(B.pts,c,loops.slice(1));
+    else{const sp=pos(p.esc,'Separación'),a=+p.ang||0,dirs=p.patron==='cruz'?[a,a+90]:p.patron==='horiz'?[0]:p.patron==='vert'?[90]:[a];for(const d of dirs)for(const s of C.hatchLines(loops,d,sp))A.line(s[0],s[1],s[2],s[3],st)}
+    return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,(+get(p.lin).path.z||0)+.1),hatch:true}}},
+ Block:{l:'Definición de bloque',cat:'sp',b:'Bq',kind:'bloque',P:[{k:'nombre',l:'Nombre',t:'text',d:'Bloque'},{k:'bx',l:'Punto base X',t:'num',d:0},{k:'by',l:'Punto base Y',t:'num',d:0},{k:'miembros',l:'Contenido (ids)',t:'ro',d:''}],
+   build:(p,get)=>{const A=annNew(300),v=new THREE.Vector3(),ids=String(p.miembros||'').split(/[,;\s]+/).filter(Boolean);if(!ids.length)throw new Error('El bloque está vacío');
+    for(const id of ids){const r=get(id),M=r.annM||r.M||new THREE.Matrix4();if(!r.ann)continue;const o=byId(id),Ly=o&&LAY(o.p.layer),cd=Ly&&Ly.c;
+     for(const l of r.ann.L){v.set(l.p[0],l.p[1],0).applyMatrix4(M);const x1=v.x-p.bx,y1=v.y-p.by;v.set(l.p[3],l.p[4],0).applyMatrix4(M);A.line(x1,y1,v.x-p.bx,v.y-p.by,{lt:l.lt,c:l.c||cd})}
+     for(const t of r.ann.T){v.set(t.x,t.y,0).applyMatrix4(M);A.T.push(Object.assign({},t,{x:v.x-p.bx,y:v.y-p.by,c:t.c||cd}))}
+     for(const f of r.ann.F){const P=f.P.map(q=>{v.set(q[0],q[1],0).applyMatrix4(M);return [v.x-p.bx,v.y-p.by]});const H=(f.H||[]).map(h=>h.map(q=>{v.set(q[0],q[1],0).applyMatrix4(M);return [v.x-p.bx,v.y-p.by]}));A.F.push({P,c:f.c||cd,H})}}
+    return {blk:A,n:ids.length}}},
+ Insert:{l:'Bloque insertado',cat:'sp',b:'Bi',kind:'draft',P:[{k:'bloque',l:'Bloque',t:'ref',kind:'bloque',d:''},...PL,{k:'esc',l:'Escala',t:'num',d:1},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:(p,get,o)=>{const B=get(p.bloque);if(!B.blk)throw new Error('La referencia tiene que ser un bloque');const s=+p.esc||1;return {ann:B.blk,M:placeM(p).multiply(new THREE.Matrix4().makeScale(s,s,s))}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
@@ -141,7 +157,8 @@ function recompute(opt={}){const rt={},t0=performance.now(),E=engine();
  RT=rt;render();renderTree();renderProps();save();
  const errs=doc.objects.filter(o=>RT[o.id].error).length;say(`Recalculado en ${fmt(performance.now()-t0,0)} ms · ${doc.objects.length} objetos`+(errs?` · ${errs} con error`:''))}
 const snap=()=>JSON.stringify(doc.objects);
-function mut(f){undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;f();recompute()}
+// un cambio que adentro agrega objetos (add también usa mut) se deshace en un solo paso: solo el mut de afuera guarda el estado
+let MUTD=0;function mut(f){if(MUTD){f();recompute();return}undo.push(snap());if(undo.length>60)undo.shift();redo.length=0;MUTD++;try{f()}finally{MUTD--}recompute()}
 function uniq(base){let i=0,n=base;const ids=new Set(doc.objects.map(o=>o.id));while(ids.has(n)){i++;n=base+String(i).padStart(3,'0')}return n}
 function add(type,props={},label,hide=[]){const T=TYPES[type];if(!T)throw new Error('Tipo desconocido: '+type);const p={};for(const d of T.P)p[d.k]=d.d;Object.assign(p,props);
  const o={id:uniq(type),type,label:label||uniq(T.l.split(' ')[0]),vis:true,p};mut(()=>{doc.objects.push(o);for(const h of hide){const x=byId(h);if(x)x.vis=false}sel=[o.id]});

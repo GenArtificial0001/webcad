@@ -35,6 +35,10 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'hatch2d':return HT?htStop():htStart();
+ case 'blockmake':return blkMake();
+ case 'blockins':return BI?biStop():biStart();
+ case 'blockedit':return beToggle();
  case 'offset2d':return E2&&E2.op==='offset'?e2Stop(true):e2Start('offset');
  case 'trim2d':return E2&&E2.op==='trim'?e2Stop(true):e2Start('trim');
  case 'extend2d':return E2&&E2.op==='extend'?e2Stop(true):e2Start('extend');

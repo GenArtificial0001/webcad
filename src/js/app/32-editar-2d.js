@@ -4,7 +4,7 @@
    (no los planos importados, que pueden tener millones de trazos). */
 let E2=null,E2G=null;
 // modos que eligen con un clic (Sketch sobre cara, aristas, vaciado, modificar 2D): la selección y el arrastre no compiten con ellos
-function pickModes(){return !!(E2||ED||SHM||SKF)}
+function pickModes(){return !!(E2||ED||SHM||SKF||HT||BI)}
 const E2N={offset:'Desfase',trim:'Recortar',extend:'Alargar',fillet:'Empalme'};let E2D={offset:100,fillet:100};
 function e2Bar(){let b=$('e2bar');if(!b||!b.isConnected){b=document.createElement('div');b.id='e2bar';b.setAttribute('role','toolbar');
   b.style.cssText='position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;gap:6px;align-items:center;background:#141a2b;color:#fff;border:1px solid #3a4a78;border-radius:12px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.35);font:500 13px Inter,sans-serif';cv.appendChild(b);
