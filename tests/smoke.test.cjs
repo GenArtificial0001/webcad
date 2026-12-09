@@ -265,6 +265,14 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   await L.exportar();L.forzarCelular(false);eq(L.celular(),false,'vuelve a la detección real');frames(2)});
  await run('acerca de',()=>{const A=globalThis.App,h=A.acercaDe();for(const k of ['WebCAD','™','Futur@','LibreDWG','GPL-3.0','proyecto GNU','FreeCAD','arquitectura base modificada de FreeCAD, con mejoras','no incluye código de FreeCAD','three.js','OpenCASCADE','Autodesk',A.version()])if(!h.includes(k))throw new Error('Acerca de sin «'+k+'»');
   if(h.includes('®'))throw new Error('Acerca de no debe usar ® sin registro');A.accion('about');frames(2)});
+ await run('mover en Z',()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  const bx=A.add('Box',{length:100,width:100,height:100,px:3000,py:3000,pz:0},'Caja Z');A.transformar(bx,{d:[0,0,500]});eq(A.get(bx).p.pz,500,'subir 500');A.undo();eq(A.get(bx).p.pz,0,'deshacer');A.redo();
+  A.transformar(bx,{d:[10,20,-200]});eq([A.get(bx).p.px,A.get(bx).p.py,A.get(bx).p.pz],[3010,3020,300],'mover en 3D a la vez');
+  const ln=A.add('Linea',{pts:'0,0; 100,0; 100,100; 0,100',closed:true,z:0},'Base Z'),vo=A.add('Volumen',{lin:ln,h:50},'Vol Z'),tx=A.add('Texto',{s:'Hola',x:0,y:0,z:0},'Txt Z');
+  A.transformar(vo,{d:[0,0,250]});eq(A.get(ln).p.z,250,'el volumen sube con su línea');A.transformar(tx,{d:[0,0,40]});eq(A.get(tx).p.z,40,'el texto también tiene altura');
+  A._sel([bx]);eq(A.comando('mover'),true,'Mover');A.punto([3010,3020]);A.entrada('@0,0,100');eq(A.get(bx).p.pz,400,'@dx,dy,dz');
+  A._sel([bx]);A.comando('mover');eq(A._xf.z(),false,'sin punto base no entra al eje Z');A.punto([3010,3020]);eq(A._xf.z(),true,'tecla Z activa el eje Z');A.entrada('-150');eq(A.get(bx).p.pz,250,'en el eje Z un número es la altura');
+  A._sel([bx]);A._xf.nudge(0,0,10);eq(A.get(bx).p.pz,260,'Re Pág empuja en Z');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

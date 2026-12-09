@@ -158,3 +158,16 @@ Decisión: se usa ™ y no ®. El usuario pidió «marca registrada», pero no c
 Pruebas: `npm test` (bloque nuevo «acerca de» en las tres configuraciones: textos obligatorios, versión y ausencia de ®) y `npm run check`; `tests/navegador-celular.test.mjs` 8/8 (tocar la versión abre «Acerca de» con Futur@, LibreDWG y FreeCAD, sin ®). La comprobación previa de «no incluye código de FreeCAD» se basa en que el código fuente de WebCAD está escrito en JavaScript en este repositorio; no hay archivos de FreeCAD en él.
 
 Pendiente de decisión del usuario: obligaciones de la licencia GPL-3.0 de LibreDWG si WebCAD se distribuye como producto cerrado (consultar con un abogado).
+
+## Entrega v42 — 2026-12-09 / Claude (Opus 5.5)
+Requisito: CAD-010 (nuevo; defecto informado por el usuario al probar diseño 3D: «cuando presiono mover solo puedo mover en X e Y pero no en Z»). No era un error de v41: la transformación (`xfOf`, `xfM4`, `xfObj` en `22-transformar.js`) nunca tuvo componente Z. Versión: v42. Base: main `85eb6e1`. Rama: `claude/v42-mover-en-z`.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-010 | Implementado; verificado en Chrome real | `xfOf` suma `dz`; `xfM4` traslada en Z; `xfObj` cambia `pz` en piezas con ubicación y `z` en Línea, Zona, Texto y Cota (un Volumen sube con su línea; un Muro con línea también); Simetría con plano XY corre su desfase. Modo Z: `zDist` (punto más cercano entre el rayo del mouse y la vertical del punto base; de frente, movimiento vertical en pantalla), `zToggle`, `xfZ`, tecla Z en el comando y en el arrastre, número escrito = altura, `@dx,dy,dz`, Re Pág / Av Pág con `nudge(0,0,±paso)`, botón `dZ` en la barra (`src/index.html`, `drawBtns`). Informe «… mm en planta y … mm en Z». |
+
+Pruebas: `npm test` (bloque nuevo «mover en Z» en las tres configuraciones: subir 500, deshacer, 3D a la vez, volumen con su línea, texto, `@0,0,100`, Z sin punto base no entra, número en el eje Z, Re Pág) y `npm run check`. `tests/navegador-mover-z.test.mjs` en Chrome: 8/8 (tecla Z con botón visible, subir el mouse y tocar mueve solo en altura con el cartel «Z +…», Z + 500 + Enter exacto, Z en medio del arrastre, Re Pág un paso, deshacer, sin errores). Las pruebas de navegador anteriores siguen pasando.
+
+Decisiones: Z alterna (como en Blender), conserva el desplazamiento en planta elegido antes y al volver a planta conserva la altura. Con altura distinta de cero no se usa el imán de extremos (es para líneas del mismo nivel). La caja de transformación (T) sigue siendo de planta.
+
+Limitaciones: girar y escalar siguen siendo alrededor de un eje vertical (Z), como antes; no se probó en un celular físico (el botón «Eje Z» se verificó visible en la barra).
