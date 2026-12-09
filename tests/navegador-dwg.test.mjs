@@ -30,6 +30,7 @@ const mouse = (type, x, y, buttons = 0) => send('Input.dispatchMouseEvent', { ty
 const shot = async f => { const r = await send('Page.captureScreenshot', { format: 'png' }); if (SHOTS) fs.writeFileSync(path.join(SHOTS, f), Buffer.from(r.data, 'base64')) };
 let ok = 0, bad = 0; const t = (n, c, i = '') => { console.log((c ? '✓ ' : '✗ ') + n + (i !== '' ? '  ' + i : '')); c ? ok++ : bad++ };
 const DWG = path.join(root, 'tests/fixtures/libredwg-sample_2018.dwg'), LD = process.env.LIBREDWG_DIR; let wasmHits = 0;
+if (!fs.existsSync(DWG) || fs.readFileSync(DWG).subarray(0, 6).toString() !== 'AC1032') { console.log('Falta el DWG de prueba o no es AutoCAD 2018: ' + DWG); process.exit(1) }
 const SHIM = `import createModule from 'https://cdn.jsdelivr.net/__local_libredwg/libredwg-web.js';export {createModule};export const LibreDwg={async createByWasmInstance(inst){return {wasmInstance:inst}},async create(){throw new Error('create no disponible en la copia local')}};`;
 try {
   ws = new WebSocket(await connect()); await new Promise(r => ws.onopen = r);

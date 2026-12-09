@@ -3,3 +3,4 @@ node_modules/
 *.dxf
 *.zip
 .DS_Store
+!tests/fixtures/libredwg-sample_2018.dwg
