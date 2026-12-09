@@ -199,5 +199,26 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const cy=C.snapCands(C.cone(10,10,30,24)),tc=cy.f.find(f=>f.n[2]>.99);t('cilindro: el centro de la tapa es el centro del círculo',tc&&Math.hypot(tc.c[0],tc.c[1])<1e-9&&Math.abs(tc.c[2]-30)<1e-9);
  for(const n of [[0,0,1],[1,0,0],[0,-1,0],[0,0,-1],[.6,0,.8]]){const f=C.faceFrame([1,2,3],n),R=C.rotZYX(f.rx,f.ry,f.rz),zl=[R[0][2],R[1][2],R[2][2]];t('sketch sobre cara con normal '+n.join(','),zl.every((v,i)=>Math.abs(v-n[i])<1e-6)&&(Math.abs(n[2])>.999||Math.abs(R[2][0])<1e-6),zl.map(v=>v.toFixed(3)).join())}
 }
+{ // modelado 3D: redondeo y chaflán de aristas, vaciado y barrido (volúmenes exactos o con la tolerancia del arco)
+ const B=C.box(100,60,40),V=C.volume(B),r=10,arc=(16/2)*r*r*Math.sin(Math.PI/2/16)*Math.cos(Math.PI/2/16)*2/2;
+ const K=C.snapCands(B);t('la caja da 12 aristas con sus dos caras',K.e.length===12&&K.e.every(e=>e.f.length===2),K.e.length);
+ const ch=C.filletEdges(B,[[50,0,40]],10,'chamfer');t('chaflán de 10 en la arista de arriba adelante: −5000',ch.count===1&&Math.abs(C.volume(ch.polys)-(V-5000))<1e-6,C.volume(ch.polys));
+ const fi=C.filletEdges(B,[[50,0,40]],r);const sect=r*r-(Math.PI*r*r/4),dv=V-C.volume(fi.polys);t('redondeo de 10: quita el borde (≈ 100·(r²−πr²/4))',fi.count===1&&Math.abs(dv-100*sect)<100*sect*.03,dv.toFixed(2)+' vs '+(100*sect).toFixed(2));
+ t('el redondeo deja la pieza dentro de su caja',C.bbox(fi.polys).every((v,i)=>Math.abs(v-[0,0,0,100,60,40][i])<1e-6));
+ const four=C.filletEdges(B,[[0,30,40],[100,30,40],[50,0,40],[50,60,40]],5);t('las cuatro aristas de la tapa a la vez',four.count===4&&C.volume(four.polys)<V&&C.volume(four.polys)>V-4*100*30,C.volume(four.polys));
+ t('arista que no existe: se informa',C.filletEdges(B,[[50,30,40]],5).missing.length===1);
+ // rincón: una L (dos cajas) tiene una arista cóncava; redondearla agrega material
+ const Lsh=C.union(C.box(100,60,20),C.box(100,20,60)),VL=C.volume(Lsh),cv=C.filletEdges(Lsh,[[50,20,20]],8);t('redondeo en un rincón agrega material',cv.count===1&&Math.abs(C.volume(cv.polys)-VL-100*(64-Math.PI*16))<100*(64-Math.PI*16)*.05,(C.volume(cv.polys)-VL).toFixed(2));
+ const sh=C.shell(B,5);t('vaciado cerrado de 5: 240000 − 90·50·30',Math.abs(C.volume(sh)-(V-135000))<1e-3,C.volume(sh));
+ const so=C.shell(B,5,[0,0,1]);t('vaciado abierto arriba: 240000 − 90·50·35',Math.abs(C.volume(so)-(V-157500))<1e-3,C.volume(so));
+ let big=null;try{C.shell(B,25)}catch(e){big=e.message}t('espesor mayor que media pared: error claro',/demasiado grande/.test(big||''),big);
+ const cy=C.shell(C.cone(20,20,50,48),3,[0,0,1]),cyV=C.volume(cy),out=C.volume(C.cone(20,20,50,48)),inn=C.volume(C.cone(20,20,50,48))*Math.pow(17/20,2)*47/50;t('vaso: cilindro vaciado y abierto arriba',Math.abs(cyV-(out-inn))<(out-inn)*.02,cyV.toFixed(1)+' vs '+(out-inn).toFixed(1));
+ const sq=[[-5,-5],[5,-5],[5,5],[-5,5]],sw=C.sweep(sq,[[0,0,0],[100,0,0],[100,100,0]]);t('barrido de un cuadrado de 10 por una L de 200: 20000',Math.abs(C.volume(sw)-20000)<1e-6,C.volume(sw));
+ t('el barrido sale de pie (la v del perfil va hacia arriba)',Math.abs(C.bbox(sw)[2]+5)<1e-9&&Math.abs(C.bbox(sw)[5]-5)<1e-9,C.bbox(sw).join());
+ const ring=C.sweep(sq,[[0,0,0],[100,0,0],[100,100,0],[0,100,0]],true);t('barrido cerrado (marco cuadrado de 100): 10·10·400',Math.abs(C.volume(ring)-40000)<1e-6,C.volume(ring));
+ const hole=C.sweepShapes([{outer:[[-10,-10],[10,-10],[10,10],[-10,10]],holes:[[[-5,-5],[5,-5],[5,5],[-5,5]]]}],[[0,0,0],[50,0,0]]);t('barrido de un perfil con agujero (tubo)',Math.abs(C.volume(hole)-50*300)<1e-6,C.volume(hole));
+ t('triangulación de un contorno en L',C.earcut2([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]]).length===4);
+ let back=null;try{C.sweep(sq,[[0,0,0],[100,0,0],[0,0,0]])}catch(e){back=e.message}t('un recorrido que vuelve sobre sí mismo avisa',!!back,back);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

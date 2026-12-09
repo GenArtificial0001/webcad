@@ -17,6 +17,11 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const SHELL_OPEN=[['','Ninguna (cerrado)'],['+z','Arriba (+Z)'],['-z','Abajo (−Z)'],['+x','+X'],['-x','−X'],['+y','+Y'],['-y','−Y']],SHELL_DIR={'+z':[0,0,1],'-z':[0,0,-1],'+x':[1,0,0],'-x':[-1,0,0],'+y':[0,1,0],'-y':[0,-1,0]};
+const parseMids=t=>String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>x.split(',').map(Number)).filter(q=>q.length===3&&q.every(Number.isFinite));
+function edgeOp(p,get,kind){const B=solid(get(p.base)),M=parseMids(p.aristas),r=pos(p.r,kind==='chamfer'?'Distancia':'Radio');if(!M.length)throw new Error('Elegí al menos una arista');
+ const R=C.filletEdges(B,M,r,kind);if(!R.count)throw new Error(R.missing.length?'Las aristas elegidas ya no están en la pieza base':'No se pudo '+(kind==='chamfer'?'achaflanar':'redondear')+' ninguna arista');
+ return {polys:R.polys,warn:R.missing.length?R.missing.length+' arista(s) ya no están en la pieza base':''}}
 const TYPES={
  Box:{l:'Cubo',cat:'part',b:'Pr',kind:'solid',P:[{k:'length',l:'Largo (X)',t:'num',d:10},{k:'width',l:'Ancho (Y)',t:'num',d:10},{k:'height',l:'Alto (Z)',t:'num',d:10},...PL],build:p=>({polys:C.xform(C.box(pos(p.length,'Largo'),pos(p.width,'Ancho'),pos(p.height,'Alto')),placeM(p).elements)})},
  Cylinder:{l:'Cilindro',cat:'part',b:'Pr',kind:'solid',P:[{k:'radius',l:'Radio',t:'num',d:5},{k:'height',l:'Altura',t:'num',d:10},...PL],build:p=>({polys:C.xform(C.cone(pos(p.radius,'Radio'),+p.radius,pos(p.height,'Altura')),placeM(p).elements)})},
@@ -37,6 +42,15 @@ const TYPES={
    build:(p,get)=>{const s=sketchOf(get(p.sketch)),L=pos(p.length,'Longitud'),[z0,z1]=p.mode==='rev'?[-L,0]:p.mode==='sym'?[-L/2,L/2]:[0,L];let r=C.xform(prism(s.shapes,z0,z1),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Pocket:{l:'Pocket (vaciado)',cat:'pd',b:'Pk',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'depth',l:'Profundidad',t:'num',d:5},{k:'through',l:'A través de todo',t:'bool',d:false},{k:'rev',l:'Invertir dirección',t:'bool',d:false}],
    build:(p,get)=>{const B=solid(get(p.base)),s=sketchOf(get(p.sketch));let d;if(p.through){const b=C.bbox(B);d=2*Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])+1}else d=pos(p.depth,'Profundidad');const e=1e-3;const [z0,z1]=p.rev?[-e,d]:[-d,e];return {polys:C.subtract(B,C.xform(prism(s.shapes,z0,z1),s.M.elements))}}},
+ Fillet3D:{l:'Redondeo de aristas',cat:'pd',b:'Rd',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'r',l:'Radio',t:'num',d:5},{k:'aristas',l:'Aristas (punto medio x,y,z;…)',t:'area',d:''}],
+   build:(p,get)=>edgeOp(p,get,'fillet')},
+ Chamfer3D:{l:'Chaflán de aristas',cat:'pd',b:'Ch',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'r',l:'Distancia',t:'num',d:5},{k:'aristas',l:'Aristas (punto medio x,y,z;…)',t:'area',d:''}],
+   build:(p,get)=>edgeOp(p,get,'chamfer')},
+ Shell:{l:'Vaciado (cáscara)',cat:'pd',b:'Va',kind:'solid',P:[{k:'base',l:'Sólido base',t:'ref',kind:'solid',d:''},{k:'t',l:'Espesor de pared',t:'num',d:2},{k:'abierta',l:'Cara abierta',t:'sel',o:SHELL_OPEN,d:'+z'}],
+   build:(p,get)=>{const B=solid(get(p.base)),o=SHELL_DIR[p.abierta]||null;return {polys:C.shell(B,pos(p.t,'Espesor'),o)}}},
+ Sweep:{l:'Barrido',cat:'pd',b:'Ba',kind:'solid',P:[{k:'sketch',l:'Perfil (Sketch)',t:'ref',kind:'sketch',d:''},{k:'path',l:'Recorrido (Línea)',t:'ref',kind:'linea',d:''},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
+   build:(p,get)=>{const s=sketchOf(get(p.sketch)),R=get(p.path);if(!R||!R.path)throw new Error('El recorrido tiene que ser una Línea');const P=R.path.pts.map(q=>[q[0],q[1],R.path.z]);
+    let r=C.sweepShapes(s.shapes,P,R.path.closed);if(!r.length)throw new Error('El barrido no generó volumen');if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],

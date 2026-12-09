@@ -28,6 +28,8 @@ jobs:
         run: node tests/navegador-manipulador.test.mjs
       - name: Navegador real (referencias 3D y sketch sobre cara)
         run: node tests/navegador-referencias-3d.test.mjs
+      - name: Navegador real (redondeo, vaciado y barrido)
+        run: node tests/navegador-modelado-3d.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

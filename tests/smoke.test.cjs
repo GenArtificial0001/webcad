@@ -292,6 +292,16 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   const s2=A.get(A._skf.crear(bx,[50,0,20],[0,-1,0])).p;eq([s2.px,s2.py,s2.pz,s2.rx],[50,0,20,90],'Sketch en la cara de adelante: parado');
   A.dibujar('line');A.punto(0,0,40);A.punto(100,0);A.terminar&&A.terminar();
   const l=A.list(),li=A.get(l[l.length-1].split(' ')[0]);eq([li.type,li.p.z],['Linea',40],'la línea toma la altura del primer punto');frames(2)});
+ await run('redondeo, chaflán, vaciado y barrido',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
+  // los volúmenes se verifican en el núcleo y en Chrome real (tests/navegador-modelado-3d.test.mjs); acá, comandos, modos, tipos y deshacer
+  const bx=A.add('Box',{length:100,width:60,height:40},'Caja red');A._sel([bx]);
+  A.accion('fillet3d');eq(A._aristas.estado().kind,'fillet','Redondear abre el modo');eq(A._aristas.estado().id,bx,'toma la pieza seleccionada');A._aristas.radio(7);
+  A.accion('chamfer3d');eq(A._aristas.estado().kind,'chamfer','Achaflanar cambia el modo');A.accion('chamfer3d');eq(A._aristas.estado(),null,'el mismo comando lo cierra');
+  A.accion('fillet3d');A._aristas.cerrar();eq(A._aristas.estado(),null,'cancelar');
+  A._sel([bx]);A.accion('shell3d');eq(A._vaciar.activo(),true,'Vaciar espera la cara');A.accion('shell3d');eq(A._vaciar.activo(),false,'y se cierra');
+  for(const [T,pr] of [['Fillet3D',{base:bx,r:5,aristas:'50,0,40'}],['Chamfer3D',{base:bx,r:5,aristas:'50,0,40; 0,30,40'}],['Shell',{base:bx,t:4,abierta:'+z'}]]){const id=A.add(T,pr);eq(A.get(id).type,T,'tipo '+T);A.undo();eq(A.get(id)==null,true,'deshacer '+T)}
+  A._sel([]);A.barrido();const n0=A.list().length;const sk=A.add('Sketch',{prof:'rect',a:10,b:10}),ln=A.add('Linea',{pts:'0,0; 100,0; 100,100'});A._sel([sk,ln]);A.barrido();eq(A.list().length,n0+3,'Barrido con Sketch + Línea');
+  const sw=A.list()[A.list().length-1].split(' ')[0];eq([A.get(sw).type,A.get(sw).p.sketch,A.get(sw).p.path],['Sweep',sk,ln],'referencias del barrido');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

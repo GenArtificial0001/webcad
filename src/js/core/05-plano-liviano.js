@@ -46,7 +46,9 @@ function openCostMB(ext,bytes){const mb=bytes/1048576;return Math.round(ext==='d
 function snapCands(polys,max=30000){if(!polys||!polys.length||polys.length>max)return null;const key=v=>v.map(x=>Math.round(x*1e4)/1e4).join(','),plane=p=>p.n.map(x=>Math.round(x*1e3)).join(',')+'|'+Math.round((p.n[0]*p.v[0][0]+p.n[1]*p.v[0][1]+p.n[2]*p.v[0][2])*100);
  const E=new Map(),F=new Map();let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(const p of polys){const pk=plane(p),n=p.v.length;let a=0,cx=0,cy=0,cz=0;
-  for(let i=0;i<n;i++){const A=p.v[i],B=p.v[(i+1)%n],ka=key(A),kb=key(B);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],A[k]);hi[k]=Math.max(hi[k],A[k])}if(ka===kb)continue;const ek=ka<kb?ka+'#'+kb:kb+'#'+ka;let e=E.get(ek);if(!e){e={a:A,b:B,pl:new Set()};E.set(ek,e)}e.pl.add(pk)}
+  for(let i=0;i<n;i++){const A=p.v[i],B=p.v[(i+1)%n],ka=key(A),kb=key(B);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],A[k]);hi[k]=Math.max(hi[k],A[k])}if(ka===kb)continue;const ek=ka<kb?ka+'#'+kb:kb+'#'+ka;let e=E.get(ek);if(!e){e={a:A,b:B,pl:new Set(),side:new Map()};E.set(ek,e)}e.pl.add(pk);
+   // hacia adentro de esta cara desde la arista: n × (B−A) (el contorno gira a la izquierda visto desde la normal)
+   if(!e.side.has(pk)){const d=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],w=[p.n[1]*d[2]-p.n[2]*d[1],p.n[2]*d[0]-p.n[0]*d[2],p.n[0]*d[1]-p.n[1]*d[0]],wl=Math.hypot(...w)||1;e.side.set(pk,{n:p.n.slice(),w:w.map(v=>v/wl)})}}
   for(let i=1;i<n-1;i++){const A=p.v[0],B=p.v[i],C=p.v[i+1],u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],w=[C[0]-A[0],C[1]-A[1],C[2]-A[2]],t=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;a+=t;cx+=t*(A[0]+B[0]+C[0])/3;cy+=t*(A[1]+B[1]+C[1])/3;cz+=t*(A[2]+B[2]+C[2])/3}
   let f=F.get(pk);if(!f){f={a:0,c:[0,0,0],n:p.n.slice()};F.set(pk,f)}f.a+=a;f.c[0]+=cx;f.c[1]+=cy;f.c[2]+=cz}
  const diag=Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1,tol=diag*1e-6+1e-9,cs=diag/48,cell=(x,y,z)=>Math.floor((x-lo[0])/cs)+','+Math.floor((y-lo[1])/cs)+','+Math.floor((z-lo[2])/cs);
@@ -58,10 +60,10 @@ function snapCands(polys,max=30000){if(!polys||!polys.length||polys.length>max)r
  // aristas partidas sobre la misma recta se funden en una
  const lines=new Map();for(const e of feat){let d=[e.b[0]-e.a[0],e.b[1]-e.a[1],e.b[2]-e.a[2]];const L=Math.hypot(...d);d=d.map(v=>v/L);const sg=d[0]<-1e-9||(Math.abs(d[0])<=1e-9&&(d[1]<-1e-9||(Math.abs(d[1])<=1e-9&&d[2]<0)))?-1:1;d=d.map(v=>v*sg);
   const ta=e.a[0]*d[0]+e.a[1]*d[1]+e.a[2]*d[2],tb=e.b[0]*d[0]+e.b[1]*d[1]+e.b[2]*d[2],o=[e.a[0]-ta*d[0],e.a[1]-ta*d[1],e.a[2]-ta*d[2]],lk=d.map(v=>Math.round(v*1e4)).join(',')+'|'+o.map(v=>Math.round(v*1e3)).join(',');
-  let l=lines.get(lk);if(!l)lines.set(lk,l={d,o,iv:[]});l.iv.push([Math.min(ta,tb),Math.max(ta,tb)])}
- const V=new Map(),M=[];for(const l of lines.values()){l.iv.sort((p,q)=>p[0]-q[0]);const out=[];for(const iv of l.iv){const t=out[out.length-1];if(t&&iv[0]<=t[1]+tol*10)t[1]=Math.max(t[1],iv[1]);else out.push(iv.slice())}
-  for(const [t0,t1] of out){const A=[0,1,2].map(k=>l.o[k]+l.d[k]*t0),B=[0,1,2].map(k=>l.o[k]+l.d[k]*t1);V.set(key(A),A);V.set(key(B),B);M.push([(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2])}}
- const Fc=[...F.values()].filter(f=>f.a>1e-9).map(f=>({c:f.c.map(x=>x/f.a),n:f.n}));return {v:[...V.values()],m:M,f:Fc}}
+  let l=lines.get(lk);if(!l)lines.set(lk,l={d,o,iv:[],side:new Map()});l.iv.push([Math.min(ta,tb),Math.max(ta,tb)]);for(const [k,v] of e.side)if(!l.side.has(k))l.side.set(k,v)}
+ const V=new Map(),M=[],Ed=[];for(const l of lines.values()){l.iv.sort((p,q)=>p[0]-q[0]);const out=[];for(const iv of l.iv){const t=out[out.length-1];if(t&&iv[0]<=t[1]+tol*10)t[1]=Math.max(t[1],iv[1]);else out.push(iv.slice())}
+  for(const [t0,t1] of out){const A=[0,1,2].map(k=>l.o[k]+l.d[k]*t0),B=[0,1,2].map(k=>l.o[k]+l.d[k]*t1);V.set(key(A),A);V.set(key(B),B);M.push([(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2]);Ed.push({a:A,b:B,f:[...l.side.values()]})}}
+ const Fc=[...F.values()].filter(f=>f.a>1e-9).map(f=>({c:f.c.map(x=>x/f.a),n:f.n}));return {v:[...V.values()],m:M,f:Fc,e:Ed}}
 // ubicación (px..rz, grados, orden ZYX como placeM) de un plano con origen o y normal n: el X local queda horizontal en caras verticales
 function faceFrame(o,n){const L=Math.hypot(...n)||1,z=n.map(v=>v/L);let x=Math.abs(z[2])>.999?[1,0,0]:[-z[1],z[0],0];const xl=Math.hypot(...x);x=x.map(v=>v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
  // R = [x y z] por columnas → Euler ZYX
