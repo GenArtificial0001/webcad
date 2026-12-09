@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v48</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v49</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -1231,13 +1231,49 @@ function section(polys,o,n){const nn=unit(n),bb=C.bbox(polys),L=(Math.hypot(bb[3
  const tol=L*1e-7+1e-7,cut=rest.filter(p=>dot(unit(p.n),nn)>.9999&&Math.abs(dot(sub(p.v[0],o),nn))<tol*100);return {polys:rest,cut}}
 Object.assign(C,{VIEWS,viewBasis,viewEdges,section});
 })(typeof window!=='undefined'?window:globalThis);
+/* ===== PDF vectorial a escala (sin bibliotecas) =====
+   pdfPage(anchoMm, altoMm) da un lápiz en milímetros de papel (origen abajo a la izquierda):
+   line, poly, fill (con huecos, par-impar), text (Helvetica, WinAnsi: castellano con tildes), clip.
+   pdfDoc(páginas) arma el archivo (texto latin1: cada carácter es un byte). */
+(function(G){
+const C=G.Core,PT=72/25.4,f=v=>(Math.round(v*PT*100)/100).toString();
+// WinAnsi: latin1 más los signos de 0x80-0x9f que se usan en castellano (raya, comillas, euro, puntos suspensivos)
+const WA={'\u20ac':'\x80','\u201a':'\x82','\u201e':'\x84','\u2026':'\x85','\u2018':'\x91','\u2019':'\x92','\u201c':'\x93','\u201d':'\x94','\u2022':'\x95','\u2013':'\x96','\u2014':'\x97','\u2122':'\x99'};
+const enc=s=>String(s).replace(/[\\()]/g,m=>'\\'+m).replace(/[\r\t]/g,' ').replace(/[\u2013\u2014\u2018\u2019\u201a\u201c\u201d\u201e\u2022\u2026\u20ac\u2122]/g,c=>WA[c]).replace(/[^\x20-\x7e\x80-\xff]/g,'?');
+// ancho aproximado de Helvetica (en "em")
+function emW(s){let w=0;for(const ch of String(s)){const c=ch.charCodeAt(0);w+=ch===' '?.278:c>=48&&c<=57?.556:/[A-ZÁÉÍÓÚÑÜ]/.test(ch)?.667:/[ilj.,;:'|!]/.test(ch)?.25:/[mwMW]/.test(ch)?.85:.52}return w}
+function pdfPage(w,h){const ops=[];let st=null,path=[];const P={w,h,ops};
+ const flush=()=>{if(path.length){ops.push(path.join('\n')+'\nS');path=[]}};
+ const style=(lw=.25,dash=null,gray=0)=>{const k=lw+'|'+(dash||'')+'|'+gray;if(k===st)return;flush();st=k;ops.push(`${f(lw)} w [${(dash||[]).map(f).join(' ')}] 0 d ${gray.toFixed(3)} G 1 J 1 j`)};
+ P.line=(x1,y1,x2,y2,o={})=>{style(o.lw,o.dash,o.gray||0);path.push(`${f(x1)} ${f(y1)} m ${f(x2)} ${f(y2)} l`)};
+ P.poly=(L,closed,o={})=>{if(L.length<2)return;style(o.lw,o.dash,o.gray||0);path.push(L.map((q,i)=>`${f(q[0])} ${f(q[1])} ${i?'l':'m'}`).join(' ')+(closed?' h':''))};
+ P.fill=(L,H=[],gray=.85)=>{flush();st=null;const sh=X=>X.map((q,i)=>`${f(q[0])} ${f(q[1])} ${i?'l':'m'}`).join(' ')+' h';ops.push(`${gray.toFixed(3)} g ${[L,...H].map(sh).join(' ')} f* 0 g`)};
+ P.text=(s,x,y,size,o={})=>{flush();st=null;const lines=String(s).split('\n'),lh=size*1.25,r=o.r||0,c=Math.cos(r),sn=Math.sin(r),ha=o.ha??0,va=o.va??0,n=lines.length;
+  // va: 0 = la primera línea apoyada en y; 1 = centrado; 2 = colgando de y (como el visor)
+  const top=va===2?-size:va===1?((n-1)*lh+size)/2-size:(n-1)*lh;
+  lines.forEach((t,i)=>{const wd=emW(t)*size,dx=-wd*(ha===1?.5:ha===2?1:0),dy=top-i*lh,X=x+dx*c-dy*sn,Y=y+dx*sn+dy*c;
+   ops.push(`BT /F1 ${f(size)} Tf ${c.toFixed(5)} ${sn.toFixed(5)} ${(-sn).toFixed(5)} ${c.toFixed(5)} ${f(X)} ${f(Y)} Tm (${enc(t)}) Tj ET`)})};
+ P.clip=(x,y,w2,h2)=>{flush();st=null;ops.push(`q ${f(x)} ${f(y)} ${f(w2)} ${f(h2)} re W n`)};P.unclip=()=>{flush();st=null;ops.push('Q')};
+ P.end=()=>{flush();return P};return P}
+function pdfDoc(pages,meta={}){const objs=[];const add=s=>{objs.push(s);return objs.length};
+ const cat=add(''),pgs=add(''),font=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),kids=[];
+ for(const p of pages){p.end&&p.end();const body=p.ops.join('\n'),cs=add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${f(p.w)} ${f(p.h)}] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${cs} 0 R >>`))}
+ objs[cat-1]=`<< /Type /Catalog /Pages ${pgs} 0 R >>`;objs[pgs-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+ const info=add(`<< /Producer (${enc(meta.producer||'WebCAD de Futur@')}) /Title (${enc(meta.title||'Plano')}) >>`);
+ let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+ const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+ out+=`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${x}\n%%EOF\n`;return out}
+// formatos de papel (mm, apaisado)
+const PAPER={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]};
+Object.assign(C,{pdfPage,pdfDoc,PAPER,emW});
+})(typeof window!=='undefined'?window:globalThis);
 </script>
 
 <script type="module">
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v48';const ERRS=[];let errSeen=new Set();
+const VER='v49';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1317,7 +1353,7 @@ function meshData(blob){if(MESHC.has(blob))return MESHC.get(blob);const t=doc.bl
 function dxfData(blob){if(DXFC.has(blob))return DXFC.get(blob);const t=doc.blobs[blob];if(t==null)throw new Error('Archivo grande: no se guarda en el navegador. Volvé a abrirlo con Abrir.');const g=C.buildGeom(t);DXFC.set(blob,g);return g}
 
 /* ===== Dibujo de planta: anotaciones (líneas, textos, rellenos) con capas ===== */
-function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c})};
+function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c,w:st&&st.w})};
  A.poly=(P,cl,st)=>{for(let i=0;i<P.length-(cl?0:1);i++){const a=P[i],b=P[(i+1)%P.length];A.line(a[0],a[1],b[0],b[1],st)}};
  A.circle=(x,y,r,st,N=36)=>{for(let k=0;k<N;k++){const t1=2*Math.PI*k/N,t2=2*Math.PI*(k+1)/N;A.line(x+r*Math.cos(t1),y+r*Math.sin(t1),x+r*Math.cos(t2),y+r*Math.sin(t2),st)}};
  A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c,H)=>{A.F.push({P,c,H:H||[]})};return A}
@@ -1337,6 +1373,9 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const SHEET_SC=[1,2,5,10,20,25,50,75,100,125,200,250,500,1000,2000,5000];
+function sheetGeom(p){let [W,H]=C.PAPER[p.formato]||C.PAPER.A3;if(p.orient==='v')[W,H]=[H,W];const n=p.escala===''||p.escala==null?50:+p.escala;if(!(n>0))throw new Error('Escala inválida');return {W,H,n,x0:+p.px||0,y0:+p.py||0}}
+const hoyTxt=()=>{const d=new Date();return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`};
 const VIEW_OPTS=[['frente','Frente'],['planta','Planta'],['derecha','Lateral derecha'],['izquierda','Lateral izquierda'],['posterior','Posterior'],['inferior','Inferior'],['iso','Isométrica']],VIEW_NAME=Object.fromEntries(VIEW_OPTS);
 const RT_TMP=(get,id)=>{try{return get(id)}catch{return null}};
 const HATCH_PAT=[['diag','Rayado a 45° (ANSI31)'],['cruz','Cuadriculado (ANSI37)'],['horiz','Horizontal'],['vert','Vertical'],['solido','Relleno sólido']];
@@ -1412,6 +1451,13 @@ const TYPES={
     // flecha en q apuntando hacia d (afuera del centro)
     const ar=(q,d)=>{const n=[-d[1],d[0]];for(const sg of [1,-1])A.line(q[0],q[1],q[0]-d[0]*h*.8+n[0]*h*.3*sg,q[1]-d[1]*h*.8+n[1]*h*.3*sg)};ar(e,u);if(p.diam)ar(s,[-u[0],-u[1]]);
     A.text(p.txt||(p.diam?'Ø ':'R ')+fmt(p.diam?2*r:r,0),out[0]+u[0]*h*.6,out[1]+u[1]*h*.6,h,{ha:u[0]<-.2?2:u[0]>.2?0:1});return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,P.z||0),r}}},
+ Sheet:{l:'Lámina',cat:'sp',b:'La',kind:'draft',P:[{k:'formato',l:'Formato',t:'sel',o:[['A4','A4'],['A3','A3'],['A2','A2'],['A1','A1'],['A0','A0']],d:'A3'},{k:'orient',l:'Orientación',t:'sel',o:[['h','Apaisada'],['v','Vertical']],d:'h'},{k:'escala',l:'Escala 1:',t:'sel',o:SHEET_SC.map(n=>[String(n),'1:'+n]),d:'50'},{k:'px',l:'Esquina X',t:'num',d:0},{k:'py',l:'Esquina Y',t:'num',d:0},
+   {k:'titulo',l:'Plano',t:'text',d:'Planta general'},{k:'proyecto',l:'Proyecto',t:'text',d:''},{k:'numero',l:'Número',t:'text',d:'01'},{k:'autor',l:'Dibujó',t:'text',d:''},{k:'fecha',l:'Fecha (vacío = hoy)',t:'text',d:''},{k:'empresa',l:'Empresa',t:'text',d:'Futur@'},{k:'layer',l:'Capa',t:'layer',d:'LAMINAS'}],
+   build:p=>{const S=sheetGeom(p),{W,H,n,x0,y0}=S,A=annNew(3*n),Pq=(x,y)=>[x0+x*n,y0+y*n],L=(x1,y1,x2,y2,w)=>{const a=Pq(x1,y1),b=Pq(x2,y2);A.line(a[0],a[1],b[0],b[1],{w})},R=(x,y,w2,h2,w)=>{L(x,y,x+w2,y,w);L(x+w2,y,x+w2,y+h2,w);L(x+w2,y+h2,x,y+h2,w);L(x,y+h2,x,y,w)},T=(s,x,y,hh,o)=>{const a=Pq(x,y);A.text(String(s),a[0],a[1],hh*n,Object.assign({ha:0,va:0},o||{}))};
+    R(0,0,W,H,.1);R(10,10,W-20,H-20,.5);const bx=W-10-180,by=10;R(bx,by,180,40,.5);L(bx,by+28,bx+180,by+28,.25);L(bx,by+14,bx+180,by+14,.25);L(bx+110,by,bx+110,by+28,.25);L(bx+145,by,bx+145,by+14,.25);
+    T(p.empresa||'',bx+3,by+31,6,{va:0});T('WebCAD',bx+177,by+31,2.5,{ha:2});T('Proyecto',bx+3,by+24.5,2);T(p.proyecto||'—',bx+3,by+17,3.5);T('Plano',bx+113,by+24.5,2);T(p.titulo||'',bx+113,by+17,3.5);
+    T('Escala',bx+3,by+10.5,2);T('1:'+n,bx+3,by+3,4);T('Dibujó',bx+40,by+10.5,2);T(p.autor||'—',bx+40,by+3,3);T('Fecha',bx+113,by+10.5,2);T(p.fecha||hoyTxt(),bx+113,by+3,3);T('Nº',bx+148,by+10.5,2);T(p.numero||'',bx+148,by+3,4);
+    return {ann:A,M:new THREE.Matrix4(),sheet:S}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
@@ -1833,6 +1879,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'lamina':return sheetMake();
+ case 'pdfesc':return pdfCmd();
  case 'vistas3':return viewsMake();
  case 'corte2d':return sectionMake();
  case 'dimang':return DA&&DA.kind==='ang'?daStop():daStart('ang');
@@ -2921,7 +2969,7 @@ const ICON={};for(const [,bs] of TB)for(const [k,l,ic] of bs)ICON[k]=ic;
 const IC2={gizmo:'<path d="M12 12V4M12 4l-2 2M12 4l2 2M12 12l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="2"/>',about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',elite:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 8h4M10 11h4M10 14h2"/>',pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
 const MENU=[
  {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Ayuda',[['about','Acerca de WebCAD','Versión, Futur@ y licencias del software libre']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['elite','Plano liviano para el celular','DWG o DXF pesado → .wcplano que el celular abre en segundos'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
- {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Vistas del 3D',[['vistas3','Vistas','Frente, planta y lateral de la pieza, al costado'],['corte2d','Corte','Vista de frente cortada por el medio, rayada']]],['Sombreado y bloques',[['hatch2d','Sombrear','Tocá adentro de una línea cerrada'],['blockmake','Crear bloque','Lo seleccionado pasa a ser un bloque'],['blockins','Insertar bloque','Más copias del bloque seleccionado'],['blockedit','Editar bloque','Cambia el contenido y actualiza todas las copias']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['dimang','Cota angular','Vértice y un punto de cada lado'],['dimrad','Cota de radio','Tocá un arco o círculo'],['dimdia','Cota de diámetro','Tocá un círculo'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
+ {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Láminas',[['lamina','Lámina','Hoja A3 con marco y rótulo, a escala'],['pdfesc','PDF a escala','Exporta la lámina para imprimir al 100 %']]],['Vistas del 3D',[['vistas3','Vistas','Frente, planta y lateral de la pieza, al costado'],['corte2d','Corte','Vista de frente cortada por el medio, rayada']]],['Sombreado y bloques',[['hatch2d','Sombrear','Tocá adentro de una línea cerrada'],['blockmake','Crear bloque','Lo seleccionado pasa a ser un bloque'],['blockins','Insertar bloque','Más copias del bloque seleccionado'],['blockedit','Editar bloque','Cambia el contenido y actualiza todas las copias']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['dimang','Cota angular','Vértice y un punto de cada lado'],['dimrad','Cota de radio','Tocá un arco o círculo'],['dimdia','Cota de diámetro','Tocá un círculo'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
  {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Editar con el mouse',[['gizmo','Manipulador 3D','Flechas para mover en X, Y, Z y anillos para girar','W'],['pushpull','Empujar / Tirar','Arrastrá una cara: alto, largo, ancho o radio · o levantá un contorno','Q'],['xscale','Escalar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['skface','Sketch sobre cara','Tocá una cara de una pieza y dibujá apoyado en ella'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Terminaciones',[['fillet3d','Redondear aristas','Tocá las aristas y escribí el radio'],['chamfer3d','Achaflanar aristas','Tocá las aristas y escribí la distancia'],['shell3d','Vaciar','Cáscara con paredes de un espesor, con una cara abierta'],['sweep3d','Barrido','Un perfil (Sketch) recorre una línea']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
  {k:'herr',l:'Herramientas',ic:'tool',g:[['Consultar',[['search','Buscar','Textos, bloques y capas','Ctrl+F'],['measure','Medir','Distancia entre dos puntos','M'],['mclear','Borrar medidas','Quita las medidas del visor']]],['Datos',[['lib','Biblioteca','Bloques y piezas reutilizables'],['params','Parámetros','Valores para usar en expresiones'],['bom','Lista de materiales','Cantidades, volumen y masa'],['cnc','CNC','G-code de contorneado']]]]},
@@ -4123,6 +4171,40 @@ function dimH(){const d=doc.objects.filter(o=>o.type==='Dim').pop();return d?+d.
 canvas.addEventListener('pointerdown',e=>{if(!DA||e.button!==0)return;e.preventDefault();e.stopPropagation();daClick(e)},true);
 window.addEventListener('keydown',e=>{if(e.key!=='Escape'||!DA)return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;e.preventDefault();daStop();say('Listo')},true);
 Object.assign(App,{_vc:{lineas:id=>RT[id]&&RT[id].ann?RT[id].ann.L.map(l=>({p:[l.p[0],l.p[1],l.p[3],l.p[4]],lt:l.lt||null,c:l.c||null})):[],grados:id=>RT[id]&&RT[id].deg!=null?+RT[id].deg.toFixed(6):null,textos:id=>RT[id]&&RT[id].ann?RT[id].ann.T.map(t=>t.s):[]},_vistas:{crear:viewsMake,corte:sectionMake},_cota:{abrir:daStart,cerrar:daStop,estado:()=>DA&&{kind:DA.kind,n:DA.pts.length}}});
+/* ======= Láminas y PDF a escala =======
+   Lámina: hoja A4…A0 con marco y rótulo (empresa, proyecto, plano, escala, dibujó, fecha, número) dibujada en el
+   espacio del modelo a su escala; lo que queda adentro del marco es lo que se imprime.
+   PDF a escala: vectorial, con la medida real del papel (una línea de 5 m a 1:50 mide 100 mm en el PDF),
+   tipos de línea (trazos, eje), grosores (marco 0,5; piezas 0,35; dibujo 0,25; cotas 0,18; rayados 0,13) y textos. */
+function contentBox(skip){let b=null;const grow=(x,y)=>{if(!isFinite(x)||!isFinite(y))return;if(!b)b=[x,y,x,y];else{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}};
+ for(const o of doc.objects){if(!o.vis||o.type==='Sheet'||(skip&&skip.has(o.id)))continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const r=RT[o.id];if(!r||r.error)continue;
+  if(r.polys&&r.polys.length){const q=C.bbox(r.polys);grow(q[0],q[1]);grow(q[3],q[4]);continue}if(r.ann){const L=objSegs(r).L;for(let i=0;i<L.length;i+=2)grow(L[i],L[i+1])}}
+ return b}
+// escala normal más chica que hace entrar el dibujo en la hoja (arriba del rótulo)
+function sheetFit(b,formato='A3',orient='h'){let [W,H]=C.PAPER[formato];if(orient==='v')[W,H]=[H,W];const aw=W-30,ah=H-20-50,bw=Math.max(b[2]-b[0],1),bh=Math.max(b[3]-b[1],1);
+ const n=SHEET_SC.find(k=>bw/k<=aw&&bh/k<=ah)||SHEET_SC[SHEET_SC.length-1],cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,ya=(10+40+H-10)/2;return {n,px:cx-W/2*n,py:cy-ya*n,W,H}}
+function sheetMake(){const b=contentBox();if(!b)return say('No hay nada visible para poner en la lámina');const F=sheetFit(b),n0=doc.objects.filter(o=>o.type==='Sheet').length+1;let o;
+ mut(()=>{o=add('Sheet',{formato:'A3',orient:'h',escala:String(F.n),px:+fmtN(F.px),py:+fmtN(F.py),numero:String(n0).padStart(2,'0'),titulo:'Plano '+n0},'Lámina '+n0);sel=[o.id]});
+ say(`Lámina A3 a escala 1:${F.n} alrededor del dibujo · formato, escala y rótulo en Propiedades · «PDF a escala» la exporta`);return o.id}
+const LW={marco:.5,pieza:.35,dibujo:.25,cota:.18,rayado:.13},DASH={trazos:[3,1.5],eje:[8,1.5,1.5,1.5]};
+function sheetPdf(id){const o=byId(id),r=RT[id];if(!o||!r||!r.sheet)throw new Error('Elegí una lámina');const S=r.sheet,P=C.pdfPage(S.W,S.H),tp=(x,y)=>[(x-S.x0)/S.n,(y-S.y0)/S.n];
+ const inPage=(a,b)=>!((a[0]<0&&b[0]<0)||(a[1]<0&&b[1]<0)||(a[0]>S.W&&b[0]>S.W)||(a[1]>S.H&&b[1]>S.H));let nL=0,nT=0;
+ P.clip(10,10,S.W-20,S.H-20);
+ for(const x of doc.objects){if(!x.vis||x.type==='Sheet')continue;const LO=LAY(x.p.layer);if(LO&&LO.vis===false)continue;const q=RT[x.id];if(!q||q.error)continue;
+  if(q.polys&&q.polys.length&&kindOf(x)==='solid'){if(q.polys.length>20000)continue;for(const s of C.viewEdges(q.polys,'planta',{hidden:false}).vis){const a=tp(s[0],s[1]),b=tp(s[2],s[3]);if(inPage(a,b)){P.line(a[0],a[1],b[0],b[1],{lw:LW.pieza});nL++}}continue}
+  if(!q.ann)continue;const e=(q.annM||q.M||new THREE.Matrix4()).elements,T=(u,v)=>tp(e[0]*u+e[4]*v+e[12],e[1]*u+e[5]*v+e[13]),sc=Math.hypot(e[0],e[1])||1,rot=Math.atan2(e[1],e[0]);
+  const base=x.type==='Hatch'?LW.rayado:/^Dim/.test(x.type)?LW.cota:LW.dibujo,lt0=(LO&&LO.lt)||'cont';
+  for(const f of q.ann.F){const L=f.P.map(p=>T(p[0],p[1]));P.fill(L,(f.H||[]).map(h=>h.map(p=>T(p[0],p[1]))),x.type==='Hatch'?.7:.88)}
+  for(const l of q.ann.L){const a=T(l.p[0],l.p[1]),b=T(l.p[3],l.p[4]);if(!inPage(a,b))continue;const lt=l.lt||lt0;P.line(a[0],a[1],b[0],b[1],{lw:l.w||(l.c&&x.type==='View'?LW.rayado:base),dash:DASH[lt]||null});nL++}
+  for(const t of q.ann.T){const a=T(t.x,t.y);if(a[0]<-50||a[1]<-50||a[0]>S.W+50||a[1]>S.H+50)continue;P.text(t.s,a[0],a[1],t.h*sc/S.n,{r:(t.r||0)+rot,ha:t.ha??1,va:t.va??1});nT++}}
+ P.unclip();
+ for(const l of r.ann.L){const a=tp(l.p[0],l.p[1]),b=tp(l.p[3],l.p[4]);P.line(a[0],a[1],b[0],b[1],{lw:l.w||LW.dibujo})}
+ for(const t of r.ann.T){const a=tp(t.x,t.y);P.text(t.s,a[0],a[1],t.h/S.n,{ha:t.ha??0,va:t.va??0})}
+ return {pdf:C.pdfDoc([P],{title:(o.p.titulo||o.label)+' · 1:'+S.n}),lineas:nL,textos:nT,W:S.W,H:S.H,n:S.n}}
+async function pdfCmd(){let s=sel.map(byId).find(o=>o&&o.type==='Sheet');if(!s){const all=doc.objects.filter(o=>o.type==='Sheet');if(all.length===1)s=all[0];else if(!all.length){const id=sheetMake();if(!id)return;s=byId(id)}else return say('Seleccioná la lámina que querés exportar')}
+ let R;try{R=sheetPdf(s.id)}catch(e){return say('No se pudo: '+e.message)}const bytes=new Uint8Array(R.pdf.length);for(let i=0;i<R.pdf.length;i++)bytes[i]=R.pdf.charCodeAt(i);
+ const name=String(s.p.titulo||s.label).replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g,'_')+' 1-'+R.n+'.pdf';await offer(name,new Blob([bytes],{type:'application/pdf'}),'PDF');say(`PDF ${s.p.formato} a escala 1:${R.n}: ${R.lineas} líneas y ${R.textos} textos · imprimilo al 100 % (sin «ajustar a la página»)`)}
+Object.assign(App,{_lamina:{crear:sheetMake,pdf:id=>sheetPdf(id),ajuste:(b,f,o)=>sheetFit(b,f,o)}});
 /* ======= arranque ======= */
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();

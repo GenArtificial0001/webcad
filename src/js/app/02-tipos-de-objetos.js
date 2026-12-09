@@ -1,5 +1,5 @@
 /* ===== Dibujo de planta: anotaciones (líneas, textos, rellenos) con capas ===== */
-function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c})};
+function annNew(ds){const A={L:[],T:[],F:[],ds:ds||200};A.line=(x1,y1,x2,y2,st)=>{A.L.push({p:[x1,y1,0,x2,y2,0],lt:st&&st.lt,c:st&&st.c,w:st&&st.w})};
  A.poly=(P,cl,st)=>{for(let i=0;i<P.length-(cl?0:1);i++){const a=P[i],b=P[(i+1)%P.length];A.line(a[0],a[1],b[0],b[1],st)}};
  A.circle=(x,y,r,st,N=36)=>{for(let k=0;k<N;k++){const t1=2*Math.PI*k/N,t2=2*Math.PI*(k+1)/N;A.line(x+r*Math.cos(t1),y+r*Math.sin(t1),x+r*Math.cos(t2),y+r*Math.sin(t2),st)}};
  A.text=(s,x,y,h,o)=>{o=o||{};if(s)A.T.push({s,x,y,z:o.z||0,h,r:o.r||0,ha:o.ha??1,va:o.va??1,c:o.c})};A.fill=(P,c,H)=>{A.F.push({P,c,H:H||[]})};return A}
@@ -19,6 +19,9 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const SHEET_SC=[1,2,5,10,20,25,50,75,100,125,200,250,500,1000,2000,5000];
+function sheetGeom(p){let [W,H]=C.PAPER[p.formato]||C.PAPER.A3;if(p.orient==='v')[W,H]=[H,W];const n=p.escala===''||p.escala==null?50:+p.escala;if(!(n>0))throw new Error('Escala inválida');return {W,H,n,x0:+p.px||0,y0:+p.py||0}}
+const hoyTxt=()=>{const d=new Date();return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`};
 const VIEW_OPTS=[['frente','Frente'],['planta','Planta'],['derecha','Lateral derecha'],['izquierda','Lateral izquierda'],['posterior','Posterior'],['inferior','Inferior'],['iso','Isométrica']],VIEW_NAME=Object.fromEntries(VIEW_OPTS);
 const RT_TMP=(get,id)=>{try{return get(id)}catch{return null}};
 const HATCH_PAT=[['diag','Rayado a 45° (ANSI31)'],['cruz','Cuadriculado (ANSI37)'],['horiz','Horizontal'],['vert','Vertical'],['solido','Relleno sólido']];
@@ -94,6 +97,13 @@ const TYPES={
     // flecha en q apuntando hacia d (afuera del centro)
     const ar=(q,d)=>{const n=[-d[1],d[0]];for(const sg of [1,-1])A.line(q[0],q[1],q[0]-d[0]*h*.8+n[0]*h*.3*sg,q[1]-d[1]*h*.8+n[1]*h*.3*sg)};ar(e,u);if(p.diam)ar(s,[-u[0],-u[1]]);
     A.text(p.txt||(p.diam?'Ø ':'R ')+fmt(p.diam?2*r:r,0),out[0]+u[0]*h*.6,out[1]+u[1]*h*.6,h,{ha:u[0]<-.2?2:u[0]>.2?0:1});return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,P.z||0),r}}},
+ Sheet:{l:'Lámina',cat:'sp',b:'La',kind:'draft',P:[{k:'formato',l:'Formato',t:'sel',o:[['A4','A4'],['A3','A3'],['A2','A2'],['A1','A1'],['A0','A0']],d:'A3'},{k:'orient',l:'Orientación',t:'sel',o:[['h','Apaisada'],['v','Vertical']],d:'h'},{k:'escala',l:'Escala 1:',t:'sel',o:SHEET_SC.map(n=>[String(n),'1:'+n]),d:'50'},{k:'px',l:'Esquina X',t:'num',d:0},{k:'py',l:'Esquina Y',t:'num',d:0},
+   {k:'titulo',l:'Plano',t:'text',d:'Planta general'},{k:'proyecto',l:'Proyecto',t:'text',d:''},{k:'numero',l:'Número',t:'text',d:'01'},{k:'autor',l:'Dibujó',t:'text',d:''},{k:'fecha',l:'Fecha (vacío = hoy)',t:'text',d:''},{k:'empresa',l:'Empresa',t:'text',d:'Futur@'},{k:'layer',l:'Capa',t:'layer',d:'LAMINAS'}],
+   build:p=>{const S=sheetGeom(p),{W,H,n,x0,y0}=S,A=annNew(3*n),Pq=(x,y)=>[x0+x*n,y0+y*n],L=(x1,y1,x2,y2,w)=>{const a=Pq(x1,y1),b=Pq(x2,y2);A.line(a[0],a[1],b[0],b[1],{w})},R=(x,y,w2,h2,w)=>{L(x,y,x+w2,y,w);L(x+w2,y,x+w2,y+h2,w);L(x+w2,y+h2,x,y+h2,w);L(x,y+h2,x,y,w)},T=(s,x,y,hh,o)=>{const a=Pq(x,y);A.text(String(s),a[0],a[1],hh*n,Object.assign({ha:0,va:0},o||{}))};
+    R(0,0,W,H,.1);R(10,10,W-20,H-20,.5);const bx=W-10-180,by=10;R(bx,by,180,40,.5);L(bx,by+28,bx+180,by+28,.25);L(bx,by+14,bx+180,by+14,.25);L(bx+110,by,bx+110,by+28,.25);L(bx+145,by,bx+145,by+14,.25);
+    T(p.empresa||'',bx+3,by+31,6,{va:0});T('WebCAD',bx+177,by+31,2.5,{ha:2});T('Proyecto',bx+3,by+24.5,2);T(p.proyecto||'—',bx+3,by+17,3.5);T('Plano',bx+113,by+24.5,2);T(p.titulo||'',bx+113,by+17,3.5);
+    T('Escala',bx+3,by+10.5,2);T('1:'+n,bx+3,by+3,4);T('Dibujó',bx+40,by+10.5,2);T(p.autor||'—',bx+40,by+3,3);T('Fecha',bx+113,by+10.5,2);T(p.fecha||hoyTxt(),bx+113,by+3,3);T('Nº',bx+148,by+10.5,2);T(p.numero||'',bx+148,by+3,4);
+    return {ann:A,M:new THREE.Matrix4(),sheet:S}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],

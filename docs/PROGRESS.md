@@ -250,3 +250,16 @@ Pruebas: núcleo (8 casos nuevos: frente y planta de una caja, pieza detrás de 
 Limitaciones: la visibilidad es por muestras (una arista muy corta parcialmente tapada puede verse entera); las vistas se rehacen en cada recálculo (en modelos grandes conviene pocas vistas); el rayado del corte es uno solo para todas las piezas.
 
 Siguiente: punto 5, segunda parte (láminas con rótulo y escala, PDF a escala).
+
+## Entrega v49 — 2026-12-09 / Claude (Opus 5.5)
+Punto 5 del plan, segunda parte: con esto el punto 5 queda completo.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DOC-005 | Implementado; verificado en Chrome real y con qpdf/pdftoppm | `core/09-pdf.js` (nuevo, sin bibliotecas). Tipo `Sheet` (marco, margen de 10 mm, rótulo de 180 × 40 mm; las líneas de anotación pueden llevar grosor `w`). `35-laminas-pdf.js` (nuevo): `contentBox`, `sheetFit`, `sheetMake`, `sheetPdf`, `pdfCmd`; `35-inicio.js` pasa a `36-inicio.js`. |
+
+Pruebas: núcleo (6 casos de PDF: página A3, tabla xref, línea de 100 mm = 283,46 pt, latin1 con Ñ, raya/™/€ en WinAnsi, relleno con hueco), smoke «láminas y PDF a escala» (escalas elegidas para A3, A4 y vertical; escala inválida), `tests/navegador-laminas-pdf.test.mjs` en Chrome real (9 de 9). Al desarrollar, el PDF de la prueba pasó `qpdf --check` y se rasterizó con `pdftoppm` (captura en el informe de la entrega); el CI no tiene esas herramientas y verifica la estructura del archivo.
+
+Limitaciones: una sola página por lámina; Helvetica estándar (sin fuentes incrustadas; caracteres fuera de WinAnsi salen como «?»); los rellenos se imprimen en gris; los planos DXF importados muy grandes hacen el PDF pesado; dentro del entorno de artefactos el PDF se descarga dentro de un .zip (como los demás formatos).
+
+Siguiente: punto 6 (corte de sección en vivo).
