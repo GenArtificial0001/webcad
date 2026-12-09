@@ -322,6 +322,14 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A._sel([r.inserto]);A._bloque.insertar();const c2=A._bloque.poner(95000,0);eq([A.get(c2).p.bloque,A.get(c2).p.px],[r.bloque,95000],'Insertar pone otra copia');A._bloque.cerrar();
   A._sel([c2]);A._bloque.editar();eq(A._bloque.editando(),r.bloque,'Editar bloque');eq(A.get(out).vis,true,'muestra el contenido');A._bloque.editar();eq([A._bloque.editando(),A.get(out).vis],[null,false],'terminar lo vuelve a ocultar');
   A.undo();A.undo();A.undo();A.undo();eq(A.get(r.bloque)==null&&A.get(out).vis===true,true,'deshacer: crear bloque en un paso');eq(A.list().length,n0,'quedan los objetos de antes');frames(2)});
+ await run('vistas, cortes y cotas angulares y de radio',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))},err=id=>(A.list().find(l=>l.startsWith(id+' '))||'').includes('ERROR');
+  // las aristas visibles y ocultas se verifican en el núcleo y en Chrome real (tests/navegador-vistas-cotas.test.mjs)
+  const da=A.add('DimAng',{cx:0,cy:0,x1:1000,y1:0,x2:0,y2:1000});eq([A.get(da).type,err(da)],['DimAng',false],'cota angular');
+  const bad=A.add('DimAng',{cx:0,cy:0,x1:0,y1:0,x2:0,y2:1000});eq(err(bad),true,'cota angular con un punto en el vértice da error claro');
+  const ci=A.add('Linea',{pts:'10,0; -10,0',closed:true,arc:'1; 1'}),dr=A.add('DimRad',{lin:ci,k:0,diam:true});eq([A.get(dr).type,err(dr)],['DimRad',false],'cota de diámetro de un círculo');
+  const ln=A.add('Linea',{pts:'0,0; 100,0'}),dr2=A.add('DimRad',{lin:ln,k:0});eq(err(dr2),true,'cota de radio en un tramo recto da error');
+  for(const [c,k] of [['dimang','ang'],['dimrad','rad'],['dimdia','dia']]){A.accion(c);eq(A._cota.estado().kind,k,'modo '+c);A.accion(c);eq(A._cota.estado(),null,'cierra '+c)}
+  const v=A.add('View',{vista:'planta',px:0,py:0});eq(A.get(v).type,'View','tipo Vista');A.undo();eq(A.get(v)==null,true,'deshacer la vista');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

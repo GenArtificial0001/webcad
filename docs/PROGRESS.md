@@ -237,3 +237,16 @@ Pruebas: núcleo (5 casos nuevos de sombreado), smoke «sombreado y bloques» en
 Limitaciones: el sombreado toma líneas de WebCAD (no contornos de un plano DXF importado); no hay «descomponer» un bloque; los bloques no se exportan como BLOCK/INSERT en DXF (salen como líneas).
 
 Siguiente: punto 5 (láminas con rótulo y escala, PDF a escala, vistas y cortes desde el 3D, cotas angulares y radiales).
+
+## Entrega v48 — 2026-12-09 / Claude (Opus 5.5)
+Punto 5 del plan, primera parte: vistas y cortes desde el 3D, cotas angulares y de radio/diámetro. Láminas con rótulo y PDF a escala quedan para v49.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DOC-004 | Implementado; verificado en Chrome real | `core/08-vistas.js` (nuevo): `viewEdges` usa las aristas de `snapCands` (con la normal de cada cara), se queda con las de más de 30° o silueta, y decide visible/oculta por muestras contra las caras de frente (grilla en el plano de la vista; los puntos sobre el borde de una cara cuentan como cubiertos). `section` resta un semiespacio orientado con `faceFrame`. Tipos `View`, `DimAng`, `DimRad`. `34-vistas-cotas.js` (nuevo); `34-inicio.js` pasa a `35-inicio.js`. |
+
+Pruebas: núcleo (8 casos nuevos: frente y planta de una caja, pieza detrás de otra, cilindro de frente y en planta, corte por el medio y su cara, isométrica 9/3), smoke «vistas, cortes y cotas…» en las tres configuraciones, `tests/navegador-vistas-cotas.test.mjs` en Chrome real (9 de 9: tres vistas sin errores, medidas y ubicación del frente, paredes interiores en trazos, la vista se rehace al cambiar el espesor, el corte raya solo paredes y fondo, cota angular de 45° con tres clics enganchados, cota de diámetro tocando el círculo).
+
+Limitaciones: la visibilidad es por muestras (una arista muy corta parcialmente tapada puede verse entera); las vistas se rehacen en cada recálculo (en modelos grandes conviene pocas vistas); el rayado del corte es uno solo para todas las piezas.
+
+Siguiente: punto 5, segunda parte (láminas con rótulo y escala, PDF a escala).

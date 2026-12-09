@@ -258,5 +258,19 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  }
  const pg=C.polygonPts([0,0],[10,0],6);t('hexágono regular',pg.length===6&&pg.every(q=>nr(Math.hypot(...q),10))&&np(pg[1],[5,Math.sqrt(75)]));
 }
+{ // vistas y cortes desde el 3D
+ const len=S=>S.reduce((a,s)=>a+Math.hypot(s[2]-s[0],s[3]-s[1]),0),B=C.box(100,60,40);
+ const F=C.viewEdges(B,'frente');t('frente de una caja: el rectángulo de 100 × 40 visible, las aristas de atrás quedan detrás',Math.abs(len(F.vis)-280)<1e-6&&Math.abs(len(F.hid)-280)<1e-6,len(F.vis)+' / '+len(F.hid));
+ const Pl=C.viewEdges(B,'planta');t('planta: 100 × 60',Math.abs(len(Pl.vis)-320)<1e-6,len(Pl.vis));
+ // un bloque chico detrás de uno grande: en el frente, sus aristas quedan ocultas
+ const two=C.union(C.box(100,20,100),C.xform(C.box(40,40,40),[1,0,0,0,0,1,0,0,0,0,1,0,30,40,0,1])),F2=C.viewEdges(two,'frente');
+ t('lo que está detrás de otra pieza sale como oculto',F2.vis.every(s=>!(Math.abs(s[1]-40)<1e-6&&Math.abs(s[3]-40)<1e-6&&Math.min(s[0],s[2])>=30-1e-6&&Math.max(s[0],s[2])<=70+1e-6))&&F2.hid.some(s=>Math.abs(s[1]-40)<1e-6&&Math.abs(s[3]-40)<1e-6),F2.hid.length);
+ const cy=C.cone(20,20,50,48),Fc=C.viewEdges(cy,'frente'),vert=Fc.vis.filter(s=>Math.abs(s[0]-s[2])<1e-6);t('cilindro de frente: dos líneas de contorno, no cada faceta',vert.length===2&&vert.every(s=>Math.abs(Math.abs(s[0])-20)<.2),vert.map(s=>s[0].toFixed(2)).join());
+ const Tc=C.viewEdges(cy,'planta');t('cilindro en planta: el círculo (sin las aristas de las facetas)',Tc.vis.length===48&&Math.abs(len(Tc.vis)-2*48*20*Math.sin(Math.PI/48))<1e-6,Tc.vis.length);
+ const S=C.section(B,[50,30,20],[0,-1,0]);t('corte por el medio: queda la mitad de atrás',Math.abs(C.volume(S.polys)-120000)<1e-6,C.volume(S.polys));
+ const ca=S.cut.reduce((a,p)=>{let s=0;const b=C.viewBasis('frente');const Q=p.v.map(q=>[q[0]*b.u[0]+q[1]*b.u[1]+q[2]*b.u[2],q[0]*b.v[0]+q[1]*b.v[1]+q[2]*b.v[2]]);for(let i=0;i<Q.length;i++){const a=Q[i],c=Q[(i+1)%Q.length];s+=a[0]*c[1]-c[0]*a[1]}return a+Math.abs(s)/2},0);
+ t('la cara del corte mide 100 × 40',Math.abs(ca-4000)<1e-6,ca);
+ const iso=C.viewEdges(B,'iso');t('isométrica: 9 aristas visibles y 3 ocultas',iso.vis.length===9&&iso.hid.length===3,iso.vis.length+'/'+iso.hid.length);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);

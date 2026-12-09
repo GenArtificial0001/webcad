@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v47</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v48</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -1191,13 +1191,53 @@ function hatchLines(loops,ang,sp,max=200000){if(!(sp>0))throw new Error('La sepa
 function loopArea(L){let a=0;for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
 Object.assign(C,{inLoop,hatchLines,loopArea,nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
 })(typeof window!=='undefined'?window:globalThis);
+/* ===== Vistas y cortes desde el 3D (como TechDraw de FreeCAD) =====
+   viewEdges: aristas de la pieza vistas desde una dirección, separadas en visibles y ocultas.
+   Una arista cuenta si separa caras con más de `ang` grados entre sí o si es contorno (silueta) en esa vista;
+   así un cilindro muestra sus tapas y sus dos líneas de contorno, no cada faceta.
+   La visibilidad se decide por muestras a lo largo de la arista contra las caras que miran al observador
+   (con una grilla en el plano de la vista para no probar todas las caras).
+   section: la pieza cortada por un plano (queda la parte de atrás) y las caras del corte, para rayarlas. */
+(function(G){
+const C=G.Core;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const R3=1/Math.sqrt(3),R2=1/Math.sqrt(2);
+const VIEWS={planta:{w:[0,0,1],u:[1,0,0]},inferior:{w:[0,0,-1],u:[1,0,0]},frente:{w:[0,-1,0],u:[1,0,0]},posterior:{w:[0,1,0],u:[-1,0,0]},derecha:{w:[1,0,0],u:[0,1,0]},izquierda:{w:[-1,0,0],u:[0,-1,0]},iso:{w:[R3,-R3,R3],u:[R2,R2,0]}};
+function viewBasis(k){const V=VIEWS[k]||VIEWS.frente,w=unit(V.w),u=unit(V.u);return {u,v:cross(w,u),w}}
+function viewEdges(polys,view,opt={}){const B=typeof view==='string'?viewBasis(view):view,{u,v,w}=B,ang=(opt.ang??30)*Math.PI/180,want=opt.hidden!==false;
+ const P=q=>[dot(q,u),dot(q,v),dot(q,w)],bb=C.bbox(polys),diag=Math.hypot(bb[3]-bb[0],bb[4]-bb[1],bb[5]-bb[2])||1,tol=diag*1e-6+1e-7;
+ // caras que miran al observador, proyectadas
+ const T=[];for(const p of polys){if(dot(unit(p.n),w)<=1e-9)continue;const Q=p.v.map(P);for(let i=1;i<Q.length-1;i++){const a=Q[0],b=Q[i],c=Q[i+1],den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-18)continue;T.push({a,b,c,den,x0:Math.min(a[0],b[0],c[0]),x1:Math.max(a[0],b[0],c[0]),y0:Math.min(a[1],b[1],c[1]),y1:Math.max(a[1],b[1],c[1])})}}
+ let ux0=Infinity,uy0=Infinity,ux1=-Infinity,uy1=-Infinity;for(const t of T){ux0=Math.min(ux0,t.x0);uy0=Math.min(uy0,t.y0);ux1=Math.max(ux1,t.x1);uy1=Math.max(uy1,t.y1)}
+ const N=Math.max(1,Math.min(256,Math.ceil(Math.sqrt(T.length)*1.5))),cw=Math.max((ux1-ux0)/N,1e-9),ch=Math.max((uy1-uy0)/N,1e-9),Gd=new Map();
+ const ci=(x,y)=>[Math.max(0,Math.min(N-1,Math.floor((x-ux0)/cw))),Math.max(0,Math.min(N-1,Math.floor((y-uy0)/ch)))];
+ T.forEach((t,i)=>{const [a0,b0]=ci(t.x0,t.y0),[a1,b1]=ci(t.x1,t.y1);for(let x=a0;x<=a1;x++)for(let y=b0;y<=b1;y++){const k=x*N+y;let l=Gd.get(k);if(!l)Gd.set(k,l=[]);l.push(i)}});
+ const hidden=q=>{if(!T.length)return false;const [x,y]=ci(q[0],q[1]),l=Gd.get(x*N+y);if(!l)return false;
+  for(const i of l){const t=T[i];if(q[0]<t.x0||q[0]>t.x1||q[1]<t.y0||q[1]>t.y1)continue;const {a,b,c,den}=t,l1=((b[1]-c[1])*(q[0]-c[0])+(c[0]-b[0])*(q[1]-c[1]))/den,l2=((c[1]-a[1])*(q[0]-c[0])+(a[0]-c[0])*(q[1]-c[1]))/den,l3=1-l1-l2;
+   if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const d=l1*a[2]+l2*b[2]+l3*c[2];if(d>q[2]+tol*10)return true}return false};
+ const K=C.snapCands(polys,Infinity),vis=[],hid=[];if(!K)return {vis,hid,basis:B};
+ for(const e of K.e){let keep=true,back=false;if(e.f.length>=2){const n1=unit(e.f[0].n),n2=unit(e.f[1].n),d1=dot(n1,w),d2=dot(n2,w),sil=(d1>1e-9)!==(d2>1e-9);keep=sil||Math.acos(Math.max(-1,Math.min(1,dot(n1,n2))))>ang;back=d1<=1e-9&&d2<=1e-9&&!sil}
+  if(!keep)continue;const A=P(e.a),Bq=P(e.b),L=Math.hypot(Bq[0]-A[0],Bq[1]-A[1]);if(L<diag*1e-7)continue;
+  if(back){if(want)hid.push([A[0],A[1],Bq[0],Bq[1]]);continue}
+  const n=Math.max(2,Math.min(64,Math.ceil(L/(diag/120))));let st=null,s0=0;
+  for(let i=0;i<n;i++){const t=(i+.5)/n,q=[A[0]+(Bq[0]-A[0])*t,A[1]+(Bq[1]-A[1])*t,A[2]+(Bq[2]-A[2])*t],h=hidden(q);
+   if(st===null){st=h;s0=0}else if(h!==st){const tt=i/n,o=st?hid:vis;if(!st||want)o.push([A[0]+(Bq[0]-A[0])*s0,A[1]+(Bq[1]-A[1])*s0,A[0]+(Bq[0]-A[0])*tt,A[1]+(Bq[1]-A[1])*tt]);st=h;s0=tt}}
+  const o=st?hid:vis;if(!st||want)o.push([A[0]+(Bq[0]-A[0])*s0,A[1]+(Bq[1]-A[1])*s0,Bq[0],Bq[1]])}
+ return {vis,hid,basis:B}}
+// corte: lo que queda detrás del plano (lado −n) y las caras del corte (polígonos 3D sobre el plano, mirando a +n)
+function section(polys,o,n){const nn=unit(n),bb=C.bbox(polys),L=(Math.hypot(bb[3]-bb[0],bb[4]-bb[1],bb[5]-bb[2])||1)*4,F=C.faceFrame(o,nn),R=C.rotZYX(F.rx,F.ry,F.rz);
+ const off=[-L,-L,0],t=[R[0][0]*off[0]+R[0][1]*off[1]+o[0],R[1][0]*off[0]+R[1][1]*off[1]+o[1],R[2][0]*off[0]+R[2][1]*off[1]+o[2]];
+ const M=[R[0][0],R[1][0],R[2][0],0,R[0][1],R[1][1],R[2][1],0,R[0][2],R[1][2],R[2][2],0,t[0],t[1],t[2],1],cutter=C.xform(C.box(2*L,2*L,L),M),rest=C.subtract(polys,cutter);
+ const tol=L*1e-7+1e-7,cut=rest.filter(p=>dot(unit(p.n),nn)>.9999&&Math.abs(dot(sub(p.v[0],o),nn))<tol*100);return {polys:rest,cut}}
+Object.assign(C,{VIEWS,viewBasis,viewEdges,section});
+})(typeof window!=='undefined'?window:globalThis);
 </script>
 
 <script type="module">
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v47';const ERRS=[];let errSeen=new Set();
+const VER='v48';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1297,6 +1337,8 @@ function dimAnn(A,x1,y1,x2,y2,off,txt,h,unit){const dx=x2-x1,dy=y2-y1,L=Math.hyp
 const DEF_LAYERS=[['0','#e6e9f2','cont'],['S-EJES','#ff6b6b','eje'],['S-COLUMNAS','#c9ced8','cont'],['A-MUROS','#e6e9f2','cont'],['A-ABERTURAS','#46d3ff','cont'],['E-EQUIPOS','#ffd23f','cont'],['C-CIRCULACION','#6be37a','trazos'],['Z-LOCALES','#b388ff','cont'],['COTAS','#9fd0ff','cont'],['TEXTOS','#ffffff','cont']];
 function layers(){if(!doc.layers||!doc.layers.length)doc.layers=DEF_LAYERS.map(([n,c,lt])=>({n,c,lt,vis:true}));if(!doc.layers.some(x=>x.n==='0'))doc.layers.unshift({n:'0',c:'#e6e9f2',lt:'cont',vis:true});return doc.layers}
 const LAY=n=>n?layers().find(x=>x.n===n):null;
+const VIEW_OPTS=[['frente','Frente'],['planta','Planta'],['derecha','Lateral derecha'],['izquierda','Lateral izquierda'],['posterior','Posterior'],['inferior','Inferior'],['iso','Isométrica']],VIEW_NAME=Object.fromEntries(VIEW_OPTS);
+const RT_TMP=(get,id)=>{try{return get(id)}catch{return null}};
 const HATCH_PAT=[['diag','Rayado a 45° (ANSI31)'],['cruz','Cuadriculado (ANSI37)'],['horiz','Horizontal'],['vert','Vertical'],['solido','Relleno sólido']];
 const SHELL_OPEN=[['','Ninguna (cerrado)'],['+z','Arriba (+Z)'],['-z','Abajo (−Z)'],['+x','+X'],['-x','−X'],['+y','+Y'],['-y','−Y']],SHELL_DIR={'+z':[0,0,1],'-z':[0,0,-1],'+x':[1,0,0],'-x':[-1,0,0],'+y':[0,1,0],'-y':[0,-1,0]};
 const parseMids=t=>String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>x.split(',').map(Number)).filter(q=>q.length===3&&q.every(Number.isFinite));
@@ -1347,6 +1389,29 @@ const TYPES={
     return {blk:A,n:ids.length}}},
  Insert:{l:'Bloque insertado',cat:'sp',b:'Bi',kind:'draft',P:[{k:'bloque',l:'Bloque',t:'ref',kind:'bloque',d:''},...PL,{k:'esc',l:'Escala',t:'num',d:1},{k:'layer',l:'Capa',t:'layer',d:'0'}],
    build:(p,get,o)=>{const B=get(p.bloque);if(!B.blk)throw new Error('La referencia tiene que ser un bloque');const s=+p.esc||1;return {ann:B.blk,M:placeM(p).multiply(new THREE.Matrix4().makeScale(s,s,s))}}},
+ View:{l:'Vista 2D desde el 3D',cat:'sp',b:'Vi',kind:'draft',P:[{k:'base',l:'Pieza (vacío = todas las visibles)',t:'ref',kind:'solid',d:'',opt:true},{k:'vista',l:'Vista',t:'sel',o:VIEW_OPTS,d:'frente'},{k:'corte',l:'Corte',t:'bool',d:false},{k:'cpos',l:'Plano de corte (desde el centro, mm)',t:'num',d:0,show:p=>!!p.corte},{k:'rayado',l:'Separación del rayado (0 = automática)',t:'num',d:0,show:p=>!!p.corte},{k:'ocultas',l:'Aristas ocultas (trazos)',t:'bool',d:true},{k:'px',l:'Ubicación X',t:'num',d:0},{k:'py',l:'Ubicación Y',t:'num',d:0},{k:'titulo',l:'Título (vacío = automático)',t:'text',d:''},{k:'h',l:'Altura de texto',t:'num',d:250},{k:'layer',l:'Capa',t:'layer',d:'0'}],
+   build:(p,get,o)=>{let P;if(p.base)P=solid(get(p.base));else{const idx=doc.objects.indexOf(o);P=[];for(const x of doc.objects.slice(0,idx)){if(!x.vis||kindOf(x)!=='solid')continue;const r=RT_TMP(get,x.id);if(r&&r.polys)P=P.concat(r.polys)}}
+    if(!P.length)throw new Error('No hay piezas visibles para la vista');const B=C.viewBasis(p.vista);let cut=[];
+    if(p.corte){const bb=C.bbox(P),c=[(bb[0]+bb[3])/2,(bb[1]+bb[4])/2,(bb[2]+bb[5])/2].map((v,i)=>v+B.w[i]*(+p.cpos||0)),S=C.section(P,c,B.w);if(!S.polys.length)throw new Error('El plano de corte deja la pieza afuera');P=S.polys;cut=S.cut}
+    const E=C.viewEdges(P,B,{hidden:!!p.ocultas}),pr=q=>[q[0]*B.u[0]+q[1]*B.u[1]+q[2]*B.u[2],q[0]*B.v[0]+q[1]*B.v[1]+q[2]*B.v[2]];let x0=Infinity,y0=Infinity,x1=-Infinity;
+    for(const s of E.vis.concat(E.hid)){x0=Math.min(x0,s[0],s[2]);y0=Math.min(y0,s[1],s[3]);x1=Math.max(x1,s[0],s[2])}if(!isFinite(x0))throw new Error('La vista no tiene aristas');
+    const dx=(+p.px||0)-x0,dy=(+p.py||0)-y0,A=annNew(+p.h||250);for(const s of E.vis)A.line(s[0]+dx,s[1]+dy,s[2]+dx,s[3]+dy);if(p.ocultas)for(const s of E.hid)A.line(s[0]+dx,s[1]+dy,s[2]+dx,s[3]+dy,{lt:'trazos'});
+    if(cut.length){const loops=cut.map(c=>c.v.map(pr));let ar=0;for(const L of loops)ar+=Math.abs(C.loopArea(L));const sp=+p.rayado>0?+p.rayado:Math.max(1,Math.sqrt(ar)/20);for(const L of loops)for(const s of C.hatchLines([L],45,sp))A.line(s[0]+dx,s[1]+dy,s[2]+dx,s[3]+dy,{c:'#8aa0d6'})}
+    const t=p.titulo||((p.corte?'Corte · ':'')+VIEW_NAME[p.vista]);A.text(t,(x0+x1)/2+dx,(+p.py||0)-(+p.h||250)*1.6,+p.h||250);return {ann:A,M:new THREE.Matrix4()}}},
+ DimAng:{l:'Cota angular',cat:'sp',b:'Ca',kind:'draft',P:[{k:'cx',l:'Vértice X',t:'num',d:0},{k:'cy',l:'Vértice Y',t:'num',d:0},{k:'x1',l:'Punto 1 X',t:'num',d:1000},{k:'y1',l:'Punto 1 Y',t:'num',d:0},{k:'x2',l:'Punto 2 X',t:'num',d:0},{k:'y2',l:'Punto 2 Y',t:'num',d:1000},{k:'r',l:'Radio del arco (0 = automático)',t:'num',d:0},{k:'dec',l:'Decimales',t:'int',d:0},{k:'txt',l:'Texto (vacío = medida)',t:'text',d:''},{k:'h',l:'Altura de texto',t:'num',d:250},{k:'z',l:'Nivel Z',t:'num',d:0},{k:'layer',l:'Capa',t:'layer',d:'COTAS'}],
+   build:p=>{const c=[+p.cx,+p.cy],a=[+p.x1,+p.y1],b=[+p.x2,+p.y2],la=Math.hypot(a[0]-c[0],a[1]-c[1]),lb=Math.hypot(b[0]-c[0],b[1]-c[1]);if(la<1e-9||lb<1e-9)throw new Error('Los puntos tienen que estar lejos del vértice');
+    let a1=Math.atan2(a[1]-c[1],a[0]-c[0]),sw=Math.atan2(b[1]-c[1],b[0]-c[0])-a1;sw=((sw%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(sw>Math.PI){a1+=sw;sw=2*Math.PI-sw}
+    const h=pos(p.h,'Altura de texto'),r=+p.r>0?+p.r:Math.min(la,lb)*.6,A=annNew(h),n=Math.max(8,Math.ceil(sw*180/Math.PI/3)),pt=t=>[c[0]+r*Math.cos(a1+sw*t),c[1]+r*Math.sin(a1+sw*t)];
+    for(let i=0;i<n;i++){const q0=pt(i/n),q1=pt((i+1)/n);A.line(q0[0],q0[1],q1[0],q1[1])}
+    for(const [ang,L] of [[a1,la],[a1+sw,lb]]){const u=[Math.cos(ang),Math.sin(ang)];if(r>L)A.line(c[0]+u[0]*L,c[1]+u[1]*L,c[0]+u[0]*(r+h*.4),c[1]+u[1]*(r+h*.4));const q=[c[0]+u[0]*r,c[1]+u[1]*r],tk=[(u[0]+u[1])*h*.35,(u[1]-u[0])*h*.35];A.line(q[0]-tk[0],q[1]-tk[1],q[0]+tk[0],q[1]+tk[1])}
+    const deg=sw*180/Math.PI,tm=a1+sw/2,tp=[c[0]+(r+h*.9)*Math.cos(tm),c[1]+(r+h*.9)*Math.sin(tm)];A.text(p.txt||fmt(deg,+p.dec||0)+'°',tp[0],tp[1],h);return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,+p.z||0),deg}}},
+ DimRad:{l:'Cota de radio o diámetro',cat:'sp',b:'Cr',kind:'draft',P:[{k:'lin',l:'Arco o círculo (Línea)',t:'ref',kind:'linea',d:''},{k:'k',l:'Tramo',t:'int',d:0},{k:'diam',l:'Diámetro',t:'bool',d:false},{k:'ang',l:'Dirección (°)',t:'num',d:45},{k:'txt',l:'Texto (vacío = medida)',t:'text',d:''},{k:'h',l:'Altura de texto',t:'num',d:250},{k:'layer',l:'Capa',t:'layer',d:'COTAS'}],
+   build:(p,get)=>{const R=get(p.lin);if(!R.path)throw new Error('La referencia tiene que ser una Línea');const P=R.path,k=+p.k||0,bu=(P.bul||[])[k];if(!bu)throw new Error('Ese tramo es recto: elegí un arco o un círculo');
+    const Ar=C.bulgeArc(P.pts[k],P.pts[(k+1)%P.pts.length],bu),h=pos(p.h,'Altura de texto'),u=[Math.cos((+p.ang||0)*D2R),Math.sin((+p.ang||0)*D2R)],c=Ar.c,r=Ar.r,A=annNew(h);
+    const e=[c[0]+u[0]*r,c[1]+u[1]*r],s=p.diam?[c[0]-u[0]*r,c[1]-u[1]*r]:c,out=[c[0]+u[0]*(r+h*2.2),c[1]+u[1]*(r+h*2.2)];A.line(s[0],s[1],out[0],out[1]);
+    // flecha en q apuntando hacia d (afuera del centro)
+    const ar=(q,d)=>{const n=[-d[1],d[0]];for(const sg of [1,-1])A.line(q[0],q[1],q[0]-d[0]*h*.8+n[0]*h*.3*sg,q[1]-d[1]*h*.8+n[1]*h*.3*sg)};ar(e,u);if(p.diam)ar(s,[-u[0],-u[1]]);
+    A.text(p.txt||(p.diam?'Ø ':'R ')+fmt(p.diam?2*r:r,0),out[0]+u[0]*h*.6,out[1]+u[1]*h*.6,h,{ha:u[0]<-.2?2:u[0]>.2?0:1});return {ann:A,M:new THREE.Matrix4().makeTranslation(0,0,P.z||0),r}}},
  Revolution:{l:'Revolución',cat:'pd',b:'Rv',kind:'solid',P:[{k:'sketch',l:'Sketch',t:'ref',kind:'sketch',d:''},{k:'angle',l:'Ángulo (°)',t:'num',d:360},{k:'axis',l:'Eje',t:'sel',o:[['v','Eje V del sketch'],['u','Eje U del sketch']],d:'v'},{k:'base',l:'Sólido base (opcional)',t:'ref',kind:'solid',d:'',opt:true}],
    build:(p,get)=>{const s=sketchOf(get(p.sketch));const a=pos(p.angle,'Ángulo');let r=C.xform(revolve(s.shapes,a,p.axis==='u'),s.M.elements);if(p.base)r=C.union(solid(get(p.base)),r);return {polys:r}}},
  Boolean:{l:'Booleana',cat:'bool',b:'Bo',kind:'solid',P:[{k:'op',l:'Operación',t:'sel',o:[['fuse','Unión'],['cut','Corte (A − B)'],['common','Intersección']],d:'fuse'},{k:'a',l:'Sólido A',t:'ref',kind:'solid',d:''},{k:'b',l:'Sólido B',t:'ref',kind:'solid',d:''}],
@@ -1768,6 +1833,11 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'vistas3':return viewsMake();
+ case 'corte2d':return sectionMake();
+ case 'dimang':return DA&&DA.kind==='ang'?daStop():daStart('ang');
+ case 'dimrad':return DA&&DA.kind==='rad'?daStop():daStart('rad');
+ case 'dimdia':return DA&&DA.kind==='dia'?daStop():daStart('dia');
  case 'hatch2d':return HT?htStop():htStart();
  case 'blockmake':return blkMake();
  case 'blockins':return BI?biStop():biStart();
@@ -2851,7 +2921,7 @@ const ICON={};for(const [,bs] of TB)for(const [k,l,ic] of bs)ICON[k]=ic;
 const IC2={gizmo:'<path d="M12 12V4M12 4l-2 2M12 4l2 2M12 12l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="2"/>',about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',elite:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 8h4M10 11h4M10 14h2"/>',pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
 const MENU=[
  {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Ayuda',[['about','Acerca de WebCAD','Versión, Futur@ y licencias del software libre']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['elite','Plano liviano para el celular','DWG o DXF pesado → .wcplano que el celular abre en segundos'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
- {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Sombreado y bloques',[['hatch2d','Sombrear','Tocá adentro de una línea cerrada'],['blockmake','Crear bloque','Lo seleccionado pasa a ser un bloque'],['blockins','Insertar bloque','Más copias del bloque seleccionado'],['blockedit','Editar bloque','Cambia el contenido y actualiza todas las copias']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
+ {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · A: tramo en arco · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['circlep','Círculo','Centro y radio'],['arcp','Arco','Inicio, un punto del arco y final'],['polyp','Polígono','Centro y un vértice · «8L» cambia los lados'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Vistas del 3D',[['vistas3','Vistas','Frente, planta y lateral de la pieza, al costado'],['corte2d','Corte','Vista de frente cortada por el medio, rayada']]],['Sombreado y bloques',[['hatch2d','Sombrear','Tocá adentro de una línea cerrada'],['blockmake','Crear bloque','Lo seleccionado pasa a ser un bloque'],['blockins','Insertar bloque','Más copias del bloque seleccionado'],['blockedit','Editar bloque','Cambia el contenido y actualiza todas las copias']]],['Modificar',[['offset2d','Desfase','Copia paralela a una distancia'],['trim2d','Recortar','Quita el pedazo entre dos bordes'],['extend2d','Alargar','Lleva el extremo hasta el próximo borde'],['fillet2d','Empalme','Redondea una esquina con un radio']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['dimang','Cota angular','Vértice y un punto de cada lado'],['dimrad','Cota de radio','Tocá un arco o círculo'],['dimdia','Cota de diámetro','Tocá un círculo'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
  {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Editar con el mouse',[['gizmo','Manipulador 3D','Flechas para mover en X, Y, Z y anillos para girar','W'],['pushpull','Empujar / Tirar','Arrastrá una cara: alto, largo, ancho o radio · o levantá un contorno','Q'],['xscale','Escalar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['skface','Sketch sobre cara','Tocá una cara de una pieza y dibujá apoyado en ella'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Terminaciones',[['fillet3d','Redondear aristas','Tocá las aristas y escribí el radio'],['chamfer3d','Achaflanar aristas','Tocá las aristas y escribí la distancia'],['shell3d','Vaciar','Cáscara con paredes de un espesor, con una cara abierta'],['sweep3d','Barrido','Un perfil (Sketch) recorre una línea']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
  {k:'herr',l:'Herramientas',ic:'tool',g:[['Consultar',[['search','Buscar','Textos, bloques y capas','Ctrl+F'],['measure','Medir','Distancia entre dos puntos','M'],['mclear','Borrar medidas','Quita las medidas del visor']]],['Datos',[['lib','Biblioteca','Bloques y piezas reutilizables'],['params','Parámetros','Valores para usar en expresiones'],['bom','Lista de materiales','Cantidades, volumen y masa'],['cnc','CNC','G-code de contorneado']]]]},
@@ -3940,7 +4010,7 @@ Object.assign(App,{_aristas:{abrir:edStart,cerrar:()=>edStop(true),estado:()=>ED
    (no los planos importados, que pueden tener millones de trazos). */
 let E2=null,E2G=null;
 // modos que eligen con un clic (Sketch sobre cara, aristas, vaciado, modificar 2D): la selección y el arrastre no compiten con ellos
-function pickModes(){return !!(E2||ED||SHM||SKF||HT||BI)}
+function pickModes(){return !!(E2||ED||SHM||SKF||HT||BI||DA)}
 const E2N={offset:'Desfase',trim:'Recortar',extend:'Alargar',fillet:'Empalme'};let E2D={offset:100,fillet:100};
 function e2Bar(){let b=$('e2bar');if(!b||!b.isConnected){b=document.createElement('div');b.id='e2bar';b.setAttribute('role','toolbar');
   b.style.cssText='position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;gap:6px;align-items:center;background:#141a2b;color:#fff;border:1px solid #3a4a78;border-radius:12px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.35);font:500 13px Inter,sans-serif';cv.appendChild(b);
@@ -4024,6 +4094,35 @@ canvas.addEventListener('pointerdown',e=>{if((!HT&&!BI)||e.button!==0)return;e.p
 window.addEventListener('keydown',e=>{if(e.key!=='Escape'||(!HT&&!BI))return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;e.preventDefault();htStop();biStop();say('Listo')},true);
 Object.assign(App,{_hatch:{segs:id=>RT[id]&&RT[id].ann?RT[id].ann.L.map(l=>[l.p[0],l.p[1],l.p[3],l.p[4]]):null,rellenos:id=>RT[id]&&RT[id].ann?RT[id].ann.F.map(f=>(f.H||[]).length):null,abrir:htStart,cerrar:htStop,activo:()=>!!HT,en:(x,y)=>htMake([+x,+y]),patron:v=>(HTPAT=v)},
  _bloque:{crear:blkMake,insertar:biStart,poner:(x,y)=>BI?biPlace([+x,+y],0):null,cerrar:biStop,editar:beToggle,editando:()=>BE&&BE.id}});
+/* ======= Vistas y cortes desde el 3D, cotas angulares y de radio/diámetro =======
+   Vistas: crea frente, planta y lateral (sistema ISO E: la planta debajo del frente y la lateral izquierda a su derecha)
+   al costado del modelo, como objetos paramétricos: si la pieza cambia, las vistas se rehacen.
+   Corte: una vista de frente cortada por el medio, con la cara del corte rayada.
+   Cota angular: tres clics (vértice, un punto de cada lado). Radio / Diámetro: tocar un arco o un círculo. */
+let DA=null;
+function viewSrc(){const s=selOf('solid');return s.length===1?s[0]:null}
+function viewSpot(base){const ids=base?[base.id]:doc.objects.filter(o=>o.vis&&kindOf(o)==='solid').map(o=>o.id);let b=null;for(const id of ids){const r=RT[id];if(!r||!r.polys||!r.polys.length)continue;const q=C.bbox(r.polys);b=b?[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.min(b[2],q[2]),Math.max(b[3],q[3]),Math.max(b[4],q[4]),Math.max(b[5],q[5])]:q}return b}
+function viewsMake(){const s=viewSrc(),b=viewSpot(s);if(!b)return say('No hay piezas visibles para sacar vistas');const W=b[3]-b[0],D=b[4]-b[1],H=b[5]-b[2],gap=Math.max(W,D,H)*.35,x0=b[3]+gap*1.5,y0=b[1],h=viewTxt(b);const ids=[];
+ mut(()=>{const base=s?s.id:'';for(const [v,x,y] of [['frente',x0,y0],['planta',x0,y0-D-gap],['izquierda',x0+W+gap,y0]]){const o=add('View',{base,vista:v,px:+fmtN(x),py:+fmtN(y),h,layer:CURLAY},VIEW_NAME[v]+(s?' · '+s.label:''));ids.push(o.id)}sel=ids.slice()});
+ const bad=ids.filter(id=>RT[id]&&RT[id].error);if(bad.length)say('No se pudo: '+RT[bad[0]].error);else say(`Vistas de ${s?s.label:'todas las piezas visibles'}: frente, planta y lateral, al costado del modelo · se rehacen si la pieza cambia`);return ids}
+function viewTxt(b){const m=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2]),v=m/30,p=Math.pow(10,Math.floor(Math.log10(v||1)));return Math.max(p,Math.round(v/p)*p)}
+function sectionMake(){const s=viewSrc(),b=viewSpot(s);if(!b)return say('No hay piezas visibles para cortar');const W=b[3]-b[0],D=b[4]-b[1],H=b[5]-b[2],gap=Math.max(W,D,H)*.35,x0=b[3]+gap*1.5+(W+gap)*2,h=viewTxt(b);let o;
+ mut(()=>{o=add('View',{base:s?s.id:'',vista:'frente',corte:true,cpos:0,px:+fmtN(x0),py:+fmtN(b[1]),h,layer:CURLAY},'Corte'+(s?' · '+s.label:''));sel=[o.id]});const r=RT[o.id];
+ if(r&&r.error)say('No se pudo cortar: '+r.error);else say('Corte por el medio, visto de frente, con la cara cortada rayada · el plano se mueve en Propiedades');return o.id}
+// ---- cotas ----
+function daStart(kind){if(DRAW)drawFinish(false);if(XF)xfEnd(false);if(E2)e2Stop();htStop();biStop();if(!is2D)setMode(true);DA={kind,pts:[]};canvas.style.cursor='crosshair';
+ say(kind==='ang'?'Cota angular: tocá el vértice':kind==='dia'?'Cota de diámetro: tocá un círculo o un arco':'Cota de radio: tocá un arco o un círculo')}
+function daStop(){if(!DA)return;DA=null;canvas.style.cursor=''}
+function daClick(e){const D=DA;if(D.kind==='ang'){const r=pickPt(e,{no3d:true});if(!r)return;D.pts.push(r.p);
+  if(D.pts.length<3)return say(D.pts.length===1?'Tocá un punto del primer lado':'Tocá un punto del segundo lado');const [c,a,b]=D.pts;daStop();let o;
+  mut(()=>{o=add('DimAng',{cx:+fmtN(c[0]),cy:+fmtN(c[1]),x1:+fmtN(a[0]),y1:+fmtN(a[1]),x2:+fmtN(b[0]),y2:+fmtN(b[1]),h:dimH()})});const r2=RT[o.id];return say(r2&&r2.error?'No se pudo: '+r2.error:`Cota angular de ${fmt(r2.deg,0)}°`)}
+ const H=e2Pick(e);if(!H||!H.o)return say('Tocá un arco o un círculo');const bu=(H.W.B||[])[H.q.k];if(!bu)return say('Ese tramo es recto: tocá un arco o un círculo');
+ const A=C.bulgeArc(H.W.P[H.q.k],H.W.P[(H.q.k+1)%H.W.P.length],bu),ang=Math.atan2(H.x[1]-A.c[1],H.x[0]-A.c[0])*180/Math.PI;let o;
+ mut(()=>{o=add('DimRad',{lin:H.o.id,k:H.q.k,diam:D.kind==='dia',ang:+ang.toFixed(1),h:dimH()})});say(`${D.kind==='dia'?'Diámetro':'Radio'} acotado · tocá otro o Esc`);return o.id}
+function dimH(){const d=doc.objects.filter(o=>o.type==='Dim').pop();return d?+d.p.h||250:250}
+canvas.addEventListener('pointerdown',e=>{if(!DA||e.button!==0)return;e.preventDefault();e.stopPropagation();daClick(e)},true);
+window.addEventListener('keydown',e=>{if(e.key!=='Escape'||!DA)return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(tg)return;e.preventDefault();daStop();say('Listo')},true);
+Object.assign(App,{_vc:{lineas:id=>RT[id]&&RT[id].ann?RT[id].ann.L.map(l=>({p:[l.p[0],l.p[1],l.p[3],l.p[4]],lt:l.lt||null,c:l.c||null})):[],grados:id=>RT[id]&&RT[id].deg!=null?+RT[id].deg.toFixed(6):null,textos:id=>RT[id]&&RT[id].ann?RT[id].ann.T.map(t=>t.s):[]},_vistas:{crear:viewsMake,corte:sectionMake},_cota:{abrir:daStart,cerrar:daStop,estado:()=>DA&&{kind:DA.kind,n:DA.pts.length}}});
 /* ======= arranque ======= */
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();
