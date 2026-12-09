@@ -52,8 +52,8 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Desfase (offset) | ✅ v46 rectos y arcos | core, navegador-dibujo-2d |
 | Recortar / alargar | ✅ v46 (alargar: extremos rectos) | core, navegador-dibujo-2d |
 | Empalme y chaflán 2D | ✅ v46 empalme en la esquina de una polilínea · ⬜ entre dos líneas distintas y chaflán 2D | core, navegador-dibujo-2d |
-| Sombreado | 🟡 se leen de DXF; ⬜ crear **punto 4 (v47)** | pendiente |
-| Bloques propios (crear / insertar) | 🟡 se leen de DXF; ⬜ crear **punto 4 (v47)** | pendiente |
+| Sombreado | ✅ v47 tocando adentro, con huecos; rayado, cuadriculado, horizontal, vertical y sólido; sigue a su contorno | core «sombreado…», smoke, navegador-sombreado-bloques |
+| Bloques propios (crear / insertar) | ✅ v47 crear, insertar con el mouse, editar (todas las copias cambian), mover/girar/escalar copias | smoke, navegador-sombreado-bloques |
 | Unir, imán de extremos, pinzamientos | ✅ v37 | navegador-iman |
 | Capas, bloquear | ✅ | smoke |
 
