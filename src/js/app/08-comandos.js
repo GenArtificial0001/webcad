@@ -10,6 +10,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'torus':return add('Torus',{R:15,r:4});
  case 'sketch':{const d=selOf('dxf')[0];if(d)return add('Sketch',{prof:'dxf',dxf:d.id,loop:-1,px:d.p.px,py:d.p.py,pz:d.p.pz,rx:d.p.rx,ry:d.p.ry,rz:d.p.rz});return add('Sketch',{prof:'rect',a:20,b:10})}
  case 'pushpull':return ppToggle();
+ case 'gizmo':return gzToggle();
  case 'pad':{if(padOrPull())return;const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=selOf('solid')[0];return add('Pad',{sketch:s.id,length:10,base:b?b.id:''},null,[s.id,...(b?[b.id]:[])])}
  case 'pocket':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch');const b=need(selOf('solid')[0]||last('solid',doc.objects.indexOf(s)+1)||last('solid'),'Pocket necesita un sólido base');return add('Pocket',{base:b.id,sketch:s.id,depth:5},null,[s.id,b.id])}
  case 'rev':{const s=need(selOf('sketch')[0]||last('sketch'),'Primero creá un Sketch (con el perfil del lado positivo del eje)');return add('Revolution',{sketch:s.id,angle:360},null,[s.id])}
