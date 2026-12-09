@@ -81,10 +81,10 @@ function drawPreview(){if(!DG)return;for(const c of [...DG.children]){DG.remove(
  if(D.pts.length){const d=new THREE.Points(new THREE.BufferGeometry().setFromPoints(D.pts.map(q=>new THREE.Vector3(q[0],q[1],D.z||0))),new THREE.PointsMaterial({color:0xffd23f,size:6,sizeAttenuation:false,depthTest:false,transparent:true}));d.renderOrder=20;DG.add(d)}}
 function drawMarks(){const D=DRAW,sn=$('dsnap'),tp=$('dtip');if(!D||!D.cur){sn.hidden=true;tp.hidden=true;return}const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(D.cur[0],D.cur[1],0),r);
  if(D.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[D.snap]}</svg><span>${SNAPN[D.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
- const last=D.pts[D.pts.length-1];let t;if(!last)t=`X ${fmt(D.cur[0],0)} · Y ${fmt(D.cur[1],0)}`;else if(D.kind==='rect')t=`${fmt(Math.abs(D.cur[0]-last[0]),0)} × ${fmt(Math.abs(D.cur[1]-last[1]),0)} mm`;
- else if(D.kind==='circle'||D.kind==='poly')t=`R ${fmt(Math.hypot(D.cur[0]-D.pts[0][0],D.cur[1]-D.pts[0][1]),0)} mm${D.kind==='poly'?' · '+D.n+' lados':''}`;
- else if(D.kind==='arc'&&D.pts.length===2){const b=C.bulgeFrom3(D.pts[0],D.pts[1],D.cur);t=b?`R ${fmt(C.bulgeArc(D.pts[0],D.cur,b).r,0)} mm · ${fmt(Math.abs(4*Math.atan(b))*180/Math.PI,1)}°`:'recto'}
- else{const dx=D.cur[0]-last[0],dy=D.cur[1]-last[1];t=`${fmt(Math.hypot(dx,dy),0)} mm · ${fmt(angDeg(dx,dy),1)}°`}
+ const last=D.pts[D.pts.length-1];let t;if(!last)t=`X ${fmt(D.cur[0],0)} · Y ${fmt(D.cur[1],0)}`;else if(D.kind==='rect')t=`${fmt(Math.abs(D.cur[0]-last[0]),0)} × ${fmtL(Math.abs(D.cur[1]-last[1]))}`;
+ else if(D.kind==='circle'||D.kind==='poly')t=`R ${fmtL(Math.hypot(D.cur[0]-D.pts[0][0],D.cur[1]-D.pts[0][1]))}${D.kind==='poly'?' · '+D.n+' lados':''}`;
+ else if(D.kind==='arc'&&D.pts.length===2){const b=C.bulgeFrom3(D.pts[0],D.pts[1],D.cur);t=b?`R ${fmtL(C.bulgeArc(D.pts[0],D.cur,b).r)} · ${fmt(Math.abs(4*Math.atan(b))*180/Math.PI,1)}°`:'recto'}
+ else{const dx=D.cur[0]-last[0],dy=D.cur[1]-last[1];t=`${fmtL(Math.hypot(dx,dy))} · ${fmt(angDeg(dx,dy),1)}°`}
  tp.textContent=t;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false}
 {const prev=updHook;updHook=()=>{prev();if(DRAW&&DRAW.cur)drawMarks();if(XF&&XF.cur)xfMarks();xfBoxUpd()}}
 
@@ -113,16 +113,17 @@ function drawFinish(close){const D=DRAW;if(!D)return null;const P=D.pts;drawStop
  if(D.kind==='rect'){if(P.length<2){say('Rectángulo cancelado');return null}const [a,b]=P;if(Math.abs(b[0]-a[0])<1e-6||Math.abs(b[1]-a[1])<1e-6){say('El rectángulo no puede tener ancho o alto cero');return null}
   const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);return drawMake([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],true,'Rectángulo',uniq('Rectangulo'),D.z)}
  if(D.kind==='circle'||D.kind==='poly'||D.kind==='arc'){const sh=drawShape(D,true);if(!sh){say(DKN[D.kind]+' cancelado');return null}if(D.kind==='arc'&&!sh.B[0]){say('Los tres puntos están alineados: no hay arco');return null}
-  return drawMake(sh.P,sh.closed,D.kind==='circle'?`Círculo de radio ${fmt(sh.r,0)} mm`:DKN[D.kind],uniq(D.kind==='circle'?'Circulo':D.kind==='arc'?'Arco':'Poligono'),D.z,sh.B)}
+  return drawMake(sh.P,sh.closed,D.kind==='circle'?`Círculo de radio ${fmtL(sh.r)}`:DKN[D.kind],uniq(D.kind==='circle'?'Circulo':D.kind==='arc'?'Arco':'Poligono'),D.z,sh.B)}
  if(P.length<2){say('Línea cancelada');return null}const cl=!!close&&P.length>=3,B=D.bul.slice();if(cl)B.push(0);return drawMake(P,cl,cl?'Contorno cerrado':'Línea',undefined,D.z,B)}
-function drawMake(P,closed,what,label,z,B){const pr={pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY};if(z)pr.z=z;if(B&&B.some(Boolean))pr.arc=B.map(b=>num(b)).join('; ');const o=add('Linea',pr,label);say(`${what} creada en la capa ${CURLAY}${z?' a '+fmt(z,0)+' mm de altura':''} · Enter para dibujar otra`);return o}
+function drawMake(P,closed,what,label,z,B){const pr={pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY};if(z)pr.z=z;if(B&&B.some(Boolean))pr.arc=B.map(b=>num(b)).join('; ');const o=add('Linea',pr,label);say(`${what} creada en la capa ${CURLAY}${z?' a '+fmtL(z)+' de altura':''} · Enter para dibujar otra`);return o}
 // entrada por teclado: 6000 (largo hacia el cursor) · @dx,dy (relativo) · #x,y (absoluto) · x,y (absoluto el primero, relativo los siguientes) · largo<ángulo
 // coordenada escrita: devuelve un punto o un texto de error. last = punto anterior, cur = cursor (dirección para un largo solo)
-function parsePt(s,last,cur,lenOk=true){const N='(-?\\d+(?:\\.\\d+)?)';let m;
- if((m=s.match(new RegExp('^([@#]?)'+N+'<'+N+'$')))){const d=+m[2],a=+m[3]*Math.PI/180,base=(m[1]==='#'||!last)?[0,0]:last;return [base[0]+d*Math.cos(a),base[1]+d*Math.sin(a)]}
- if((m=s.match(new RegExp('^([@#]?)'+N+'[,;]'+N+'$')))){const x=+m[2],y=+m[3],rel=m[1]==='@'||(m[1]!=='#'&&!!last);if(rel&&!last)return 'Primero marcá el punto inicial';return rel?[last[0]+x,last[1]+y]:[x,y]}
- if((m=s.match(new RegExp('^'+N+'$')))){if(!last)return 'Primero marcá el punto inicial; después escribí el largo';if(!lenOk)return null;let dir=cur?[cur[0]-last[0],cur[1]-last[1]]:[1,0];const L=Math.hypot(dir[0],dir[1]);dir=L<1e-9?[1,0]:[dir[0]/L,dir[1]/L];return [last[0]+dir[0]*+m[1],last[1]+dir[1]*+m[1]]}
- return `No entendí "${s}". Ejemplos: 6000 · @6000,0 · 6000<90 · #0,0 (decimales con punto)`}
+// números escritos en la unidad de trabajo, o con la suya: 2.5m, 30cm, 120mm, 4in
+function parsePt(s,last,cur,lenOk=true){const N='(-?\\d+(?:\\.\\d+)?)',U='\\s*(mm|cm|m|in)?',L=(v,u)=>toMM(v,u);let m;s=String(s).trim();
+ if((m=s.match(new RegExp('^([@#]?)'+N+U+'<'+N+'$')))){const d=L(m[2],m[3]),a=+m[4]*Math.PI/180,base=(m[1]==='#'||!last)?[0,0]:last;return [base[0]+d*Math.cos(a),base[1]+d*Math.sin(a)]}
+ if((m=s.match(new RegExp('^([@#]?)'+N+U+'[,;]\\s*'+N+U+'$')))){const x=L(m[2],m[3]),y=L(m[4],m[5]),rel=m[1]==='@'||(m[1]!=='#'&&!!last);if(rel&&!last)return 'Primero marcá el punto inicial';return rel?[last[0]+x,last[1]+y]:[x,y]}
+ if((m=s.match(new RegExp('^'+N+U+'$')))){if(!last)return 'Primero marcá el punto inicial; después escribí el largo';if(!lenOk)return null;let dir=cur?[cur[0]-last[0],cur[1]-last[1]]:[1,0];const Ln=Math.hypot(dir[0],dir[1]);dir=Ln<1e-9?[1,0]:[dir[0]/Ln,dir[1]/Ln];const d=L(m[1],m[2]);return [last[0]+dir[0]*d,last[1]+dir[1]*d]}
+ return `No entendí "${s}". Ejemplos: 6000 · @6000,0 · 6000<90 · #0,0 · 2.5m (decimales con punto)`}
 function drawInput(s){const D=DRAW;if(!D)return false;s=String(s||'').trim().replace(/\s+/g,'');if(!s)return false;
  if(/^c$/i.test(s)){drawFinish(true);return true}if(/^u$/i.test(s)){drawUndo();return true}if(/^a$/i.test(s)&&D.kind==='line'){drawArcToggle();return true}
  {const m=s.match(/^(\d+)l(ados)?$/i)||s.match(/^l(\d+)$/i);if(m&&D.kind==='poly'){const n=+m[1];if(n<3||n>64){say('Entre 3 y 64 lados');return false}D.n=DPOLYN=n;$('dTit').textContent=`Polígono (${n})`;drawPreview();drawHint();return true}}

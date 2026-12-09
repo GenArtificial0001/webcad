@@ -37,14 +37,14 @@ function e2Click(e){const D=E2,H=e2Pick(e,D.op==='offset'&&D.id?D.id:null);
   if(!D.id){if(!H||!H.o)return say('Tocá una línea');D.id=H.o.id;e2BarShow();e2Draw();return say('Desfase: tocá de qué lado va la copia')}
   const o=byId(D.id),W=o&&e2Path(o);if(!W){D.id=null;return}const q=C.nearestOnPath(W.P,W.B,W.closed,H.x),dir=C.segDir(W.P,W.B,W.closed,q.k,q.t),nl=[-dir[1],dir[0]],side=Math.sign((H.x[0]-q.pt[0])*nl[0]+(H.x[1]-q.pt[1])*nl[1])||1,d=E2D.offset;
   if(!(d>0))return say('La distancia tiene que ser mayor que 0');let R;try{R=C.offsetPath(W.P,W.B,W.closed,side*d)}catch(err){return say(err.message)}
-  let n;mut(()=>{n=e2New(o,R)});D.id=null;e2BarShow();e2Draw();return say(`Copia a ${fmt(d,0)} mm · tocá otra línea, o Esc`)}
+  let n;mut(()=>{n=e2New(o,R)});D.id=null;e2BarShow();e2Draw();return say(`Copia a ${fmtL(d)} · tocá otra línea, o Esc`)}
  if(!H||!H.o)return say('Tocá una línea');const o=H.o,W=H.W;
  if(D.op==='trim'){const parts=C.trimPath(W.P,W.B,W.closed,{k:H.q.k,t:H.q.t},e2Cutters(o.id));if(!parts)return say('Nada corta esa línea ahí: no hay qué recortar');
   mut(()=>{if(!parts.length){doc.objects.splice(doc.objects.indexOf(o),1);sel=sel.filter(x=>x!==o.id)}else{e2Set(o,parts[0]);for(const p of parts.slice(1))e2New(o,p)}});return say(parts.length?'Recortado':'La línea quedó sin pedazos y se borró')}
  if(D.op==='extend'){if(W.closed)return say('Una línea cerrada no tiene extremos');const n=W.P.length-1,end=Math.hypot(H.x[0]-W.P[n][0],H.x[1]-W.P[n][1])<Math.hypot(H.x[0]-W.P[0][0],H.x[1]-W.P[0][1])?1:0;let R;
-  try{R=C.extendPath(W.P,W.B,end,e2Cutters(o.id))}catch(err){return say(err.message)}if(!R)return say('No hay ningún borde adelante de ese extremo');mut(()=>e2Set(o,R));return say(`Alargada ${fmt(R.d,0)} mm hasta el borde`)}
+  try{R=C.extendPath(W.P,W.B,end,e2Cutters(o.id))}catch(err){return say(err.message)}if(!R)return say('No hay ningún borde adelante de ese extremo');mut(()=>e2Set(o,R));return say(`Alargada ${fmtL(R.d)} hasta el borde`)}
  if(D.op==='fillet'){const r=E2D.fillet;if(!(r>0))return say('El radio tiene que ser mayor que 0');let bi=-1,bd=Infinity;W.P.forEach((p,i)=>{if(!W.closed&&(i===0||i===W.P.length-1))return;const d=Math.hypot(p[0]-H.x[0],p[1]-H.x[1]);if(d<bd){bd=d;bi=i}});
-  if(bi<0)return say('La línea no tiene esquinas');let R;try{R=C.filletCorner(W.P,W.B,W.closed,bi,r)}catch(err){return say(err.message)}mut(()=>e2Set(o,R));return say(`Esquina redondeada con radio ${fmt(r,0)} mm`)}}
+  if(bi<0)return say('La línea no tiene esquinas');let R;try{R=C.filletCorner(W.P,W.B,W.closed,bi,r)}catch(err){return say(err.message)}mut(()=>e2Set(o,R));return say(`Esquina redondeada con radio ${fmtL(r)}`)}}
 canvas.addEventListener('pointermove',e=>{if(!E2)return;const H=e2Pick(e,E2.op==='offset'&&E2.id?E2.id:null),id=H&&H.o?H.o.id:null;if(id!==E2.hov){E2.hov=id;e2Draw()}},true);
 canvas.addEventListener('pointerdown',e=>{if(!E2||e.button!==0)return;e.preventDefault();e.stopPropagation();e2Click(e)},true);
 window.addEventListener('keydown',e=>{if(!E2)return;const tg=e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]');if(e.key==='Escape'&&!tg){e.preventDefault();e2Stop(true)}},true);

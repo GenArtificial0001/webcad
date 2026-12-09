@@ -24,7 +24,7 @@ function gzX(){const G=GZ,P=G.proxy;if(G.tc.mode==='translate'){const d=P.positi
  const ax=[dq.x/s,dq.y/s,dq.z/s],k=[0,1,2].reduce((m,i)=>Math.abs(ax[i])>Math.abs(ax[m])?i:m,0),a=Math.round(normA(ang*Math.sign(ax[k]))*1000)/1000;
  return xfOf([G.c.x,G.c.y],a,1,[0,0],'xyz'[k],G.c.z)}
 function gzTip(){const X=GZ&&GZ.X,tp=$('dtip');if(!X){tp.hidden=true;return}const r=canvas.getBoundingClientRect(),q=toScr(GZ.proxy.position.clone(),r);
- tp.textContent=GZ.tc.mode==='rotate'?`Eje ${X.ax.toUpperCase()} · ${fmt(X.a,1)}°`:`X ${fmt(X.d[0],0)} · Y ${fmt(X.d[1],0)} · Z ${fmt(X.dz,0)} mm`;tp.style.left=(q[0]+24)+'px';tp.style.top=(q[1]+24)+'px';tp.hidden=false}
+ tp.textContent=GZ.tc.mode==='rotate'?`Eje ${X.ax.toUpperCase()} · ${fmt(X.a,1)}°`:`X ${fmt(X.d[0],0)} · Y ${fmt(X.d[1],0)} · Z ${fmtL(X.dz)}`;tp.style.left=(q[0]+24)+'px';tp.style.top=(q[1]+24)+'px';tp.hidden=false}
 function gzCommit(){const G=GZ;if(!G)return;const X=G.X;G.start=null;G.X=null;xfShow(G.A,null);$('dtip').hidden=true;
  if(X&&!xfNone(X)){const res=xfApply(G.ids,X,false);xfReport(GZ.tc.mode==='rotate'?'rotate':'move',res,X,G)}gzRecenter(true)}
 function gzRecenter(force){const G=GZ;if(!G)return;const ids=gzIds();if(!ids.length)return gzStop(true);const key=ids.join();if(!force&&key===G.key)return;

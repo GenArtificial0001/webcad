@@ -337,6 +337,13 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
  await run('corte en vivo',async()=>{const A=globalThis.App;
   // el recorte y la tapa de color se verifican en Chrome real con píxeles (tests/navegador-corte-vivo.test.mjs); acá, que el comando no rompa nada y se cierre
   const n0=A.list().length;A.accion('corte3d');A.accion('corte3d');A._corte.cerrar();if(A._corte.estado()!==null)throw new Error('el corte debería quedar apagado');if(A.list().length!==n0)throw new Error('el corte no debe crear objetos');frames(2)});
+ await run('unidades y precisión',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))},lastO=()=>{const l=A.list();return A.get(l[l.length-1].split(' ')[0])};
+  eq(A._unidades.estado(),{u:'mm',dec:0},'por defecto milímetros sin decimales');
+  A.unidades('m');eq(A._unidades.estado(),{u:'m',dec:2},'metros con 2 decimales');eq(A._unidades.texto(2500),'2,5 m','2500 mm se muestran 2,5 m');eq(A._unidades.mm(2.5),2500,'2.5 escrito = 2500 mm');eq(A._unidades.mm(30,'cm'),300,'30cm = 300 mm');
+  A.dibujar('line');A.entrada('#1,2');A.entrada('3');A.terminar();eq(lastO().p.pts,'1000,2000; 4000,2000','con metros, la línea escrita queda en mm');
+  A.dibujar('line');A.entrada('#0,0');A.entrada('@50cm,0');A.terminar();eq(lastO().p.pts,'0,0; 500,0','una unidad pegada al número manda');
+  A.unidades('in',3);eq(A._unidades.texto(25.4),'1 in','pulgadas');A.unidades('cm',1);eq(A._unidades.texto(1234),'123,4 cm','centímetros con 1 decimal');
+  A.unidades('mm');eq(A._unidades.estado().u,'mm','vuelve a mm');A.accion('unidades');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

@@ -31,7 +31,7 @@ function edToggle(h){const D=ED;if(D.id&&h.id!==D.id&&D.E.length)return say('Ele
  const k=D.E.findIndex(x=>x.m.join()===h.m.join());k>=0?D.E.splice(k,1):D.E.push(h);edBarShow();edDraw()}
 function edFinish(){const D=ED;if(!D)return null;if(!D.E.length){say('Tocá al menos una arista');return null}const v=parseFloat(String(D.r).replace(',','.'));if(!(v>0)){say((D.kind==='chamfer'?'La distancia':'El radio')+' tiene que ser mayor que 0');return null}
  const T=D.kind==='chamfer'?'Chamfer3D':'Fillet3D',id=D.id,o=add(T,{base:id,r:v,aristas:D.E.map(x=>x.m.join(',')).join('; ')},null,[id]);edStop();const r=RT[o.id];
- if(r&&r.error)say('No se pudo: '+r.error);else say(`${D.kind==='chamfer'?'Chaflán':'Redondeo'} de ${fmt(v,0)} mm en ${D.E.length} arista${D.E.length===1?'':'s'} · se edita en Propiedades`);return o.id}
+ if(r&&r.error)say('No se pudo: '+r.error);else say(`${D.kind==='chamfer'?'Chaflán':'Redondeo'} de ${fmtL(v)} en ${D.E.length} arista${D.E.length===1?'':'s'} · se edita en Propiedades`);return o.id}
 canvas.addEventListener('pointermove',e=>{if(!ED)return;const h=edNear(e);const k=h&&h.m.join();if(k!==(ED.hov&&ED.hov.m.join())){ED.hov=h;edDraw()}},true);
 canvas.addEventListener('pointerdown',e=>{if(!ED||e.button!==0)return;const h=edNear(e);if(!h)return;e.preventDefault();e.stopPropagation();edToggle(h)},true);
 // ---- vaciado: tocar la cara abierta ----
@@ -40,7 +40,7 @@ function shStart(){if(!THREE)return say('El motor 3D no está disponible');if(DR
  SHM={id:(selOf('solid')[0]||{}).id||null};canvas.style.cursor='crosshair';say('Vaciar: tocá la cara que queda abierta · Enter para dejarla cerrada · Esc cancela')}
 function shStop(){if(!SHM)return;SHM=null;ppHL(null);canvas.style.cursor=''}
 function shMake(id,ab){const r=RT[id],b=r&&r.polys?C.bbox(r.polys):null,m=b?Math.min(b[3]-b[0],b[4]-b[1],b[5]-b[2]):20,t0=m*.08,p=Math.pow(10,Math.floor(Math.log10(t0||1))),t=Math.max(p,Math.round(t0/p)*p);
- const o=add('Shell',{base:id,t,abierta:ab},null,[id]);const rr=RT[o.id];if(rr&&rr.error)say('No se pudo vaciar: '+rr.error);else say(`Vaciado con paredes de ${fmt(t,0)} mm${ab?', abierto en '+ab.toUpperCase():', cerrado'} · el espesor se cambia en Propiedades`);return o.id}
+ const o=add('Shell',{base:id,t,abierta:ab},null,[id]);const rr=RT[o.id];if(rr&&rr.error)say('No se pudo vaciar: '+rr.error);else say(`Vaciado con paredes de ${fmtL(t)}${ab?', abierto en '+ab.toUpperCase():', cerrado'} · el espesor se cambia en Propiedades`);return o.id}
 function shAxis(n){let best=null;for(const [k,d] of Object.entries(SHELL_DIR)){const v=d[0]*n[0]+d[1]*n[1]+d[2]*n[2];if(!best||v>best.v)best={k,v}}return best.k}
 canvas.addEventListener('pointermove',e=>{if(!SHM)return;const H=ppHit(e);ppHL(H&&!H.line&&(!SHM.id||H.id===SHM.id)?H:null)},true);
 canvas.addEventListener('pointerdown',e=>{if(!SHM||e.button!==0)return;const H=ppHit(e);if(!H||H.line||(SHM.id&&H.id!==SHM.id))return say('Tocá una cara de '+(SHM.id?'la pieza elegida':'una pieza'));e.preventDefault();e.stopPropagation();shStop();shMake(H.id,shAxis(H.n))},true);

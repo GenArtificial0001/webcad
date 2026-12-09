@@ -276,3 +276,16 @@ Pruebas: smoke «corte en vivo» en las tres configuraciones, `tests/navegador-c
 Limitaciones: un solo plano; la tapa es el interior pintado (no una cara real, por eso no se exporta); las líneas de los planos DXF también se recortan.
 
 Siguiente: punto 7 (unidades y precisión configurables).
+
+## Entrega v51 — 2026-12-09 / Claude (Opus 5.5)
+Punto 7 del plan: unidades y precisión configurables.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-014 | Implementado; verificado en Chrome real | `00-arranque.js`: `UF`, `UNI`, `toMM`, `fmtL`. 40 lugares que mostraban «… mm» pasan a `fmtL` (las áreas y volúmenes siguen en mm² y mm³, y el asistente IA sigue en mm). `parsePt` (dibujar y mover) y el desplazamiento `@dx,dy,dz` y la altura en Z aceptan la unidad de trabajo y sufijos. El documento guarda `units` en el navegador y en el proyecto `.webcad.json`. `37-unidades.js` (nuevo); `37-inicio.js` pasa a `38-inicio.js`. |
+
+Pruebas: smoke «unidades y precisión» en las tres configuraciones (formatos en m, cm e in; líneas escritas en metros y con sufijo), `tests/navegador-unidades.test.mjs` en Chrome real (8 de 8, incluye recargar la página). Todas las pruebas de Chrome anteriores siguen pasando.
+
+Limitaciones: el panel Propiedades sigue mostrando milímetros; las áreas y volúmenes siguen en mm² y mm³; los textos de las cotas existentes conservan su unidad propia (se cambia en cada cota).
+
+Siguiente: punto 8 (autoguardado con versiones).

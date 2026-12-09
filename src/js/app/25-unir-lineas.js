@@ -22,12 +22,12 @@ function magnet(ids,A,X){if(!THREE||!X||X.a||X.s!==1)return null;const mv=magMov
   if(bb)stretch={id:o.id,i:o.i,to:[bb.t[0],bb.t[1]],from:q}}}
  return {X:X2,at:best.t,stretch}}
 function magMark(MG,copy){const sn=$('dsnap'),tp=$('dtip');if(!MG)return false;const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(MG.at[0],MG.at[1],MG.at[2]||0),r);
- sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG.end}</svg><span>Imán: se une al soltar${MG.stretch?' (y se estira '+fmt(Math.hypot(MG.stretch.to[0]-MG.stretch.from[0],MG.stretch.to[1]-MG.stretch.from[1]),0)+' mm)':''}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false;
- tp.textContent=`${copy?'Copia · ':''}${fmt(Math.hypot(MG.X.d[0],MG.X.d[1]),0)} mm`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false;return true}
+ sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG.end}</svg><span>Imán: se une al soltar${MG.stretch?' (y se estira '+fmtL(Math.hypot(MG.stretch.to[0]-MG.stretch.from[0],MG.stretch.to[1]-MG.stretch.from[1]))+')':''}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false;
+ tp.textContent=`${copy?'Copia · ':''}${fmtL(Math.hypot(MG.X.d[0],MG.X.d[1]))}`;tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false;return true}
 // después de mover o copiar: estira el extremo que faltaba y ofrece Unir / Solidificar si hay extremos que se tocan
 function joinAfter(res,MG,copy,ids){if(!res||!res.ids)return;let moved=(copy?res.ids:ids||res.ids).filter(id=>byId(id)&&byId(id).type==='Linea');
  if(MG&&MG.stretch){const id=copy?moved[0]:MG.stretch.id,o=byId(id);if(o&&o.type==='Linea'){const P=linePath(id);if(P&&P.pts[MG.stretch.i]){const L=P.pts.map(q=>[q[0],q[1]]);L[MG.stretch.i]=MG.stretch.to.slice();const dl=Math.hypot(MG.stretch.to[0]-MG.stretch.from[0],MG.stretch.to[1]-MG.stretch.from[1]);
-  mut(()=>{o.p.pts=ptsStr(L)});say(`El otro extremo también se unió: la línea se estiró ${fmt(dl,0)} mm`)}}}
+  mut(()=>{o.p.pts=ptsStr(L)});say(`El otro extremo también se unió: la línea se estiró ${fmtL(dl)}`)}}}
  joinOffer(moved)}
 function touching(ids){const set=new Set(ids),ends=[];for(const id of ids){const P=linePath(id);if(P&&!P.closed&&P.pts.length)ends.push(P.pts[0],P.pts[P.pts.length-1])}if(!ends.length)return [];
  const out=[];for(const o of doc.objects){if(o.type!=='Linea'||set.has(o.id)||!o.vis||isLocked(o))continue;const P=linePath(o.id);if(!P||P.closed)continue;const a=P.pts[0],b=P.pts[P.pts.length-1];if(ends.some(e=>Math.hypot(e[0]-a[0],e[1]-a[1])<=JTOL||Math.hypot(e[0]-b[0],e[1]-b[1])<=JTOL))out.push(o.id)}return out}
@@ -55,8 +55,8 @@ function solidify(ids,h=SOLT){let L=(ids||[]).map(byId).filter(o=>o&&o.type==='L
  if(L.length>1)L=joinLines(L.map(o=>o.id),{quiet:true}).map(byId).filter(Boolean);
  const cl=L.filter(o=>o.p.closed||(()=>{const P=linePath(o.id);return P&&P.pts.length>3&&Math.hypot(P.pts[0][0]-P.pts[P.pts.length-1][0],P.pts[0][1]-P.pts[P.pts.length-1][1])<=JTOL})());
  if(!cl.length){const P=L.map(o=>linePath(o.id)).filter(Boolean),g=P.length===1&&!P[0].closed?Math.hypot(P[0].pts[0][0]-P[0].pts[P[0].pts.length-1][0],P[0].pts[0][1]-P[0].pts[P[0].pts.length-1][1]):0;
-  say('El contorno no está cerrado'+(g?`: faltan ${fmt(g,0)} mm entre el primer y el último punto`:'')+'. Acercá los extremos (el imán los pega) o marcá la línea como Cerrada');return []}
- const made=make3D(cl,{k:'vol',h:+h||SOLT,hide:true});if(made.length){look3D(made);say(`${made.length===1?'Placa creada':made.length+' placas creadas'} de ${fmt(+h||SOLT,1)} mm de espesor, unida${made.length>1?'s':''} a la línea: si movés sus vértices, se actualiza`)}return made}
+  say('El contorno no está cerrado'+(g?`: faltan ${fmtL(g)} entre el primer y el último punto`:'')+'. Acercá los extremos (el imán los pega) o marcá la línea como Cerrada');return []}
+ const made=make3D(cl,{k:'vol',h:+h||SOLT,hide:true});if(made.length){look3D(made);say(`${made.length===1?'Placa creada':made.length+' placas creadas'} de ${fmtL(+h||SOLT)} de espesor, unida${made.length>1?'s':''} a la línea: si movés sus vértices, se actualiza`)}return made}
 function solidDialog(){const L=sel.map(byId).filter(o=>o&&o.type==='Linea');if(!L.length)return say('Seleccioná el contorno (una o más líneas) y volvé a elegir Solidificar');
  modal(`<h2>Solidificar</h2><p>${L.length===1?'La línea':'Las '+L.length+' líneas'} se ${L.length>1?'unen y se ':''}convierte${L.length>1?'n':''} en una placa. Tiene que formar un contorno cerrado.</p><div class="row"><label for="soT">Espesor (mm)</label><div><input id="soT" type="number" min="0.1" step="any" value="${SOLT}"></div></div>`,
   [['Solidificar',()=>{const v=+$('soT').value;if(!(v>0)){say('El espesor tiene que ser mayor que 0');return false}SOLT=v;solidify(L.map(o=>o.id),v)}],['Cancelar']])}
@@ -79,14 +79,14 @@ function gripNb(G){const n=G.L.length,a=G.i>0?G.i-1:G.closed?n-1:null,b=G.i<n-1?
 function gripMove(e){const G=GRIP;if(!G)return;const [a,b]=gripNb(G),last=G.L[a!=null?a:b];const P=pickPt(e,{last,ortho:ORTHO!==!!e.shiftKey,skip:new Set([G.id])});if(!P)return;G.cur=P.p;G.snap=P.snap;gripDraw();
  const r=canvas.getBoundingClientRect(),q=toScr(new THREE.Vector3(P.p[0],P.p[1],G.z),r),sn=$('dsnap'),tp=$('dtip');
  if(P.snap){sn.innerHTML=`<svg viewBox="0 0 16 16">${SNAPSVG[P.snap]}</svg><span>${SNAPN[P.snap]}</span>`;sn.style.left=q[0]+'px';sn.style.top=q[1]+'px';sn.hidden=false}else sn.hidden=true;
- const seg=[a,b].filter(k=>k!=null).map(k=>fmt(Math.hypot(P.p[0]-G.L[k][0],P.p[1]-G.L[k][1]),0)+' mm');tp.textContent=seg.join(' · ');tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false}
+ const seg=[a,b].filter(k=>k!=null).map(k=>fmtL(Math.hypot(P.p[0]-G.L[k][0],P.p[1]-G.L[k][1])));tp.textContent=seg.join(' · ');tp.style.left=(q[0]+16)+'px';tp.style.top=(q[1]+16)+'px';tp.hidden=false}
 function gripDraw(){const G=GRIP,s=gripSvg();if(!G)return;const r=canvas.getBoundingClientRect(),V=new THREE.Vector3(),L=G.L.map((q,k)=>k===G.i&&G.cur?G.cur:q),Q=L.map(q=>toScr(V.set(q[0],q[1],G.z),r));
  s.innerHTML=`<polyline points="${(G.closed?Q.concat([Q[0]]):Q).map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#ffd23f" stroke-width="1.5" stroke-dasharray="6 4"/>`+Q.map((q,k)=>`<rect class="xb-c" x="${q[0]-6}" y="${q[1]-6}" width="12" height="12"${k===G.i?' style="fill:#ffd23f"':''}/>`).join('');GKEY=''}
 function gripEnd(){GS.removeEventListener('pointermove',gripMove);GS.removeEventListener('pointerup',gripUp);GS.removeEventListener('pointercancel',gripCancel);controls.enabled=true;$('dsnap').hidden=true;$('dtip').hidden=true}
 function gripCancel(){if(!GRIP)return;GRIP=null;gripEnd();GKEY='';gripUpd()}
 function gripUp(){const G=GRIP;if(!G)return;GRIP=null;gripEnd();GKEY='';const o=byId(G.id);if(!G.cur||!o){gripUpd();return}const a=G.L[G.i];if(Math.hypot(G.cur[0]-a[0],G.cur[1]-a[1])<1e-6){gripUpd();return}
  G.L[G.i]=G.cur;const [p,n]=gripNb(G);mut(()=>{o.p.pts=ptsStr(G.L)});
- say('Vértice movido · '+[p,n].filter(k=>k!=null).map(k=>fmt(Math.hypot(G.cur[0]-G.L[k][0],G.cur[1]-G.L[k][1]),0)+' mm').join(' · '));joinOffer([G.id])}
+ say('Vértice movido · '+[p,n].filter(k=>k!=null).map(k=>fmtL(Math.hypot(G.cur[0]-G.L[k][0],G.cur[1]-G.L[k][1]))).join(' · '));joinOffer([G.id])}
 function gripCancelKey(e){if(GRIP&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();gripCancel();say('Pinzamiento cancelado')}}
 document.addEventListener('keydown',gripCancelKey,true);
 {const prev=updHook;updHook=()=>{prev();try{gripUpd()}catch{}}}
