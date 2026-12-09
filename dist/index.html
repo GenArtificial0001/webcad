@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v39</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v39.1</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -391,7 +391,7 @@ function polys(faces){const o=[];for(const f of faces){const p=mkPoly(f);if(p)o.
 /* primitivas (equivalentes a Part::Box, Part::Cylinder, Part::Sphere, Part::Cone, Part::Torus) */
 function box(l,w,h){const P=(x,y,z)=>[x*l,y*w,z*h];return outward(polys([[P(0,0,0),P(0,1,0),P(1,1,0),P(1,0,0)],[P(0,0,1),P(1,0,1),P(1,1,1),P(0,1,1)],[P(0,0,0),P(1,0,0),P(1,0,1),P(0,0,1)],[P(0,1,0),P(0,1,1),P(1,1,1),P(1,1,0)],[P(0,0,0),P(0,0,1),P(0,1,1),P(0,1,0)],[P(1,0,0),P(1,1,0),P(1,1,1),P(1,0,1)]]),[l/2,w/2,h/2])}
 function cone(r1,r2,h,n=64){const f=[],b=[],t=[];for(let i=0;i<n;i++){const a=2*Math.PI*i/n,a2=2*Math.PI*(i+1)/n;b.push([r1*Math.cos(a),r1*Math.sin(a),0]);t.push([r2*Math.cos(a),r2*Math.sin(a),h]);f.push([[r1*Math.cos(a),r1*Math.sin(a),0],[r1*Math.cos(a2),r1*Math.sin(a2),0],[r2*Math.cos(a2),r2*Math.sin(a2),h],[r2*Math.cos(a),r2*Math.sin(a),h]])}if(r1>0)f.push(b);if(r2>0)f.push(t);return outward(polys(f),[0,0,h/2])}
-function sphere(r,nu=40,nv=20){const P=(i,j)=>{const u=2*Math.PI*i/nu,v=Math.PI*j/nv-Math.PI/2;return [r*Math.cos(v)*Math.cos(u),r*Math.cos(v)*Math.sin(u),r*Math.sin(v)]};const f=[];for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)f.push([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)]);return outward(polys(f),[0,0,0])}
+function sphere(r,nu=40,nv=20){const P=(i,j)=>{if(j===0)return [0,0,-r];if(j===nv)return [0,0,r];const u=2*Math.PI*(i%nu)/nu,v=Math.PI*j/nv-Math.PI/2;return [r*Math.cos(v)*Math.cos(u),r*Math.cos(v)*Math.sin(u),r*Math.sin(v)]};const f=[];for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)f.push([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)]);return outward(polys(f),[0,0,0])}
 function torus(R,r,nu=48,nv=24){const P=(i,j)=>{const u=2*Math.PI*i/nu,v=2*Math.PI*j/nv;return [(R+r*Math.cos(v))*Math.cos(u),(R+r*Math.cos(v))*Math.sin(u),r*Math.sin(v)]};const f=[];for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)f.push([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)]);return orient(polys(f))}
 
 /* ---------- DXF ---------- */
@@ -935,7 +935,7 @@ Object.assign(C,{exp3D:{indexed,obj:toOBJ,ply:toPLY,tmf:to3MF,amf:toAMF,dae:toDA
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v39';const ERRS=[];let errSeen=new Set();
+const VER='v39.1';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}

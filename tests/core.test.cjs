@@ -21,6 +21,19 @@ t('matriz con intersección real: unión CSG conservada',near(C.volume(merged),2
 const touching=C.repeatUnion(A,[trans(0,0,0),trans(10,0,0)]);
 t('matriz con caras en contacto: unión CSG conservada',near(C.volume(touching),2000,1e-5));
 let guarded=false;try{C.repeatUnion(Array(3000).fill(A[0]),matrices96)}catch(e){guarded=/demasiado grande/.test(e.message)}t('presupuesto rechaza antes de expandir',guarded);
+// PERF-004: la esfera paramétrica debe cerrar costura y polos sin tolerancia
+// artificial en la certificación de topología. Fixture exacto de la usuaria.
+const succulent=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','suculenta.json'),'utf8'));
+const succulentRefs=new Map(succulent.comandos.map(c=>[c.ref,c]));
+t('suculenta fixture original 88 comandos',succulent.comandos.length===88);
+const unitSphere=C.sphere(1,48,24);
+const simpleSphere=C.repeatCompact(unitSphere,[[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],[1,0,0,0,0,1,0,0,0,0,1,0,3,0,0,1]]);
+t('esfera cerrada certificada',C.isCompact(simpleSphere)&&simpleSphere.proof.components===1&&simpleSphere.length===2*unitSphere.length);
+for(const cmd of succulent.comandos.filter(c=>c.tipo==='Polar')){
+ const p=succulentRefs.get(cmd.props.src.slice(1)).props,R=C.rotZYX(p.rx,p.ry,p.rz),m=[R[0][0],R[1][0],R[2][0],0,R[0][1],R[1][1],R[2][1],0,R[0][2],R[1][2],R[2][2],0,p.px,p.py,p.pz,1],source=C.xform(C.xform(unitSphere,[p.a,0,0,0,0,p.b,0,0,0,0,p.c,0,0,0,0,1]),m);
+ const matrices=Array.from({length:cmd.props.count},(_,i)=>{const a=2*Math.PI*i/cmd.props.count,c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]});
+ try{const compact=C.repeatCompact(source,matrices);t('suculenta '+cmd.ref,C.isCompact(compact)&&compact.proof.components===1&&compact.proof.copies===cmd.props.count&&compact.proof.minGap>0&&compact.length===source.length*cmd.props.count&&near(C.volume(compact),C.volume(source)*cmd.props.count,1e-6))}catch(e){t('suculenta '+cmd.ref,false,e.message)}
+}
 // Prueba exacta de matrices compactas: separación, volumen, área, límites,
  // exportación de las pequeñas y rechazo de contacto/intersección.
 const compactBox=C.repeatCompact(A,[trans(0,0,0),trans(30,0,0)]);

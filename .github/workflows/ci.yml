@@ -25,3 +25,7 @@ jobs:
       - name: Navegador real (frasco 68 comandos, matrices compactas)
         timeout-minutes: 7
         run: node tests/navegador-frasco-compacto.test.mjs
+
+      - name: Navegador real (suculenta 88 comandos, elipsoides compactos)
+        timeout-minutes: 7
+        run: node tests/navegador-suculenta.test.mjs
