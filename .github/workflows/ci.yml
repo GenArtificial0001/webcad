@@ -18,6 +18,8 @@ jobs:
         run: node tests/navegador-iman.test.mjs
       - name: Navegador real (empujar / tirar)
         run: node tests/navegador-empujar.test.mjs
+      - name: Navegador real como iPhone (plano pesado y liviano)
+        run: node tests/navegador-celular.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

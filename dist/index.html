@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v39.1</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v40</span></h1><p>CAD paramétrico en el navegador, con la arquitectura de FreeCAD · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -929,13 +929,57 @@ function toFBX(M){const parts=[];let size=0;const push=b=>{parts.push(b);size+=b
 
 Object.assign(C,{exp3D:{indexed,obj:toOBJ,ply:toPLY,tmf:to3MF,amf:toAMF,dae:toDAE,kmz:toKMZ,vrml:toVRML,step:toSTEP,tds:to3DS,fbx:toFBX,safeName},mul4});
 })(typeof window!=='undefined'?window:globalThis);
+/* ===== Plano liviano (.wcplano) =====
+   Un plano DWG/DXF ya leído (resultado de buildGeom) se guarda como binario compacto: el celular lo abre sin convertir
+   el DWG (que puede necesitar más de 2 GB) y sin el DXF intermedio.
+   - geomThin: si hay más segmentos que el límite, simplifica el trazo con la menor tolerancia que alcance:
+     los tramos encadenados más cortos que esa tolerancia se funden en uno; ninguna pieza desaparece ni se corta.
+   - packGeom / unpackGeom: cabecera JSON + buffers Float32 / Uint32 alineados a 4 bytes. */
+(function(G){
+const C=G.Core,MAGIC='WCPLANO1';
+// simplificación del trazo: los tramos encadenados (el final de uno es el inicio del siguiente, misma entidad) se van sumando
+// hasta medir eps y se reemplazan por un solo segmento; así ninguna curva se corta y nada desaparece salvo lo menor que eps/4
+function simp(b,eps,out){const P=b.pos,E=b.ei,n=E.length;let k=0,cs=-1,ce=-1,len=0,glued=false;const e2=eps/4;
+ const emit=(i0,i1,e)=>{if(out){const o=k*6;out.pos[o]=P[i0*6];out.pos[o+1]=P[i0*6+1];out.pos[o+2]=P[i0*6+2];out.pos[o+3]=P[i1*6+3];out.pos[o+4]=P[i1*6+4];out.pos[o+5]=P[i1*6+5];out.ei[k]=e}k++};
+ // resto final de una cadena: si es muy corto y viene pegado al tramo anterior, se suma a ese tramo (la curva termina donde debe)
+ const flush=()=>{if(cs<0)return;if(len>=e2)emit(cs,ce,E[ce]);else if(glued&&k>0){if(out){const o=(k-1)*6;out.pos[o+3]=P[ce*6+3];out.pos[o+4]=P[ce*6+4];out.pos[o+5]=P[ce*6+5]}}};
+ for(let s=0;s<n;s++){const o=s*6,d=Math.hypot(P[o+3]-P[o],P[o+4]-P[o+1],P[o+5]-P[o+2]),prev=s>0?s-1:-1;
+  const linked=prev>=0&&E[s]===E[prev]&&P[o]===P[prev*6+3]&&P[o+1]===P[prev*6+4]&&P[o+2]===P[prev*6+5];
+  if(cs>=0&&!linked){flush();cs=-1}
+  if(cs<0){cs=s;len=0;glued=linked&&k>0}
+  ce=s;len+=d;if(len>=eps){emit(cs,ce,E[ce]);cs=-1;len=0}}
+ flush();return k}
+function simpGroup(b,eps){const n=simp(b,eps,null);if(n===b.ei.length)return b;const out={pos:new Float32Array(n*6),ei:new Uint32Array(n)};simp(b,eps,out);return {...b,pos:out.pos,ei:out.ei}}
+// triángulos: se quitan los de lado mayor menor que t
+function triKeep(b,t,out){const P=b.pos,n=b.ei.length;let k=0;for(let s=0;s<n;s++){const o=s*9,m=Math.max(Math.hypot(P[o+3]-P[o],P[o+4]-P[o+1]),Math.hypot(P[o+6]-P[o+3],P[o+7]-P[o+4]),Math.hypot(P[o]-P[o+6],P[o+1]-P[o+7]));if(m>=t){if(out){out.pos.set(P.subarray(o,o+9),k*9);out.ei[k]=b.ei[s]}k++}}return k}
+function search(count,max,hi){let lo=0;if(count(hi)>max)hi*=1e3;for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(count(mid)>max)lo=mid;else hi=mid;if(hi-lo<=hi*1e-3)break}return hi}
+function geomThin(g,maxSeg=2.5e6,maxTri=1.5e6){const nseg=g.lb.reduce((a,b)=>a+b.ei.length,0),ntri=g.fb.reduce((a,b)=>a+b.ei.length,0);if(nseg<=maxSeg&&ntri<=maxTri)return {g,cut:0,eps:0};
+ const B=g.bbr||g.bb||[0,0,0,1,1,1],diag=Math.hypot(B[3]-B[0],B[4]-B[1])||1;let eps=0,tt=0,lb=g.lb,fb=g.fb;
+ if(nseg>maxSeg){eps=search(e=>g.lb.reduce((a,b)=>a+simp(b,e,null),0),maxSeg,diag*1e-3);lb=g.lb.map(b=>simpGroup(b,eps)).filter(b=>b.ei.length)}
+ if(ntri>maxTri){tt=search(t=>g.fb.reduce((a,b)=>a+triKeep(b,t,null),0),maxTri,diag*1e-3);fb=g.fb.map(b=>{const n=triKeep(b,tt,null);if(n===b.ei.length)return b;const out={pos:new Float32Array(n*9),ei:new Uint32Array(n)};triKeep(b,tt,out);return {...b,pos:out.pos,ei:out.ei}}).filter(b=>b.ei.length)}
+ const ns=lb.reduce((a,b)=>a+b.ei.length,0),nt=fb.reduce((a,b)=>a+b.ei.length,0);
+ return {g:{...g,lb,fb,nseg:ns,ntri:nt,lite:{seg:nseg,tri:ntri,eps,tri_min:tt}},cut:nseg-ns+ntri-nt,eps}}
+function packGeom(g){const meta=[],bufs=[];for(const k of ['lb','fb'])for(const b of g[k]){meta.push({k,l:b.l,c:b.c,np:b.pos.length,ne:b.ei.length});bufs.push(b.pos,b.ei)}
+ const rest={};for(const k in g)if(k!=='lb'&&k!=='fb')rest[k]=g[k];
+ const head=new TextEncoder().encode(JSON.stringify({v:1,meta,g:rest})),pad=(4-(8+4+head.length)%4)%4;let tot=8+4+head.length+pad;for(const b of bufs)tot+=b.byteLength;
+ const out=new Uint8Array(tot),dv=new DataView(out.buffer);out.set(new TextEncoder().encode(MAGIC));dv.setUint32(8,head.length,true);out.set(head,12);let o=12+head.length+pad;
+ for(const b of bufs){out.set(new Uint8Array(b.buffer,b.byteOffset,b.byteLength),o);o+=b.byteLength}return out}
+function unpackGeom(u8){if(new TextDecoder().decode(u8.subarray(0,8))!==MAGIC)throw new Error('no es un plano liviano de WebCAD');const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),hl=dv.getUint32(8,true);
+ const H=JSON.parse(new TextDecoder().decode(u8.subarray(12,12+hl)));if(H.v!==1)throw new Error('versión de plano liviano desconocida');let o=12+hl+(4-(12+hl)%4)%4;
+ const ab=u8.byteOffset%4===0?u8.buffer:u8.slice().buffer,base=u8.byteOffset%4===0?u8.byteOffset:0,g={...H.g,lb:[],fb:[]};
+ for(const m of H.meta){const pos=new Float32Array(ab,base+o,m.np);o+=m.np*4;const ei=new Uint32Array(ab,base+o,m.ne);o+=m.ne*4;g[m.k].push({l:m.l,c:m.c,pos,ei})}
+ if(o>u8.length)throw new Error('el plano liviano está incompleto');return g}
+// memoria aproximada para abrir un archivo (MB), medida con un DWG de 50 MB: LibreDWG + DXF de 327 MB + geometría ≈ 2,3–2,5 GB
+function openCostMB(ext,bytes){const mb=bytes/1048576;return Math.round(ext==='dwg'?mb*48+150:ext==='dxf'?mb*7+100:ext==='wcplano'?mb*14+80:mb*4)}
+Object.assign(C,{geomThin,packGeom,unpackGeom,openCostMB,WCPLANO:MAGIC});
+})(typeof window!=='undefined'?window:globalThis);
 </script>
 
 <script type="module">
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v39.1';const ERRS=[];let errSeen=new Set();
+const VER='v40';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1493,6 +1537,7 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'sample':mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'eglb':return exportGLB();
+ case 'elite':return exportLite();
  case 'joinl':return joinLines(sel);
  case 'solidify':return solidDialog();
  case 'exp3d':return expDialog();
@@ -1562,6 +1607,8 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
   if(['step','stp','iges','igs','brep'].includes(ext))return await importCAD(f,ext);
   if(ext==='stl'){const u8=new Uint8Array(await f.arrayBuffer()),P=parseMesh(u8,f.name),blob='m'+Date.now().toString(36);MESHC.set(blob,P);if(f.size<6e6)doc.blobs[blob]=ext+':'+b64e(u8);
    add('Mesh',{blob,file:f.name,scale:1},f.name.replace(/\.(stl|obj)$/i,''));view('iso');say(`${f.name}: ${P.length.toLocaleString('es-AR')} triángulos`);return}
+  if(ext==='wcplano'){const t0=performance.now();say(`Abriendo plano liviano ${f.name} (${fmt(f.size/1048576,1)} MB)…`);stage('leyendo el plano liviano',f.name);let u8=new Uint8Array(await f.arrayBuffer());if(u8[0]===0x1f&&u8[1]===0x8b){const {gunzipSync}=await import('three/addons/libs/fflate.module.js');u8=gunzipSync(u8)}return planPlace(f,ext,{g:C.unpackGeom(u8)},null,t0)}
+  if((ext==='dwg'||ext==='dxf')&&!f._force&&liteGuard(f,ext))return;
   if(ext!=='dwg'&&ext!=='dxf')throw new Error('Formato no compatible (WebCAD abre DWG, DXF, STEP, IGES, STL, GLB/glTF, FBX, OBJ, DAE y KMZ de SketchUp, 3DS, 3MF, PLY, USDZ, Rhino 3DM, ZIP y proyectos .json)');
   const head=new Uint8Array(await f.slice(0,4000).arrayBuffer());
   if(ext==='dwg'){const v=C.dwgVersion(head);f._ver=v;if(!v.name)throw new Error('no parece un DWG válido');
@@ -1573,13 +1620,18 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
   if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf));if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0?code:0}}
    else{const w=conv.w;conv.w=null;conv.state='none';conv.p=null;updConv();r=await runJob(w,'dwg',buf)}}
   else{let w=null;try{w=mkWorker()}catch{}r=w?await runJob(w,'dxf',buf):{g:C.buildGeom(new Uint8Array(buf))}}
+  planPlace(f,ext,r,small,t0)}
+ catch(e){stage(null);if(ext==='dwg'){dwgDialog(f.name,f._ver||null,e.message||String(e))}say('No se pudo abrir '+f.name+': '+(e.message||e))}}
+// coloca un plano ya leído (de DWG, DXF o plano liviano) en el documento
+function planPlace(f,ext,r,small,t0){
   stage('dibujando');const g=r.g,blob='b'+Date.now().toString(36);DXFC.set(blob,g);
   if(small)doc.blobs[blob]=small;else if(r.dxf&&r.dxf.length<4e6)doc.blobs[blob]=decodeDXF(r.dxf);
   RAW.set(blob,ext==='dxf'?f:(r.dxf||null));
-  const u=C.UNITS[g.units]||C.UNITS[0];const DH=C.defaultHidden(g);if((g.zones||[]).length>1)log(`El plano tiene ${g.zones.length} zonas de dibujo separadas; se muestra la principal (${fmt(g.zones[0].frac*100,1)} % de las líneas). Las demás están en Propiedades → Zonas del dibujo.`,1);if(DH.ignored)log(`El archivo marcaba ${DH.n} capas como apagadas, con la mayor parte del dibujo: se muestran todas (Propiedades → Capas para apagarlas).`,1);add('DXF',{blob,file:f.name,scale:u[1],hidden:JSON.stringify(DH.hidden)},f.name.replace(/\.(dxf|dwg)$/i,''));setMode(true);view('fit');stage(null);setTimeout(()=>pickIndex(g),1500);
+  const u=C.UNITS[g.units]||C.UNITS[0];const DH=g.wc&&Array.isArray(g.wc.hidden)?{hidden:g.wc.hidden}:C.defaultHidden(g);if((g.zones||[]).length>1)log(`El plano tiene ${g.zones.length} zonas de dibujo separadas; se muestra la principal (${fmt(g.zones[0].frac*100,1)} % de las líneas). Las demás están en Propiedades → Zonas del dibujo.`,1);if(DH.ignored)log(`El archivo marcaba ${DH.n} capas como apagadas, con la mayor parte del dibujo: se muestran todas (Propiedades → Capas para apagarlas).`,1);add('DXF',{blob,file:g.wc&&g.wc.file||f.name,scale:g.wc&&+g.wc.scale>0?+g.wc.scale:u[1],hidden:JSON.stringify(DH.hidden)},(g.wc&&g.wc.file||f.name).replace(/\.(dxf|dwg|wcplano)$/i,''));setMode(true);view('fit');stage(null);setTimeout(()=>pickIndex(g),1500);
   say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:''));if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
-  if(g.trunc)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])}
- catch(e){stage(null);if(ext==='dwg'){dwgDialog(f.name,f._ver||null,e.message||String(e))}say('No se pudo abrir '+f.name+': '+(e.message||e))}}
+  if(g.trunc&&!g.lite)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])
+ if(g.lite&&g.trunc)log(`${f.name}: al leer el plano original en la PC ya se llegó al máximo de segmentos que dibuja WebCAD; lo que quedó afuera allá tampoco está acá.`,1);
+ if(g.lite)log(`${f.name}: plano liviano exportado desde la PC. El trazo se simplificó de ${g.lite.seg.toLocaleString('es-AR')} a ${g.nseg.toLocaleString('es-AR')} segmentos uniendo tramos de menos de ${fmt(g.lite.eps,4)} unidades del dibujo; a la vista no cambia.`,1)}
 function convDialog(name,v){const ready=()=>modal(`<h2>Conversor DWG listo</h2><p>LibreDWG ya está cargado. Ahora sí podés abrir <b>${esc(name)}</b> (${esc(v.name)}).</p>`,[['Abrir archivo de AutoCAD',()=>{$('file').click()}],['Más tarde']]);
  if(conv.state==='loading'){modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Descargando LibreDWG…</p><p>Te aviso cuando esté listo.</p>`,[['Cerrar']]);prepareDWG().then(ready,e=>dwgDialog(name,v,e.message));return}
  modal(`<h2>${esc(name)} es un DWG (${esc(v.name)})</h2><p>Para abrirlo, WebCAD primero necesita el conversor <b>LibreDWG</b>: el mismo tipo de conversor externo que usa FreeCAD, pero integrado. Se descarga una sola vez (7,8 MB); el archivo no se abre todavía.</p><p>Cuando esté listo te aviso y lo abrís de nuevo.</p>`,
@@ -2521,9 +2573,9 @@ const TB=[['Archivo',[['open','Abrir','<path d="M3 7h6l2 2h10v10H3z"/>'],['conv'
  ['Copias',[['polar','Polar','<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><rect x="10" y="2" width="4" height="4"/><rect x="18" y="10" width="4" height="4"/><rect x="10" y="18" width="4" height="4"/><rect x="2" y="10" width="4" height="4"/>'],['array','Matriz','<rect x="3" y="9" width="5" height="6"/><rect x="10" y="9" width="5" height="6"/><rect x="17" y="9" width="4" height="6"/>'],['mirror','Simetría','<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>']]],
  ['Editar',[['undo','Deshacer','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'],['redo','Rehacer','<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'],['del','Borrar','<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'],['xmove','Mover','<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'],['xcopy','Copiar','<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'],['xrot','Girar','<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/>'],['xscale','Escalar','<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>'],['xbox','Caja de transformación','<rect x="5" y="5" width="14" height="14" stroke-dasharray="3 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>'],['xpaste','Pegar','<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>']]]];
 const ICON={};for(const [,bs] of TB)for(const [k,l,ic] of bs)ICON[k]=ic;
-const IC2={pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
+const IC2={elite:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 8h4M10 11h4M10 14h2"/>',pushpull:'<path d="M4 14l8 4 8-4-8-4z"/><path d="M12 3v9M9 6l3-3 3 3"/>',joinl:'<path d="M3 17l6-6M15 7l6 6M9 11h6"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/>',solidify:'<path d="M4 9l8-4 8 4-8 4z"/><path d="M4 9v5l8 4 8-4V9"/>',exp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M15 9l-6 6M9 9h6v6"/>',imp3d:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',eglb:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M9 12l3 3 3-3M12 8v7"/>',photo3d:'<rect x="3" y="6" width="12" height="10" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M15 11h2M17 8l4 3-4 3"/><path d="M21 16l-2 3h-3"/>',sel:'<path d="M5 3l14 8-6 1.5L10 19z"/>',selbox:'<rect x="3" y="5" width="18" height="14" stroke-dasharray="3 2"/><path d="M12 10l6 3-2.5.6L14 16z"/>',selfence:'<path d="M3 19L21 5" stroke-dasharray="4 3"/><circle cx="8" cy="9" r="2"/><circle cx="16" cy="16" r="2"/>',selmulti:'<path d="M4 3l9 5-4 1-2 4z"/><path d="M15 15h6M18 12v6"/>',selall:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',selinv:'<rect x="3" y="3" width="18" height="18"/><path d="M3 21L21 3"/>',selnone:'<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="M9 9l6 6M15 9l-6 6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlockall:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',xclip:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',plan:'<path d="M3 3h18v18H3z"/><path d="M3 12h9v9M12 3v5"/>',cube:'<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',ops:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cv:'<path d="M6 9l6 6 6-6"/>'};
 const MENU=[
- {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
+ {k:'archivo',l:'Archivo',ic:'file',g:[['Abrir y guardar',[['open','Abrir','DWG, DXF, STEP, IGES, modelos 3D o proyecto','Ctrl+O'],['imp3d','Modelo 3D','GLB, FBX, OBJ, SketchUp (DAE/KMZ), 3DS, 3MF, Rhino, ZIP'],['conv','Preparar DWG','Descarga el conversor de AutoCAD'],['save','Guardar proyecto','Archivo .webcad.json con todo','Ctrl+S'],['sample','Ejemplo','Carga el modelo de muestra'],['new','Nuevo','Documento vacío']]],['Exportar',[['stl','STL','Malla para impresión 3D'],['elite','Plano liviano para el celular','DWG o DXF pesado → .wcplano que el celular abre en segundos'],['eglb','GLB (3D con colores)','Para SketchUp, Blender, la web o realidad aumentada'],['exp3d','Otros formatos 3D','STEP (SolidWorks), FBX, OBJ, SketchUp, 3DS, Rhino, 3MF y más'],['edxf','DXF','Dibujo para AutoCAD'],['draw','Plano 2D (SVG)','Lámina con vistas, cotas y rótulo']]]]},
  {k:'planta',l:'Dibujo y BIM',ic:'plan',g:[['Dibujo',[['linep','Línea','Clic en cada punto · Enter termina','L'],['rectp','Rectángulo','Dos esquinas opuestas','R'],['to3d','Convertir en 3D','Muro o volumen desde las líneas seleccionadas'],['joinl','Unir líneas','Extremos que se tocan quedan en una sola','J'],['solidify','Solidificar','Contorno cerrado → placa con espesor']]],['Estructura',[['grid','Ejes','Grilla con burbujas y cotas'],['cols','Columnas','Una en cada cruce de ejes'],['wall','Muro','Con espesor y altura'],['open2','Abertura','Puerta, portón o ventana en un muro']]],['Equipamiento y zonas',[['equip','Equipo','Con zona de mantenimiento'],['zone','Local','Zona con nombre y superficie']]],['Anotación',[['dimc','Cota','Tocá dos puntos'],['textp','Texto','Nombres y notas'],['layers','Capas','Color, tipo de línea, visibilidad y candado']]]]},
  {k:'modelado',l:'Modelado 3D',ic:'cube',g:[['Editar con el mouse',[['pushpull','Empujar / Tirar','Arrastrá una cara: alto, largo, ancho o radio · o levantá un contorno','Q'],['xscale','Escalar','Punto fijo y factor','E'],['xbox','Caja de transformación','Manijas para mover, ampliar y girar','T']]],['Piezas básicas',[['box','Cubo',''],['cyl','Cilindro',''],['sph','Esfera',''],['ellip','Elipsoide','Esfera estirada: tres radios'],['label3d','Rótulo 3D','Texto impreso sobre una cara, plano o curvo'],['organic','Orgánico','Piel continua desde un esqueleto: manos, pies, formas libres'],['cone','Cono',''],['torus','Toroide','']]],['Desde un Sketch',[['skedit','Dibujar sketch','Editor con restricciones y cotas'],['sketch','Sketch rápido','Rectángulo, círculo, polígono o DXF'],['pad','Pad','Extruir'],['pocket','Pocket','Vaciar'],['rev','Revolución','Girar alrededor de un eje'],['groove','Ranura','Quitar girando'],['loft','Loft','Transición entre dos perfiles']]],['Con inteligencia artificial',[['photo3d','De foto a 3D','Subí fotos de un objeto real y Claude lo arma en piezas editables']]]]},
  {k:'ops',l:'Operaciones',ic:'ops',g:[['Booleanas',[['fuse','Unión','Suma dos sólidos'],['cut','Corte','Resta B de A'],['common','Común','Lo que comparten']]],['Copias',[['array','Matriz','En línea'],['polar','Polar','En círculo'],['mirror','Simetría','En espejo']]]]},
@@ -3090,7 +3142,7 @@ async function importZip(f){say('Descomprimiendo '+f.name+'…');let Z;
  try{const {unzipSync}=await import('three/addons/libs/fflate.module.js');Z=unzipSync(new Uint8Array(await f.arrayBuffer()))}catch(e){return say('No se pudo descomprimir '+f.name+': '+modelErr(e))}
  const files=new Map();for(const [n,u] of Object.entries(Z))if(u&&u.length&&!/(^|\/)(__MACOSX\/|\.)/.test(n))files.set(n.split('/').pop(),u);
  const mains=[...files.keys()].filter(n=>C.MODEL_FMT[extOf(n)]).sort((a,b)=>MODEL_ORDER.indexOf(extOf(a))-MODEL_ORDER.indexOf(extOf(b)));
- const other=[...files.keys()].filter(n=>/\.(dxf|dwg|step|stp|iges|igs|brep|stl|json)$/i.test(n));
+ const other=[...files.keys()].filter(n=>/\.(dxf|dwg|step|stp|iges|igs|brep|stl|json|wcplano)$/i.test(n));
  if(mains.length){const best=extOf(mains[0]),aux=new Map([...files].filter(([n])=>MODEL_AUX.test(n)));
   for(const m of mains.filter(n=>extOf(n)===best)){const fs=new Map(aux);fs.set(m,files.get(m));await importModel(m,fs)}}
  for(const n of other)await importFile(new File([files.get(n)],n));
@@ -3355,11 +3407,40 @@ App.empujar=(id,cara,d)=>{// cara: 'arriba','abajo','x+','x-','y+','y-' en el mu
  const D={...H,plan:pl,d:0,typed:''};D.base=ppBase(D);ppSave(D);const keep=PP;PP=keep||{drag:null};PP.drag=D;ppCommit(D,d);if(!keep)PP=null;return id};
 App.accion=k=>act(k);// ejecuta un comando del menú por su clave, como un clic
 App._pp={resaltado:()=>PPH?PPH.geometry.attributes.position.count:0,mirar:id=>look3D([id]),start:ppStart,stop:ppStop,activo:()=>!!PP,inside:ppInside};
+/* ======= Planos pesados en el celular =======
+   Un DWG de 50 MB necesita unos 2,3 GB de memoria para convertirse (medido con LibreDWG): en la PC entra, en el celular
+   el navegador cierra la página. Por eso:
+   - Antes de convertir en un celular, se estima la memoria; si no alcanza, se avisa en lugar de romperse (se puede intentar igual).
+   - En la PC, Archivo → Exportar → Plano liviano para el celular guarda el plano ya leído como .wcplano (comprimido),
+     con el trazo simplificado solo lo justo para entrar en la memoria de un teléfono.
+   - El celular abre el .wcplano directo, sin LibreDWG ni DXF intermedio. */
+let PHONE_FORCE=null,LITE_LAST='';
+const LITE_SEG=2.5e6,LITE_TRI=1.5e6;
+function isPhone(){if(PHONE_FORCE!==null)return PHONE_FORCE;const u=navigator.userAgent||'';return /iPhone|iPad|iPod|Android|Mobile/i.test(u)||(navigator.maxTouchPoints>1&&/Macintosh/.test(u))}
+// memoria que el navegador del celular tolera antes de cerrar la página (MB); en iOS no hay forma de consultarla
+function phoneBudgetMB(){const dm=+navigator.deviceMemory;return dm>0?Math.min(1500,Math.max(500,dm*1024*.3)):900}
+function liteGuard(f,ext){if(!isPhone())return false;const need=C.openCostMB(ext,f.size),bud=phoneBudgetMB();if(need<=bud)return false;
+ const gb=need>=1024?fmt(need/1024,1)+' GB':fmt(need,0)+' MB';LITE_LAST=f.name;
+ modal(`<h2>Plano demasiado pesado para el celular</h2><p><b>${esc(f.name)}</b> pesa ${fmt(f.size/1e6,1)} MB. Para convertirlo hacen falta unos <b>${gb}</b> de memoria y el navegador del celular cierra la página antes de llegar (en la PC sí entra).</p>
+  <p><b>Para verlo en el celular:</b></p><ol><li>Abrilo en la PC con WebCAD.</li><li>Elegí <b>Archivo → Exportar → Plano liviano para el celular</b>.</li><li>Mandate el archivo <b>.wcplano</b> (WhatsApp, mail o Drive) y abrilo acá con Archivo → Abrir.</li></ol>
+  <p>Trae todo el dibujo, capas y textos; el trazo se simplifica solo lo necesario y a la vista no cambia. Se abre en segundos.</p>`,
+  [['Intentar igual (puede cerrarse)',()=>{f._force=true;importFile(f)}],['Entendido']]);
+ say(`${f.name}: necesita unos ${gb} de memoria; en el celular conviene abrir el plano liviano exportado desde la PC`);return true}
+function liteTarget(){const s=sel.map(byId).find(o=>o&&o.type==='DXF'&&DXFC.get(o.p.blob));if(s)return s;return doc.objects.find(o=>o.type==='DXF'&&o.vis&&DXFC.get(o.p.blob))||doc.objects.find(o=>o.type==='DXF'&&DXFC.get(o.p.blob))}
+async function exportLite(){const o=liteTarget();if(!o)return say('Abrí primero el plano DWG o DXF (en la PC) y después exportalo como plano liviano');
+ const g=DXFC.get(o.p.blob);say(`Preparando el plano liviano de ${o.label}… (con planos muy grandes tarda unos segundos)`);await new Promise(r=>setTimeout(r,60));
+ try{const t0=performance.now(),T=C.geomThin(g,LITE_SEG,LITE_TRI),g2={...T.g,wc:{file:o.p.file,scale:o.p.scale,hidden:(()=>{try{return JSON.parse(o.p.hidden||'[]')}catch{return []}})()}};
+  const raw=C.packGeom(g2),{gzipSync}=await import('three/addons/libs/fflate.module.js'),z=gzipSync(raw,{level:6}),name=String(o.p.file||o.label||'plano').replace(/\.(dwg|dxf)$/i,'').replace(/[^\w\- ]/g,'_')+'.wcplano';
+  await offer(name,z,'Plano liviano');
+  say(`${name}: ${fmt(z.length/1048576,1)} MB · ${g2.nseg.toLocaleString('es-AR')} segmentos`+(T.cut?` (de ${g.nseg.toLocaleString('es-AR')}; tramos de menos de ${fmt(T.eps,4)} unidades unidos)`:' (sin simplificar)')+` · ${fmt((performance.now()-t0)/1000,1)} s. Mandalo al celular y abrilo con Archivo → Abrir`)}
+ catch(e){say('No se pudo preparar el plano liviano: '+(e.message||e))}}
+App._liviano={forzarCelular:v=>{PHONE_FORCE=v==null?null:!!v},celular:isPhone,presupuesto:phoneBudgetMB,ultimoAviso:()=>LITE_LAST,exportar:exportLite,
+ abrir:async(nombre,bytes)=>importFile(new File([bytes],nombre))};
 /* ======= arranque ======= */
 if(THREE){let saved=null;try{saved=JSON.parse(localStorage.getItem('webcad-doc')||'null')}catch{}
  if(saved&&Array.isArray(saved.objects)&&saved.objects.length){doc={objects:saved.objects,blobs:saved.blobs||{},tags:saved.tags||{},layers:saved.layers||null}}else loadSample();
  let crashed=null;try{crashed=JSON.parse(localStorage.getItem('webcad-stage')||'null');localStorage.removeItem('webcad-stage')}catch{}
- recompute();view('iso');updConv();if(crashed)modal(`<h2>La página se cerró al abrir ${esc(crashed.file||'un archivo')}</h2><p>Se interrumpió en la etapa: <b>${esc(crashed.stage||'—')}</b>. Lo más probable es que el navegador se haya quedado sin memoria con un plano muy grande.</p><p>Probá cerrar otras pestañas y volver a abrirlo. Si se repite, contame en qué etapa se cortó.</p>`,[['Entendido']]);$('sideTab').onclick=()=>setSide(false);try{if(localStorage.getItem('webcad.noside'))setSide(true)}catch(_){}
+ recompute();view('iso');updConv();if(crashed)modal(`<h2>La página se cerró al abrir ${esc(crashed.file||'un archivo')}</h2><p>Se interrumpió en la etapa: <b>${esc(crashed.stage||'—')}</b>. Lo más probable es que el navegador se haya quedado sin memoria con un plano muy grande.</p><p>Probá cerrar otras pestañas y volver a abrirlo. Si se repite, contame en qué etapa se cortó.</p>${isPhone()?'<p><b>En el celular:</b> los planos muy pesados conviene abrirlos en la PC y exportarlos con <b>Archivo → Exportar → Plano liviano para el celular</b>; ese archivo .wcplano se abre acá en segundos.</p>':''}`,[['Entendido']]);$('sideTab').onclick=()=>setSide(false);try{if(localStorage.getItem('webcad.noside'))setSide(true)}catch(_){}
  log('Listo. Probá: App.add("Cylinder",{radius:4,height:30,px:20,py:15})',1)}
 }
 

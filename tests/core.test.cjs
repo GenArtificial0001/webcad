@@ -174,5 +174,23 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  t('pad: la cara del sketch no se empuja',C.ppPlan('Pad',{length:10,mode:'one'},[0,0,-1],[0,0,0],{skN:[0,0,1],skO:[0,0,0]})===null);
  t('sólido sin medida directa',C.ppPlan('Boolean',{},[0,0,1],[0,0,0])===null);
 }
+{ // plano liviano (.wcplano): simplificar el trazo sin cortar curvas, empaquetar y volver idéntico, estimar memoria
+ const seg=(pts,e)=>{const P=[],E=[];for(let i=0;i<pts.length-1;i++){P.push(...pts[i],...pts[i+1]);E.push(e)}return {P,E}};
+ const arc=[];for(let i=0;i<=400;i++){const a=Math.PI*i/400;arc.push([Math.cos(a)*100,Math.sin(a)*100,0])}// media circunferencia en 400 tramos
+ const A=seg(arc,0),Ln=seg([[0,-50,0],[100,-50,0]],1),Tiny=seg([[500,500,0],[500.001,500,0]],2);
+ const lb=[{l:0,c:7,pos:new Float32Array([...A.P,...Ln.P,...Tiny.P]),ei:new Uint32Array([...A.E,...Ln.E,...Tiny.E])}];
+ const g={lb,fb:[],nseg:402,ntri:0,bb:[-100,-50,0,500,500,0],bbr:[-100,-50,0,500,500,0],texts:[{t:'A'}],lnames:[{n:'0'}],units:4};
+ t('liviano: si entra no se toca',C.geomThin(g,1000).cut===0);
+ const T=C.geomThin(g,60),P=T.g.lb[0].pos,E=T.g.lb[0].ei;t('liviano: respeta el máximo',T.g.nseg<=60&&T.g.nseg>=30,T.g.nseg);
+ const arcS=[];for(let i=0;i<E.length;i++)if(E[i]===0)arcS.push(i);
+ t('liviano: la curva sigue entera (empieza y termina igual, tramos encadenados)',Math.abs(P[arcS[0]*6]-100)<1e-4&&Math.abs(P[arcS[arcS.length-1]*6+3]+100)<1e-3&&arcS.every((s,k)=>k===0||Math.hypot(P[s*6]-P[arcS[k-1]*6+3],P[s*6+1]-P[arcS[k-1]*6+4])<1e-6));
+ t('liviano: la línea larga queda',[...E].includes(1));t('liviano: lo menor que la tolerancia/4 se va',![...E].includes(2));
+ t('liviano: los puntos están sobre la curva (error menor que la tolerancia)',arcS.every(s=>Math.abs(Math.hypot(P[s*6],P[s*6+1])-100)<T.eps+1e-3));
+ const pk=C.packGeom({...T.g,wc:{file:'a.dwg',scale:1,hidden:[3]}}),U=C.unpackGeom(pk);
+ t('liviano: ida y vuelta idéntica',U.lb.length===1&&U.lb[0].pos.length===P.length&&U.lb[0].pos.every((v,i)=>v===P[i])&&U.lb[0].ei.every((v,i)=>v===E[i])&&U.texts[0].t==='A'&&U.wc.hidden[0]===3&&U.lite.seg===402);
+ const odd=new Uint8Array(pk.length+1);odd.set(pk,1);t('liviano: también desde un buffer desalineado',C.unpackGeom(odd.subarray(1)).lb[0].ei.length===E.length);
+ let bad='';try{C.unpackGeom(new Uint8Array(20))}catch(e){bad=e.message}t('liviano: rechaza lo que no es un plano liviano',/no es un plano liviano/.test(bad));
+ t('memoria: DWG de 50 MB ≈ 2,5 GB (medido 2,3 GB)',Math.abs(C.openCostMB('dwg',50.7*1048576)-2584)<5&&C.openCostMB('dwg',3.5*1048576)<400);
+}
 t('dwg versión',C.dwgVersion(new Uint8Array([65,67,49,48,51,50])).name==='AutoCAD 2018');
 console.log(`Núcleo: ${ok} correctas, ${bad} fallas`);process.exit(bad?1:0);
