@@ -76,7 +76,8 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `35-laminas-pdf.js` | Lámina alrededor del dibujo (`sheetFit` elige la escala normal), PDF a escala (`sheetPdf`: recorta al marco, grosores por tipo, trazos/eje, textos, rellenos, sólidos en planta con `viewEdges`); tipo `Sheet` en `02-tipos-de-objetos.js` | TechDraw Page/Template de FreeCAD; Layout y Plot de AutoCAD |
 | `36-corte-vivo.js` | Corte en vivo: `renderer.clippingPlanes` global, tapas con las caras de atrás en color (`secApply` corre después de `render0`), contorno del plano, barra X/Y/Z, posición, invertir | Section Plane de SketchUp; Clipping de FreeCAD |
 | `37-unidades.js` | Unidades y precisión: `UNI`, `UF`, `toMM`, `fmtL` (en `00-arranque.js`), `unitsSet`, diálogo; `parsePt` y Mover aceptan sufijos de unidad; el documento guarda `units` | UNITS de AutoCAD; Unidades de FreeCAD |
-| `38-inicio.js` | Inicio de la aplicación | — |
+| `38-versiones.js` | Versiones en IndexedDB (`webcad-versiones`: almacén `v` de versiones y `b` de archivos compartidos), foto sincrónica del documento (`verCapture`) y guardado en fila (`verStore`), automáticas, poda, restaurar, diálogo | Autoguardado y recuperación de FreeCAD; historial de versiones de Fusion 360 |
+| `39-inicio.js` | Inicio de la aplicación | — |
 
 ## Flujo de trabajo
 

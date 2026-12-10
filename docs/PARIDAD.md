@@ -78,7 +78,7 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Planos pesados en el celular | ✅ v40 (plano liviano) | navegador-celular |
 | Unidades configurables (mm, cm, m, pulgadas) y precisión | ✅ v51 unidad de trabajo y decimales; lo escrito se toma en esa unidad o con la suya (2.5m, 30cm); se guarda con el proyecto | smoke «unidades…», navegador-unidades |
 | Deshacer / rehacer | ✅ (dentro de la sesión) | smoke |
-| Autoguardado con versiones recuperables | ⬜ **punto 8** | pendiente |
+| Autoguardado con versiones recuperables | ✅ v52 IndexedDB: cada 3 min con cambios, al salir, antes de Nuevo/Ejemplo/Abrir/Restaurar y a mano con nombre; sobrevive a recargar; restaurar se deshace con Ctrl+Z | smoke «versiones», navegador-versiones |
 
 ## 7. Más adelante (sin fecha)
 
