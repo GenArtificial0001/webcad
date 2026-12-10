@@ -313,3 +313,18 @@ Pruebas: smoke «unidades y precisión» ampliada (conversiones del panel y qué
 Limitaciones: la lista de puntos de una Línea («x,y; …») y las expresiones siguen en milímetros.
 
 Siguiente: elipse, chaflán 2D y empalme entre dos líneas distintas.
+
+## Entrega v54 — 2026-12-10 / Claude (Opus 5.5)
+Segundo punto del pedido «Próximos pasos de WebCAD»: elipse, chaflán 2D y empalme entre dos líneas.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DIB-003 | Implementado; verificado en Chrome real | `core/07-dibujo-2d.js`: `chamferCorner`, `joinCorner` (empalme o chaflán entre dos líneas: cruce de los tramos tocados, lado que queda según dónde se tocó, mueve el extremo más cercano al cruce, arco con la comba del lado del cruce), `ellipsePts`. `21-dibujo.js`: herramienta `ellipse` (16 arcos por tres puntos de la elipse; ejes iguales → círculo), `bnum` guarda las combas con 8 decimales. `32-editar-2d.js`: modo `chamfer` y flujo de dos líneas en Empalme y Chaflán. |
+
+Defecto corregido: desde v46 las combas de los arcos dibujados se redondeaban a 0,1 (como las coordenadas), lo que deformaba los arcos que no eran medias vueltas. Prueba de regresión: smoke «las combas se guardan con precisión» y el error de la elipse en Chrome.
+
+Pruebas: núcleo (7 casos nuevos), smoke «dibujo 2D…» ampliada, `tests/navegador-dibujo-2d.test.mjs` en Chrome real (13 de 13: elipse con tres clics que sigue la curva con error 2·10⁻³, empalme entre dos líneas que alarga una y recorta la otra con arco de 200, chaflán de 150 en una esquina).
+
+Limitaciones: la elipse es una polilínea de arcos (no una elipse exacta); empalme y chaflán entre dos líneas trabajan con tramos rectos de los extremos.
+
+Siguiente: DXF con arcos y bloques reales.

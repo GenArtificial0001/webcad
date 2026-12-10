@@ -68,6 +68,26 @@ try {
   await ev('App.redo&&App.redo()'); await sleep(200); await key('Escape', 'Escape', 27); await sleep(200);
   await ev(`App._sel([])`); await ev(`App.accion('fit')`); await sleep(500); await shot('d2-2-modificado.png');
   t('Esc sale del modo', (await ev('App._e2.estado()')) === null);
+  // todo lo de esta parte a la vista antes de tocar (lejos de las barras)
+  const H1 = await ev(`App.add('Linea',{pts:'${X + 4000},${Y - 3000}; ${X + 4800},${Y - 3000}'})`), V1 = await ev(`App.add('Linea',{pts:'${X + 5000},${Y - 3500}; ${X + 5000},${Y - 2000}'})`), Lc = await ev(`App.add('Linea',{pts:'${X + 6000},${Y - 3000}; ${X + 7000},${Y - 3000}; ${X + 7000},${Y - 2000}'})`);
+  await ev(`App._sel([])`); await ev(`App.accion('fit')`); await sleep(400); await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='zout');b&&b.click();return 1})()`); await sleep(500); await ev(`(()=>{const b=[...document.querySelectorAll('.vb button')].find(x=>x.dataset.v==='zout');b&&b.click();return 1})()`); await sleep(500);
+  // elipse con tres clics: 16 arcos que siguen la elipse (error menor al 0,5 %)
+  await ev(`App.dibujar('ellipse')`); for (const [x, y] of [[X + 2000, Y - 3000], [X + 2600, Y - 3000], [X + 2000, Y - 2700]]) await click(await scr(x, y)); await sleep(200);
+  const el = await P(await lastId()), EP = el.pts.split(';').map(q => q.split(',').map(Number)), EB = el.arc.split(';').map(Number);
+  const arcPt = (a, b, bu, t) => { const c = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...c), th = 4 * Math.atan(bu), r = L * (1 + bu * bu) / (4 * Math.abs(bu)), k = (1 - bu * bu) / (4 * bu), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], o = [m[0] - c[1] * k, m[1] + c[0] * k], a0 = Math.atan2(a[1] - o[1], a[0] - o[0]); return [o[0] + r * Math.cos(a0 + th * t), o[1] + r * Math.sin(a0 + th * t)] };
+  // la elipse dibujada (los clics caen en píxeles enteros): centro, semiejes y giro desde sus vértices 0 y 4
+  const ec = [EP.reduce((u, q) => u + q[0], 0) / 16, EP.reduce((u, q) => u + q[1], 0) / 16], ea = Math.hypot(EP[0][0] - ec[0], EP[0][1] - ec[1]), eb = Math.hypot(EP[4][0] - ec[0], EP[4][1] - ec[1]), er = Math.atan2(EP[0][1] - ec[1], EP[0][0] - ec[0]);
+  let worst = 0; for (let i = 0; i < EP.length; i++) for (const tt of [.25, .5, .75]) { const q = arcPt(EP[i], EP[(i + 1) % EP.length], EB[i], tt), dx = q[0] - ec[0], dy = q[1] - ec[1], u = dx * Math.cos(er) + dy * Math.sin(er), v = -dx * Math.sin(er) + dy * Math.cos(er), e = Math.abs((u / ea) ** 2 + (v / eb) ** 2 - 1); worst = Math.max(worst, e) }
+  t('Elipse con tres clics (≈ 1200 × 600), como 16 arcos que la siguen', el.closed && EP.length === 16 && Math.abs(ea - 600) < 20 && Math.abs(eb - 300) < 20 && worst < 0.005, `a ${ea.toFixed(1)} b ${eb.toFixed(1)} error ${worst.toExponential(2)}`);
+  // empalme entre dos líneas que no se tocan
+  await ev(`App.accion('fillet2d')`); await ev(`App._e2.medida('fillet',200)`); const n1 = await ev('App.list().length');
+  await click(await scr(X + 4300, Y - 3000)); await click(await scr(X + 5000, Y - 2300)); await sleep(200);
+  const h1 = await P(H1), v1 = await P(V1), arc = await P(await lastId());
+  t('Empalme entre dos líneas: una se alarga, la otra se recorta y aparece el arco de 200', h1.pts === `${X + 4000},${Y - 3000}; ${X + 4800},${Y - 3000}` && v1.pts === `${X + 5000},${Y - 2800}; ${X + 5000},${Y - 2000}` && (await ev('App.list().length')) === n1 + 1 && arc.pts === `${X + 4800},${Y - 3000}; ${X + 5000},${Y - 2800}` && /^0\.414/.test(arc.arc), `${h1.pts} | ${v1.pts} | ${arc.pts} ${arc.arc}`);
+  // chaflán en una esquina
+  await ev(`App.accion('chamfer2d')`); await ev(`App._e2.medida('chamfer',150)`); await click(await scr(X + 6995, Y - 2995));
+  t('Chaflán de 150 en la esquina', (await P(Lc)).pts === `${X + 6000},${Y - 3000}; ${X + 6850},${Y - 3000}; ${X + 7000},${Y - 2850}; ${X + 7000},${Y - 2000}`, (await P(Lc)).pts);
+  await key('Escape', 'Escape', 27); await ev(`App._sel([])`); await shot('d2-3-elipse-empalme.png');
   const errs = logs.filter(l => /EXC|Error/.test(l)); t('sin errores en la consola', !errs.length, errs.slice(0, 3).join(' | '));
 } catch (e) { console.log('ERROR', e.stack || e.message); bad++ }
 finally { console.log(`Navegador (dibujo 2D y modificar): ${ok} bien, ${bad} mal`); try { ws && ws.close() } catch { } chrome.kill(); srv.close(); try { fs.rmSync(prof, { recursive: true, force: true }) } catch { } process.exit(bad ? 1 : 0) }

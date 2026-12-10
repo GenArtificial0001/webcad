@@ -48,10 +48,10 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Herramienta | Estado | Requisito |
 |---|---|---|
 | Línea, polilínea, rectángulo | ✅ | navegador-iman |
-| Círculo, arco, polilínea con arcos, polígono, elipse | ✅ v46 círculo, arco por 3 puntos, arco tangente en la polilínea (A), polígono regular · ⬜ elipse | core «comba…», smoke «dibujo 2D…», navegador-dibujo-2d |
+| Círculo, arco, polilínea con arcos, polígono, elipse | ✅ v46 círculo, arco por 3 puntos, arco tangente en la polilínea (A), polígono regular · ✅ v54 elipse (16 arcos, como PELLIPSE) | core «comba…», smoke «dibujo 2D…», navegador-dibujo-2d |
 | Desfase (offset) | ✅ v46 rectos y arcos | core, navegador-dibujo-2d |
 | Recortar / alargar | ✅ v46 (alargar: extremos rectos) | core, navegador-dibujo-2d |
-| Empalme y chaflán 2D | ✅ v46 empalme en la esquina de una polilínea · ⬜ entre dos líneas distintas y chaflán 2D | core, navegador-dibujo-2d |
+| Empalme y chaflán 2D | ✅ v46 empalme en una esquina · ✅ v54 chaflán 2D y empalme/chaflán entre dos líneas distintas (recorta o alarga ambas) | core, navegador-dibujo-2d |
 | Sombreado | ✅ v47 tocando adentro, con huecos; rayado, cuadriculado, horizontal, vertical y sólido; sigue a su contorno | core «sombreado…», smoke, navegador-sombreado-bloques |
 | Bloques propios (crear / insertar) | ✅ v47 crear, insertar con el mouse, editar (todas las copias cambian), mover/girar/escalar copias | smoke, navegador-sombreado-bloques |
 | Unir, imán de extremos, pinzamientos | ✅ v37 | navegador-iman |

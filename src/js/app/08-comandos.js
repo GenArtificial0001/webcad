@@ -53,8 +53,10 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'offset2d':return E2&&E2.op==='offset'?e2Stop(true):e2Start('offset');
  case 'trim2d':return E2&&E2.op==='trim'?e2Stop(true):e2Start('trim');
  case 'extend2d':return E2&&E2.op==='extend'?e2Stop(true):e2Start('extend');
+ case 'chamfer2d':return E2&&E2.op==='chamfer'?e2Stop(true):e2Start('chamfer');
  case 'fillet2d':return E2&&E2.op==='fillet'?e2Stop(true):e2Start('fillet');
  case 'circlep':return drawStart('circle');
+ case 'ellipsep':return drawStart('ellipse');
  case 'arcp':return drawStart('arc');
  case 'polyp':return drawStart('poly');
  case 'to3d':return to3D();

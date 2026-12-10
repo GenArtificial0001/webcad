@@ -6,6 +6,8 @@ const DG=THREE?new THREE.Group():null;if(DG)scene.add(DG);
 const SNAPN={cen:'Centro',v3:'Vértice',m3:'Punto medio de arista',c3:'Centro de cara',f3:'Sobre la cara',end:'Extremo',own:'Punto dibujado',int:'Intersección',mid:'Punto medio',per:'Perpendicular'};
 const SNAPK={end:0,own:0,int:1,mid:2,cen:2,per:3};
 const SNAPSVG={cen:'<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.2"/>',v3:'<rect x="2" y="2" width="12" height="12"/>',m3:'<path d="M8 2L14.5 14H1.5z"/>',c3:'<circle cx="8" cy="8" r="6"/><path d="M8 5v6M5 8h6"/>',f3:'<path d="M2 5l6-3 6 3v6l-6 3-6-3z"/>',end:'<rect x="2" y="2" width="12" height="12"/>',own:'<rect x="2" y="2" width="12" height="12"/>',mid:'<path d="M8 2L14.5 14H1.5z"/>',int:'<path d="M2 2l12 12M14 2L2 14"/>',per:'<path d="M2 14h12M7 14V2M2 9h5"/>'};
+// combas con 8 decimales: redondearlas como coordenadas (0,1) deformaba los arcos chicos
+const bnum=b=>String(+(+b).toFixed(8));
 const r1=v=>Math.round(v*10)/10,num=v=>String(r1(v)),angDeg=(dx,dy)=>{let a=Math.atan2(dy,dx)*180/Math.PI;if(a<0)a+=360;return a};
 const orthoPt=(a,p)=>Math.abs(p[0]-a[0])>=Math.abs(p[1]-a[1])?[p[0],a[1]]:[a[0],p[1]];
 
@@ -70,10 +72,15 @@ function drawResolve(e){const D=DRAW,last=D.pts[D.pts.length-1];return pickPt(e,
 // forma que se crearía con lo marcado y el cursor (null: la vista previa es la polilínea marcada)
 function drawShape(D,fin){const P=D.pts,c=fin?null:D.cur,n=P.length;
  if(D.kind==='line'&&D.bul.some(Boolean)||D.kind==='line'&&D.am&&c&&n>=2){const Q=c?[...P,c]:P.slice(),B=c?[...D.bul,D.am?drawTanBul(D,c):0]:D.bul.slice();return {P:Q,B,closed:false}}
+ // elipse: centro, extremo del primer eje y el otro semieje (distancia al eje); se guarda como 16 arcos, como PELLIPSE de AutoCAD
+ if(D.kind==='ellipse'){if(n<1||(n<2&&!c))return null;const ax=n>=2?P[1]:c,a=Math.hypot(ax[0]-P[0][0],ax[1]-P[0][1]);if(a<1e-9)return null;if(n<2)return {P:[P[0],ax],B:[0],closed:false};
+  const rot=Math.atan2(ax[1]-P[0][1],ax[0]-P[0][0]),q=n>=3?P[2]:c,b=D.eb!=null?D.eb:q?Math.abs(-(q[0]-P[0][0])*Math.sin(rot)+(q[1]-P[0][1])*Math.cos(rot)):0;if(b<1e-9)return null;return ellipseShape(P[0],a,b,rot)}
  if(D.kind==='circle'){const q=n>=2?P[1]:c;if(n<1||!q)return null;const r=Math.hypot(q[0]-P[0][0],q[1]-P[0][1]);if(r<1e-9)return null;return {P:[[P[0][0]+r,P[0][1]],[P[0][0]-r,P[0][1]]],B:[1,1],closed:true,r}}
  if(D.kind==='arc'){const q=n>=3?P[2]:c;if(n<2||!q)return n===1&&c?{P:[P[0],c],B:[0],closed:false}:null;const b=C.bulgeFrom3(P[0],P[1],q);return {P:[P[0],q],B:[b],closed:false}}
  if(D.kind==='poly'){const q=n>=2?P[1]:c;if(n<1||!q||Math.hypot(q[0]-P[0][0],q[1]-P[0][1])<1e-9)return null;return {P:C.polygonPts(P[0],q,D.n),B:Array(D.n).fill(0),closed:true}}
  return null}
+function ellipseShape(c,a,b,rot,N=16){if(Math.abs(a-b)<1e-9)return {P:[[c[0]+a*Math.cos(rot),c[1]+a*Math.sin(rot)],[c[0]-a*Math.cos(rot),c[1]-a*Math.sin(rot)]],B:[1,1],closed:true,r:a,a,b};
+ const V=C.ellipsePts(c,a,b,rot,N),M=C.ellipsePts(c,a,b,rot+0,2*N),Bu=V.map((p,i)=>C.bulgeFrom3(p,M[2*i+1],V[(i+1)%N]));return {P:V,B:Bu,closed:true,a,b}}
 function drawPreview(){if(!DG)return;for(const c of [...DG.children]){DG.remove(c);dispose(c)}const D=DRAW;if(!D)return;let P=D.pts.slice();if(D.cur)P.push(D.cur);
  if(D.kind==='rect'&&D.pts.length===1&&D.cur){const a=D.pts[0],b=D.cur;P=[a,[b[0],a[1]],b,[a[0],b[1]],a]}
  const sh=drawShape(D);if(sh)P=sh.closed?[...C.bulgeTess(sh.P,sh.B,true),sh.P[0]]:C.bulgeTess(sh.P,sh.B,false);
@@ -89,8 +96,9 @@ function drawMarks(){const D=DRAW,sn=$('dsnap'),tp=$('dtip');if(!D||!D.cur){sn.h
 {const prev=updHook;updHook=()=>{prev();if(DRAW&&DRAW.cur)drawMarks();if(XF&&XF.cur)xfMarks();xfBoxUpd()}}
 
 /* --- ciclo de la herramienta --- */
-const DKN={line:'Línea',rect:'Rectángulo',circle:'Círculo',arc:'Arco',poly:'Polígono'};
+const DKN={line:'Línea',rect:'Rectángulo',circle:'Círculo',arc:'Arco',poly:'Polígono',ellipse:'Elipse'};
 function drawHint(){const D=DRAW;if(!D)return;const n=D.pts.length;
+ if(D.kind==='ellipse'){say(['Elipse: tocá el centro.','Tocá el extremo del primer eje (o escribí su largo).','Tocá hasta dónde llega el otro eje, o escribí ese semieje y Enter.'][Math.min(n,2)]+' Esc cancela.');return drawBtns()}
  if(D.kind==='circle'){say(n?'Tocá un punto del borde o escribí el radio y Enter. Esc cancela.':'Círculo: tocá el centro o escribí x,y y Enter.');return drawBtns()}
  if(D.kind==='arc'){say(['Arco: tocá el inicio.','Tocá un punto por donde pasa el arco.','Tocá el final del arco.'][Math.min(n,2)]+' Esc cancela.');return drawBtns()}
  if(D.kind==='poly'){say(n?`Polígono de ${D.n} lados: tocá un vértice o escribí el radio y Enter (o «8L» para 8 lados).`:`Polígono de ${D.n} lados: tocá el centro (escribí «8L» para cambiar los lados).`);return drawBtns()}
@@ -99,11 +107,11 @@ function drawHint(){const D=DRAW;if(!D)return;const n=D.pts.length;
 function drawBtns(){$('dOrto').classList.toggle('on',ORTHO);$('dSnap').classList.toggle('on',OSNAP);{const z=$('dZ');if(z){z.hidden=!(XF&&['move','copy','paste'].includes(XF.op));z.classList.toggle('on',!!(XF&&XF.z))}const ax=$('dAx');if(ax){ax.hidden=!(XF&&XF.op==='rotate');ax.textContent='Eje '+((XF&&XF.ax)||'z').toUpperCase();ax.classList.toggle('on',!!(XF&&XF.ax&&XF.ax!=='z'))}}if(XF){$('dClose').hidden=true;$('dUndo').hidden=true;$('dLay').hidden=true;return}$('dUndo').hidden=false;$('dLay').hidden=false;const D=DRAW;{const a=$('dArc');if(a){a.hidden=!D||D.kind!=='line';a.classList.toggle('on',!!(D&&D.am))}}$('dClose').hidden=!D||D.kind!=='line';$('dClose').disabled=!D||D.pts.length<3;$('dUndo').disabled=!D||!D.pts.length}
 function drawStart(kind){if(!THREE)return say('El motor 3D no está disponible');if(XF)xfEnd();xfBoxClose();if(DRAW)drawFinish(false);if(measuring)setMeasure(false);if(!is2D)setMode(true);
  const L=layers();if(!LAY(CURLAY))CURLAY=L[0]?L[0].n:'0';DRAW={kind,pts:[],bul:[],am:false,n:DPOLYN,cur:null,snap:null};DLAST=kind;
- $('dbar').hidden=false;$('dTit').textContent=DKN[kind]||'Línea';$('dOk').textContent='Terminar';$('dOk').hidden=false;$('dIn').placeholder=kind==='circle'||kind==='poly'?'Radio o x,y':'Largo, @dx,dy o x,y';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
+ $('dbar').hidden=false;$('dTit').textContent=DKN[kind]||'Línea';$('dOk').textContent='Terminar';$('dOk').hidden=false;$('dIn').placeholder=kind==='circle'||kind==='poly'||kind==='ellipse'?'Radio o x,y':'Largo, @dx,dy o x,y';$('dLay').innerHTML=L.map(x=>`<option${x.n===CURLAY?' selected':''}>${esc(x.n)}</option>`).join('');$('dIn').value='';
  canvas.style.cursor='crosshair';$('htip').hidden=true;HOV=null;setEntHL('hov',null);drawHint()}
 function drawStop(){DRAW=null;drawPreview();$('dbar').hidden=true;$('dsnap').hidden=true;$('dtip').hidden=true;canvas.style.cursor=''}
 function drawAdd(p,z){const D=DRAW;if(!D)return;if(!D.pts.length)D.z=z!=null?r1(z):0;p=[r1(p[0]),r1(p[1])];const last=D.pts[D.pts.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<1e-6)return;if(D.kind==='line'&&D.pts.length)D.bul.push(D.am?drawTanBul(D,p):0);D.pts.push(p);
- if((D.kind==='rect'||D.kind==='circle'||D.kind==='poly')&&D.pts.length===2||(D.kind==='arc'&&D.pts.length===3))return drawFinish(false);drawPreview();drawHint()}
+ if((D.kind==='rect'||D.kind==='circle'||D.kind==='poly')&&D.pts.length===2||((D.kind==='arc'||D.kind==='ellipse')&&D.pts.length===3))return drawFinish(false);drawPreview();drawHint()}
 // comba del arco tangente al final de lo dibujado (el primer tramo no tiene a qué ser tangente: va recto)
 function drawTanBul(D,p){const n=D.pts.length;if(n<2)return 0;const t=C.segDir(D.pts,D.bul,false,n-2,1);return C.tangentBulge(t,D.pts[n-1],p)}
 function drawArcToggle(){const D=DRAW;if(!D||D.kind!=='line')return;D.am=!D.am;if(D.am&&D.pts.length<2)say('Arco tangente: marcá primero un tramo recto; el arco sigue su dirección');else drawHint();drawBtns();drawPreview()}
@@ -112,10 +120,11 @@ function drawClick(e){const r=drawResolve(e);if(!r)return say('Tocá sobre el pl
 function drawFinish(close){const D=DRAW;if(!D)return null;const P=D.pts;drawStop();
  if(D.kind==='rect'){if(P.length<2){say('Rectángulo cancelado');return null}const [a,b]=P;if(Math.abs(b[0]-a[0])<1e-6||Math.abs(b[1]-a[1])<1e-6){say('El rectángulo no puede tener ancho o alto cero');return null}
   const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);return drawMake([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],true,'Rectángulo',uniq('Rectangulo'),D.z)}
+ if(D.kind==='ellipse'){const sh=drawShape(D,true);if(!sh||!sh.closed){say('Elipse cancelada');return null}return drawMake(sh.P,true,`Elipse de ${fmtL(2*sh.a)} × ${fmtL(2*sh.b)}`,uniq('Elipse'),D.z,sh.B)}
  if(D.kind==='circle'||D.kind==='poly'||D.kind==='arc'){const sh=drawShape(D,true);if(!sh){say(DKN[D.kind]+' cancelado');return null}if(D.kind==='arc'&&!sh.B[0]){say('Los tres puntos están alineados: no hay arco');return null}
   return drawMake(sh.P,sh.closed,D.kind==='circle'?`Círculo de radio ${fmtL(sh.r)}`:DKN[D.kind],uniq(D.kind==='circle'?'Circulo':D.kind==='arc'?'Arco':'Poligono'),D.z,sh.B)}
  if(P.length<2){say('Línea cancelada');return null}const cl=!!close&&P.length>=3,B=D.bul.slice();if(cl)B.push(0);return drawMake(P,cl,cl?'Contorno cerrado':'Línea',undefined,D.z,B)}
-function drawMake(P,closed,what,label,z,B){const pr={pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY};if(z)pr.z=z;if(B&&B.some(Boolean))pr.arc=B.map(b=>num(b)).join('; ');const o=add('Linea',pr,label);say(`${what} creada en la capa ${CURLAY}${z?' a '+fmtL(z)+' de altura':''} · Enter para dibujar otra`);return o}
+function drawMake(P,closed,what,label,z,B){const pr={pts:P.map(q=>num(q[0])+','+num(q[1])).join('; '),closed,layer:CURLAY};if(z)pr.z=z;if(B&&B.some(Boolean))pr.arc=B.map(bnum).join('; ');const o=add('Linea',pr,label);say(`${what} creada en la capa ${CURLAY}${z?' a '+fmtL(z)+' de altura':''} · Enter para dibujar otra`);return o}
 // entrada por teclado: 6000 (largo hacia el cursor) · @dx,dy (relativo) · #x,y (absoluto) · x,y (absoluto el primero, relativo los siguientes) · largo<ángulo
 // coordenada escrita: devuelve un punto o un texto de error. last = punto anterior, cur = cursor (dirección para un largo solo)
 // números escritos en la unidad de trabajo, o con la suya: 2.5m, 30cm, 120mm, 4in
@@ -125,6 +134,7 @@ function parsePt(s,last,cur,lenOk=true){const N='(-?\\d+(?:\\.\\d+)?)',U='\\s*(m
  if((m=s.match(new RegExp('^'+N+U+'$')))){if(!last)return 'Primero marcá el punto inicial; después escribí el largo';if(!lenOk)return null;let dir=cur?[cur[0]-last[0],cur[1]-last[1]]:[1,0];const Ln=Math.hypot(dir[0],dir[1]);dir=Ln<1e-9?[1,0]:[dir[0]/Ln,dir[1]/Ln];const d=L(m[1],m[2]);return [last[0]+dir[0]*d,last[1]+dir[1]*d]}
  return `No entendí "${s}". Ejemplos: 6000 · @6000,0 · 6000<90 · #0,0 · 2.5m (decimales con punto)`}
 function drawInput(s){const D=DRAW;if(!D)return false;s=String(s||'').trim().replace(/\s+/g,'');if(!s)return false;
+ if(D.kind==='ellipse'&&D.pts.length===2){const m=s.match(/^(\d+(?:\.\d+)?)(mm|cm|m|in)?$/);if(m){D.eb=toMM(m[1],m[2]);drawFinish(false);return true}}
  if(/^c$/i.test(s)){drawFinish(true);return true}if(/^u$/i.test(s)){drawUndo();return true}if(/^a$/i.test(s)&&D.kind==='line'){drawArcToggle();return true}
  {const m=s.match(/^(\d+)l(ados)?$/i)||s.match(/^l(\d+)$/i);if(m&&D.kind==='poly'){const n=+m[1];if(n<3||n>64){say('Entre 3 y 64 lados');return false}D.n=DPOLYN=n;$('dTit').textContent=`Polígono (${n})`;drawPreview();drawHint();return true}}
  const last=D.pts[D.pts.length-1];let p=null;
@@ -153,7 +163,7 @@ document.addEventListener('keydown',e=>{const tg=e.target&&e.target.closest&&e.t
  else if(lk==='a'&&!mod&&DRAW.kind==='line')drawArcToggle();
  else if(k==='F8'||(lk==='o'&&!mod))drawToggle('orto');else if(k==='F3')drawToggle('snap');else done=false;
  if(done){e.preventDefault();e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation&&e.stopPropagation()}},true);
-Object.assign(App,{dibujar:k=>{const m={rect:'rect',rectangulo:'rect',circle:'circle',circulo:'circle',arc:'arc',arco:'arc',poly:'poly',poligono:'poly'};drawStart(m[k]||'line');return !!DRAW},arcoTangente:()=>{drawArcToggle();return !!(DRAW&&DRAW.am)},punto:(x,y,z)=>{const h=z==null?undefined:+z;if(XF){XF.cur=null;xfPoint([+x,+y],{z:h});return true}if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y],h);return true},
+Object.assign(App,{dibujar:k=>{const m={ellipse:'ellipse',elipse:'ellipse',rect:'rect',rectangulo:'rect',circle:'circle',circulo:'circle',arc:'arc',arco:'arc',poly:'poly',poligono:'poly'};drawStart(m[k]||'line');return !!DRAW},arcoTangente:()=>{drawArcToggle();return !!(DRAW&&DRAW.am)},punto:(x,y,z)=>{const h=z==null?undefined:+z;if(XF){XF.cur=null;xfPoint([+x,+y],{z:h});return true}if(!DRAW)return false;DRAW.cur=null;drawAdd([+x,+y],h);return true},
  entrada:s=>XF?xfInput(s):drawInput(s),terminar:(cerrar)=>{const o=drawFinish(!!cerrar);return o?o.id:null},cancelar:()=>{if(DRAW)drawStop()},orto:on=>{ORTHO=on==null?!ORTHO:!!on;drawBtns();return ORTHO},
  _referencia:(x,y,tol,segs,pts,last)=>snapPick(x,y,tol,segs,pts||[],last||null)});
 
