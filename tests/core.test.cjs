@@ -256,6 +256,19 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
   t('punto dentro y fuera',C.inLoop([50,50],sqL)&&!C.inLoop([150,50],sqL)&&C.loopArea(sqL)===10000);
   let e=null;try{C.hatchLines([sqL],0,1e-6)}catch(x){e=x.message}t('separación demasiado chica: error claro',/separación/.test(e||''));
  }
+ { // chaflán, empalme entre dos líneas y elipse
+  const nr=(a,b,e=1e-6)=>Math.abs(a-b)<=e,np=(p,q,e=1e-6)=>nr(p[0],q[0],e)&&nr(p[1],q[1],e);
+  const ch=C.chamferCorner([[0,0],[100,0],[100,100]],[0,0],false,1,20,30);t('chaflán 20 × 30 en una esquina',ch.P.length===4&&np(ch.P[1],[80,0])&&np(ch.P[2],[100,30])&&ch.B.every(b=>b===0),JSON.stringify(ch.P));
+  let e1=null;try{C.chamferCorner([[0,0],[10,0],[10,10]],[0,0],false,1,50)}catch(e){e1=e.message}t('chaflán más largo que el tramo: error claro',/más grande/.test(e1||''));
+  // dos líneas que no se tocan: una horizontal que termina antes del cruce y una vertical que lo pasa
+  const A={P:[[0,0],[80,0]],B:[0],k:0,at:[20,0]},Bv={P:[[100,-50],[100,100]],B:[0],k:0,at:[100,80]};
+  const F=C.joinCorner(A,Bv,20);t('empalme entre dos líneas: alarga una, recorta la otra y agrega el arco',np(F.A.P[1],[80,0])&&np(F.B.P[0],[100,20])&&np(F.B.P[1],[100,100])&&np(F.join.P[0],[80,0])&&np(F.join.P[1],[100,20])&&nr(F.join.B[0],Math.tan(Math.PI/8)),JSON.stringify(F));
+  t('el arco tiene radio 20 y centro en (80,20)',(()=>{const a=C.bulgeArc(F.join.P[0],F.join.P[1],F.join.B[0]);return np(a.c,[80,20])&&nr(a.r,20)})());
+  const Z=C.joinCorner(A,Bv,0);t('radio 0: esquina viva en el cruce',np(Z.A.P[1],[100,0])&&np(Z.B.P[0],[100,0])&&Z.join===null);
+  const K=C.joinCorner(A,Bv,10,'chamfer',15);t('chaflán entre dos líneas',np(K.A.P[1],[90,0])&&np(K.B.P[0],[100,15])&&np(K.join.P[0],[90,0])&&np(K.join.P[1],[100,15]));
+  let e2=null;try{C.joinCorner({P:[[0,0],[10,0]],B:[0],k:0,at:[5,0]},{P:[[0,5],[10,5]],B:[0],k:0,at:[5,5]},5)}catch(e){e2=e.message}t('líneas paralelas: error claro',/paralelas/.test(e2||''));
+  const E=C.ellipsePts([10,20],50,20,Math.PI/2);t('elipse girada 90°: el eje mayor queda vertical',E.length===96&&np(E[0],[10,70])&&E.every(q=>nr(((q[0]-10)/20)**2+((q[1]-20)/50)**2,1,1e-9)));
+ }
  const pg=C.polygonPts([0,0],[10,0],6);t('hexágono regular',pg.length===6&&pg.every(q=>nr(Math.hypot(...q),10))&&np(pg[1],[5,Math.sqrt(75)]));
 }
 { // vistas y cortes desde el 3D

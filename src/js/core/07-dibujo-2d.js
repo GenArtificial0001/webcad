@@ -101,5 +101,27 @@ function hatchLines(loops,ang,sp,max=200000){if(!(sp>0))throw new Error('La sepa
  return out}
 // área con signo (positiva antihoraria)
 function loopArea(L){let a=0;for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
-Object.assign(C,{inLoop,hatchLines,loopArea,nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
+// chaflán de distancias da (hacia el vértice anterior) y db (hacia el siguiente) en el vértice i
+function chamferCorner(P,B,closed,i,da,db=da){const n=P.length,ns=nseg(P,closed);if(!closed&&(i<=0||i>=n-1))throw new Error('El chaflán va en una esquina, no en un extremo');
+ const kp=(i-1+n)%n,kn=i%ns;if(bOf(B,kp)||bOf(B,kn))throw new Error('Los dos tramos de la esquina tienen que ser rectos');const p=P[i],a=P[kp],b=P[(i+1)%n],la=d2(p,a),lb=d2(p,b);
+ if(!(da>0)||!(db>0))throw new Error('Las distancias tienen que ser mayores que 0');if(da>la+1e-9||db>lb+1e-9)throw new Error('La distancia es más grande que el tramo');
+ const T1=[p[0]+(a[0]-p[0])/la*da,p[1]+(a[1]-p[1])/la*da],T2=[p[0]+(b[0]-p[0])/lb*db,p[1]+(b[1]-p[1])/lb*db],Q=P.map(q=>q.slice()),BB=Array.from({length:ns},(_,k)=>bOf(B,k));Q.splice(i,1,T1,T2);BB.splice(i,0,0);
+ const oP=[],oB=[];for(let k=0;k<Q.length;k++){if(oP.length&&d2(oP[oP.length-1],Q[k])<1e-9)continue;oP.push(Q[k]);if(k<BB.length)oB[oP.length-1]=BB[k]}if(closed&&d2(oP[0],oP[oP.length-1])<1e-9)oP.pop();
+ return {P:oP,B:Array.from({length:nseg(oP,closed)},(_,k)=>+oB[k]||0),closed}}
+// empalme o chaflán entre dos líneas distintas: cada una {P,B,k (tramo tocado), at ([x,y] tocado)}; el tramo tocado tiene que ser recto y un extremo de la línea.
+// Se recortan o alargan las dos hasta el arco (o el chaflán) y se devuelve también la pieza nueva que las une. r = 0: esquina viva.
+function joinCorner(A,Bl,r,mode='fillet',r2=r){const end=L=>{const n=L.P.length-1,k=L.k;if(bOf(L.B,k))throw new Error('Tocá tramos rectos');if(k!==0&&k!==n-1)throw new Error('Tocá el tramo del extremo de cada línea');return {a:L.P[k],b:L.P[k+1]}};
+ const s1=end(A),s2=end(Bl),u=[s1.b[0]-s1.a[0],s1.b[1]-s1.a[1]],v=[s2.b[0]-s2.a[0],s2.b[1]-s2.a[1]],X=lineX(s1.a,u,s2.a,v);if(!X)throw new Error('Las líneas son paralelas: no se cruzan');
+ // lado que queda: hacia donde se tocó
+ const side=(s,at)=>{const d=[s.b[0]-s.a[0],s.b[1]-s.a[1]],L=Math.hypot(...d),w=[d[0]/L,d[1]/L],t=(at[0]-X[0])*w[0]+(at[1]-X[1])*w[1];return Math.abs(t)<1e-9?null:t>0?w:[-w[0],-w[1]]};
+ const u1=side(s1,A.at),u2=side(s2,Bl.at);if(!u1||!u2)throw new Error('Tocá cada línea lejos del cruce');const cg=Math.max(-1,Math.min(1,u1[0]*u2[0]+u1[1]*u2[1])),g=Math.acos(cg);if(g<1e-6||g>Math.PI-1e-6)throw new Error('Las líneas están alineadas');
+ const t1=mode==='chamfer'?r:r/Math.tan(g/2),t2=mode==='chamfer'?r2:t1,T1=[X[0]+u1[0]*t1,X[1]+u1[1]*t1],T2=[X[0]+u2[0]*t2,X[1]+u2[1]*t2];
+ const move=(L,T,u,t)=>{const n=L.P.length-1,ends=[0,n].filter(i=>i===L.k||i===L.k+1),i=ends.reduce((b,j)=>d2(L.P[j],X)<d2(L.P[b],X)?j:b,ends[0]),o=ends.length>1?ends.find(j=>j!==i):(i===L.k?L.k+1:L.k),q=L.P[o];
+  if((q[0]-X[0])*u[0]+(q[1]-X[1])*u[1]<t-1e-9)throw new Error(mode==='chamfer'?'La distancia es más grande que la línea':'El radio es demasiado grande para esas líneas');const P=L.P.map(p=>p.slice());P[i]=T;return {P,B:(L.B||[]).slice(),closed:false}};
+ const RA=move(A,T1,u1,t1),RB=move(Bl,T2,u2,t2);let join=null;
+ if(r>0){if(mode==='chamfer')join={P:[T1,T2],B:[0],closed:false};else{const cr=(T2[0]-T1[0])*(X[1]-T1[1])-(T2[1]-T1[1])*(X[0]-T1[0]);join={P:[T1,T2],B:[-Math.sign(cr)*Math.tan((Math.PI-g)/4)],closed:false}}}
+ return {A:RA,B:RB,join,X}}
+// elipse: centro, semiejes a y b, giro en radianes → puntos
+function ellipsePts(c,a,b,rot=0,n=96){const out=[],cs=Math.cos(rot),sn=Math.sin(rot);for(let i=0;i<n;i++){const t=2*Math.PI*i/n,x=a*Math.cos(t),y=b*Math.sin(t);out.push([c[0]+x*cs-y*sn,c[1]+x*sn+y*cs])}return out}
+Object.assign(C,{chamferCorner,joinCorner,ellipsePts,inLoop,hatchLines,loopArea,nearestOnPath,bulgeArc,bulgeTess,bulgeFrom3,tangentBulge,segPt,segDir,pathLen,offsetPath,crossings,subPath,trimPath,extendPath,filletCorner,polygonPts});
 })(typeof window!=='undefined'?window:globalThis);

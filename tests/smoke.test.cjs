@@ -309,7 +309,10 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.dibujar('line');A.punto(0,0);A.punto(100,0);eq(A.arcoTangente(),true,'A activa el arco tangente');A.punto(100,100);eq(A.arcoTangente(),false,'A otra vez vuelve a recto');A.punto(0,100);A.terminar();o=lastO();
   const b=o.p.arc.split(';').map(Number);eq([b.length,b[0],Math.abs(b[1]-1)<1e-9,b[2]],[3,0,true,0],'polilínea recto + media vuelta tangente + recto');
   A.dibujar('arc');A.punto(0,0);A.punto(5,0);A.punto(10,0);eq(A.list().length>0,true,'tres puntos alineados no crean arco');
-  for(const op of ['offset','trim','extend','fillet']){A._e2.abrir(op);eq(A._e2.estado().op,op,'modo '+op);A._e2.cerrar();eq(A._e2.estado(),null,'cierra '+op)}
+  A.dibujar('ellipse');A.punto(0,0);A.punto(100,0);A.entrada('40');o=lastO();eq([o.p.closed,o.p.pts.split(';').length,o.p.arc.split(';').length],[true,16,16],'elipse: 16 arcos cerrados');
+  eq(o.p.arc.split(';').every(b=>String(+b).replace(/^-?0\./,'').length>3),true,'las combas se guardan con precisión (no redondeadas a 0,1)');
+  A.dibujar('ellipse');A.punto(0,0);A.punto(50,0);A.punto(0,50);o=lastO();eq([o.p.pts.split(';').length,o.p.arc],[2,'1; 1'],'elipse con ejes iguales = círculo');
+  for(const op of ['offset','trim','extend','fillet','chamfer']){A._e2.abrir(op);eq(A._e2.estado().op,op,'modo '+op);A._e2.cerrar();eq(A._e2.estado(),null,'cierra '+op)}
   A.accion('offset2d');eq(A._e2.estado().op,'offset','Desfase desde el menú');A.accion('offset2d');eq(A._e2.estado(),null,'el mismo comando lo cierra');
   eq(A._e2.medida('fillet',250),250,'radio del empalme');frames(2)});
  await run('sombreado y bloques',async()=>{const A=globalThis.App,eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(m+': se esperaba '+JSON.stringify(b)+' y hubo '+JSON.stringify(a))};
