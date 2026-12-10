@@ -344,6 +344,11 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.dibujar('line');A.entrada('#0,0');A.entrada('@50cm,0');A.terminar();eq(lastO().p.pts,'0,0; 500,0','una unidad pegada al número manda');
   A.unidades('in',3);eq(A._unidades.texto(25.4),'1 in','pulgadas');A.unidades('cm',1);eq(A._unidades.texto(1234),'123,4 cm','centímetros con 1 decimal');
   A.unidades('mm');eq(A._unidades.estado().u,'mm','vuelve a mm');A.accion('unidades');frames(2)});
+ await run('versiones',async()=>{const A=globalThis.App;
+  // IndexedDB y recargar la página se verifican en Chrome real (tests/navegador-versiones.test.mjs); acá, que sin IndexedDB nada se rompa
+  const f1=A._versiones.firma();A.add('Box',{length:10});if(A._versiones.firma()===f1)throw new Error('la firma tiene que cambiar con el documento');
+  let msg=null;try{await A._versiones.guardar('x')}catch(e){msg=e.message}if(typeof indexedDB==='undefined'&&!/IndexedDB/.test(msg||''))throw new Error('sin IndexedDB tiene que avisar: '+msg);
+  await A._versiones.auto();A.accion('versiones');A.accion('verguardar');frames(2)});
  await run('consola',()=>{globalThis.App.add('Box',{length:'=Parametros.ancho'});globalThis.App.list()});frames(2);
  const log=String(el('log').textContent||'');if(/Error/.test(log))errors.push('consola de errores de WebCAD:\n'+log);
  if(errors.length){console.log('FALLAS:\n'+errors.join('\n---\n'));process.exit(1)}console.log('Interfaz: arranque, '+acts.length+' acciones, vistas y teclas sin errores');process.exit(0)})();

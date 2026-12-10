@@ -35,6 +35,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'zone':{const t2=controls?controls.target:{x:0,y:0},x0=Math.round(t2.x-5000),y0=Math.round(t2.y-3000);return add('Zona',{pts:`${x0},${y0}; ${x0+10000},${y0}; ${x0+10000},${y0+6000}; ${x0},${y0+6000}`})}
  case 'linep':return drawStart('line');
  case 'rectp':return drawStart('rect');
+ case 'versiones':return verDialog();
+ case 'verguardar':return verSave('manual','',true).then(id=>say(id?'Versión guardada · Archivo → Versiones para verlas':'No se pudo guardar')).catch(e=>say('No se pudo guardar: '+e.message));
  case 'unidades':return unitsDlg();
  case 'corte3d':return SEC?secStop():secStart('z');
  case 'lamina':return sheetMake();
@@ -78,8 +80,8 @@ function act(k){try{if(XF&&!/^x/.test(k))xfEnd();if(SB)selCancel();if(DRAW&&k!==
  case 'loft':{let sk=selOf('sketch');if(sk.length<2)sk=doc.objects.filter(o=>kindOf(o)==='sketch'&&!RT[o.id]?.error).slice(-2);need(sk.length>=2,'Loft necesita dos Sketches (por ejemplo, uno abajo y otro más arriba)');return add('Loft',{s1:sk[0].id,s2:sk[1].id},null,[sk[0].id,sk[1].id])}
  case 'conv':if(conv.state==='ready')return say('El conversor DWG ya está listo: abrí tu archivo .dwg');if(conv.state==='error'){conv.state='none'}modal(`<h2>Preparando el conversor DWG…</h2><p id="convp">Conectando…</p><p>Te aviso cuando esté listo.</p>`,[['Seguir trabajando']]);prepareDWG().then(()=>{say('Conversor DWG listo: ya podés abrir archivos de AutoCAD');modal('<h2>Conversor DWG listo</h2><p>Ya podés abrir archivos .dwg de AutoCAD.</p>',[['Abrir archivo',()=>{$('file').click()}],['Más tarde']])},e=>dwgDialog('el conversor',{},e.message));return;
  case 'save':return offer('proyecto.webcad.json',JSON.stringify({format:'webcad',version:1,objects:doc.objects,blobs:doc.blobs,tags:doc.tags||{},layers:doc.layers||null,units:UNI,lib:LIB.filter(it=>doc.objects.some(o=>o.type==='Lib'&&o.p.item===it.id))}),'Proyecto');
- case 'new':mut(()=>{doc.objects=[];sel=[]});phReset();return;
- case 'sample':mut(()=>loadSample());view('iso');return;
+ case 'new':verAuto('antes de nuevo');mut(()=>{doc.objects=[];sel=[]});phReset();return;
+ case 'sample':verAuto('antes de ejemplo');mut(()=>loadSample());view('iso');return;
  case 'stl':return exportSTL();
  case 'eglb':return exportGLB();
  case 'about':return aboutDialog();

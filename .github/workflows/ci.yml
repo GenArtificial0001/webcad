@@ -42,6 +42,8 @@ jobs:
         run: node tests/navegador-corte-vivo.test.mjs
       - name: Navegador real (unidades)
         run: node tests/navegador-unidades.test.mjs
+      - name: Navegador real (versiones guardadas)
+        run: node tests/navegador-versiones.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

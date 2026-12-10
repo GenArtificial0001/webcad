@@ -289,3 +289,14 @@ Pruebas: smoke «unidades y precisión» en las tres configuraciones (formatos e
 Limitaciones: el panel Propiedades sigue mostrando milímetros; las áreas y volúmenes siguen en mm² y mm³; los textos de las cotas existentes conservan su unidad propia (se cambia en cada cota).
 
 Siguiente: punto 8 (autoguardado con versiones).
+
+## Entrega v52 — 2026-12-09 / Claude (Opus 5.5)
+Punto 8 del plan: autoguardado con versiones. Con esto los 8 puntos de docs/PARIDAD.md están hechos (con las limitaciones anotadas en cada entrega).
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| ARC-001 | Implementado; verificado en Chrome real | `38-versiones.js` (nuevo): base `webcad-versiones` (almacenes `v` y `b`), `verCapture` saca la foto en el momento y `verStore` la guarda en fila (así «Nuevo» o «Abrir» justo después no la cambian), automáticas por intervalo, `visibilitychange` y `pagehide`, poda a 60 automáticas, restaurar con `mut` (deshacible), diálogo. Ganchos en Nuevo, Ejemplo y abrir proyecto. `38-inicio.js` pasa a `39-inicio.js`. |
+
+Pruebas: smoke «versiones» en las tres configuraciones (sin IndexedDB avisa y no rompe), `tests/navegador-versiones.test.mjs` en Chrome real (15 de 15: guardar con nombre, automática solo con cambios, antes de «Nuevo», restaurar y Ctrl+Z, versiones y restauración después de recargar, automática y «Nuevo» seguidos con la foto correcta, sin versiones vacías, borrar, diálogo y guardar desde el diálogo).
+
+Limitaciones: las versiones quedan en ese navegador y ese equipo (no se sincronizan entre la PC y el celular; sería un paso aparte con una base en la nube); si el navegador borra los datos del sitio, se pierden; al cerrar la pestaña de golpe la última automática puede no alcanzar a guardarse (queda la anterior).
