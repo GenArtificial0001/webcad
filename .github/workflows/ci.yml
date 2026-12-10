@@ -44,6 +44,8 @@ jobs:
         run: node tests/navegador-unidades.test.mjs
       - name: Navegador real (versiones guardadas)
         run: node tests/navegador-versiones.test.mjs
+      - name: Navegador real (DXF con arcos y bloques)
+        run: node tests/navegador-dxf-export.test.mjs
 
       - name: Navegador real (Worker IA cancelable)
         run: node tests/navegador-worker.test.mjs

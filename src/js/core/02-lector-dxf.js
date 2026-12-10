@@ -166,12 +166,28 @@ function nest(loops){const n=loops.length,bb=loops.map(lbb),depth=new Array(n).f
  return {depth,parent}}
 function shapesFrom(loops,nst,idx){const S=[];const sel=idx>=0?[idx]:loops.map((_,i)=>i).filter(i=>nst.depth[i]%2===0);
  for(const i of sel){if(!loops[i])continue;S.push({outer:loops[i],holes:loops.map((_,j)=>j).filter(j=>nst.parent[j]===i&&nst.depth[j]===nst.depth[i]+1).map(j=>loops[j])})}return S}
-function writeDXF(lines,texts){texts=texts||[];const f=x=>(+(+x).toFixed(4)).toString(),clean=n=>String(n||'0').replace(/[<>\/\\":;?*|=',]/g,'_').slice(0,60)||'0',LY=new Map();
- for(const l of lines){const n=clean(l[6]);if(!LY.has(n))LY.set(n,l[7]>=1&&l[7]<=255?l[7]:7)}for(const t of texts){const n=clean(t[6]);if(!LY.has(n))LY.set(n,t[7]>=1&&t[7]<=255?t[7]:7)}if(!LY.has('0'))LY.set('0',7);
+// R12 (AC1009): líneas, textos y, en `ex`, polilíneas con combas (los círculos y arcos sueltos salen como CIRCLE y ARC),
+// definiciones de bloque (BLOCKS) e inserciones (INSERT). ex = {polys:[{P,B,closed,z,lay,c}], blocks:[{name,lines,texts,polys}], inserts:[{name,x,y,z,s,rot,lay,c}]}
+function writeDXF(lines,texts,ex){texts=texts||[];ex=ex||{};const polys=ex.polys||[],blocks=ex.blocks||[],inserts=ex.inserts||[];
+ const f=x=>(+(+x).toFixed(4)).toString(),fb=x=>(+(+x).toFixed(8)).toString(),clean=n=>String(n||'0').replace(/[<>\/\\":;?*|=',]/g,'_').slice(0,60)||'0',LY=new Map(),col=c=>String(c>=1&&c<=255?c:256);
+ const lay=(n,c)=>{n=clean(n);if(!LY.has(n))LY.set(n,c>=1&&c<=255?c:7)};
+ for(const l of lines)lay(l[6],l[7]);for(const t of texts)lay(t[6],t[7]);for(const q of polys)lay(q.lay,q.c);for(const i of inserts)lay(i.lay,i.c);
+ for(const bk of blocks){for(const l of bk.lines||[])lay(l[6],l[7]);for(const t of bk.texts||[])lay(t[6],t[7]);for(const q of bk.polys||[])lay(q.lay,q.c)}if(!LY.has('0'))LY.set('0',7);
  const o=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LTYPE','70','1','0','LTYPE','2','CONTINUOUS','70','0','3','Solid line','72','65','73','0','40','0.0','0','ENDTAB','0','TABLE','2','LAYER','70',String(LY.size)];
- for(const [n,c] of LY)o.push('0','LAYER','2',n,'70','0','62',String(c),'6','CONTINUOUS');o.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
- for(const l of lines)o.push('0','LINE','8',clean(l[6]),'62',String(l[7]>=1&&l[7]<=255?l[7]:256),'10',f(l[0]),'20',f(l[1]),'30',f(l[2]),'11',f(l[3]),'21',f(l[4]),'31',f(l[5]));
- for(const t of texts){const lines2=String(t[5]).split('\n');lines2.forEach((s2,i)=>{if(!s2.trim())return;const dy=-i*t[3]*1.6,rr=(t[4]||0)*Math.PI/180;o.push('0','TEXT','8',clean(t[6]),'62',String(t[7]>=1&&t[7]<=255?t[7]:256),'10',f(t[0]-dy*Math.sin(rr)),'20',f(t[1]+dy*Math.cos(rr)),'30',f(t[2]),'40',f(t[3]),'1',s2.replace(/[\r\n]/g,' '),'50',f(t[4]||0))})}
+ for(const [n,c] of LY)o.push('0','LAYER','2',n,'70','0','62',String(c),'6','CONTINUOUS');o.push('0','ENDTAB','0','ENDSEC');
+ const ent=(L,T,PL)=>{
+  for(const l of L)o.push('0','LINE','8',clean(l[6]),'62',col(l[7]),'10',f(l[0]),'20',f(l[1]),'30',f(l[2]),'11',f(l[3]),'21',f(l[4]),'31',f(l[5]));
+  for(const q of PL){const ly=clean(q.lay),c=col(q.c),z=q.z||0,P=q.P,B=q.B||[],n=P.length,bu=k=>+B[k]||0;
+   // círculo: dos vértices con media vuelta de igual sentido; arco suelto: un tramo curvo abierto
+   if(q.closed&&n===2&&Math.abs(Math.abs(bu(0))-1)<1e-9&&Math.abs(bu(0)-bu(1))<1e-9){const cx=(P[0][0]+P[1][0])/2,cy=(P[0][1]+P[1][1])/2;o.push('0','CIRCLE','8',ly,'62',c,'10',f(cx),'20',f(cy),'30',f(z),'40',f(Math.hypot(P[0][0]-cx,P[0][1]-cy)));continue}
+   if(!q.closed&&n===2&&bu(0)){const a=P[0],b=P[1],k0=bu(0),ch=[b[0]-a[0],b[1]-a[1]],L2=Math.hypot(...ch),r=L2*(1+k0*k0)/(4*Math.abs(k0)),kk=(1-k0*k0)/(4*k0),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],cc=[m[0]-ch[1]*kk,m[1]+ch[0]*kk];
+    let s0=Math.atan2(a[1]-cc[1],a[0]-cc[0])*180/Math.PI,s1=Math.atan2(b[1]-cc[1],b[0]-cc[0])*180/Math.PI;if(k0<0)[s0,s1]=[s1,s0];o.push('0','ARC','8',ly,'62',c,'10',f(cc[0]),'20',f(cc[1]),'30',f(z),'40',f(r),'50',f(s0),'51',f(s1));continue}
+   o.push('0','POLYLINE','8',ly,'62',c,'66','1','10','0','20','0','30',f(z),'70',q.closed?'1':'0');
+   P.forEach((p,k)=>{o.push('0','VERTEX','8',ly,'10',f(p[0]),'20',f(p[1]),'30',f(z));if(bu(k))o.push('42',fb(bu(k)))});o.push('0','SEQEND','8',ly)}
+  for(const t of T){const lines2=String(t[5]).split('\n');lines2.forEach((s2,i)=>{if(!s2.trim())return;const dy=-i*t[3]*1.6,rr=(t[4]||0)*Math.PI/180;o.push('0','TEXT','8',clean(t[6]),'62',col(t[7]),'10',f(t[0]-dy*Math.sin(rr)),'20',f(t[1]+dy*Math.cos(rr)),'30',f(t[2]),'40',f(t[3]),'1',s2.replace(/[\r\n]/g,' '),'50',f(t[4]||0))})}};
+ if(blocks.length){o.push('0','SECTION','2','BLOCKS');for(const bk of blocks){const nm=clean(bk.name);o.push('0','BLOCK','8','0','2',nm,'70','0','10','0','20','0','30','0','3',nm);ent(bk.lines||[],bk.texts||[],bk.polys||[]);o.push('0','ENDBLK','8','0')}o.push('0','ENDSEC')}
+ o.push('0','SECTION','2','ENTITIES');ent(lines,texts,polys);
+ for(const i of inserts){const s2=+i.s||1;o.push('0','INSERT','8',clean(i.lay),'62',col(i.c),'2',clean(i.name),'10',f(i.x),'20',f(i.y),'30',f(i.z||0),'41',f(s2),'42',f(s2),'43',f(s2),'50',f(i.rot||0))}
  o.push('0','ENDSEC','0','EOF');return o.join('\n')+'\n'}
 function dwgVersion(u8){const s=String.fromCharCode(...u8.slice(0,6));return {code:s,name:VERS[s]||(s.startsWith('AC')?s:null)}}
 /* ZIP sin compresión, para descargar STL/DXF dentro de un .zip */

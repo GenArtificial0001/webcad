@@ -328,3 +328,16 @@ Pruebas: núcleo (7 casos nuevos), smoke «dibujo 2D…» ampliada, `tests/naveg
 Limitaciones: la elipse es una polilínea de arcos (no una elipse exacta); empalme y chaflán entre dos líneas trabajan con tramos rectos de los extremos.
 
 Siguiente: DXF con arcos y bloques reales.
+
+## Entrega v55 — 2026-12-10 / Claude (Opus 5.5)
+Tercer punto del pedido «Próximos pasos de WebCAD»: DXF con arcos y bloques reales. Con esto los tres puntos del pedido están hechos.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DIB-004 | Implementado; verificado en Chrome real | `core/02-lector-dxf.js`: `writeDXF(lines,texts,ex)` agrega POLYLINE/VERTEX con comba (42), CIRCLE, ARC, sección BLOCKS y INSERT (R12). `10-plano-2d.js`: las Líneas se exportan con `path.pts`/`path.bul`; las copias de bloque como INSERT y sus definiciones con `blkDxf` (contenido relativo al punto base); `blkDxfName` evita nombres repetidos; `dxfTexto` para las pruebas (`App._dxfTexto`). |
+
+Pruebas: núcleo (4 casos: entidades R12 y relectura con el mismo lector: lado curvo de la polilínea, círculo, dos copias del bloque con escala y giro), `tests/navegador-dxf-export.test.mjs` en Chrome real (5 de 5). La prueba del DXF exportado anterior (líneas, textos y capas) sigue pasando. No había en el entorno un validador externo de DXF (como ezdxf o AutoCAD); la verificación es con el lector de WebCAD, que lee archivos de AutoCAD.
+
+Limitaciones: INSERT guarda solo el giro en Z (las copias giradas en X o Y salen sin ese giro); las capas y colores de las copias son los de la capa; el sombreado sale como líneas (no como HATCH).
+
+Pendiente de decidir (sin cambios): cómo abrir los DWG pesados en el celular.
