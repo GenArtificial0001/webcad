@@ -27,8 +27,11 @@ function exportDXF(withPlans){if(!cadFlatBudget(doc.objects.filter(o=>o.vis&&!RT
  if(withPlans===undefined&&plans.length){const n=plans.reduce((a,o)=>a+RT[o.id].dxf.nseg,0);return modal(`<h2>Exportar DXF</h2><p>El modelo incluye ${plans.length===1?'un plano importado':plans.length+' planos importados'} con ${n.toLocaleString('es-AR')} segmentos.</p><p class="msg">Para tener el plano de AutoCAD completo, con sus capas, bloques y textos, usá <b>Descargar como DXF</b> en las propiedades del plano: es el archivo original convertido. Acá se exporta lo que dibujaste en WebCAD.</p>`,
   [['Exportar solo lo dibujado',()=>{setTimeout(()=>exportDXF(false),0)}],['Incluir los planos (más pesado)',()=>{setTimeout(()=>exportDXF(true),0)}],['Cancelar']]);}
  const L=[],T=[],ap=(m,p)=>new THREE.Vector3(...p).applyMatrix4(m).toArray(),push=(a,b,lay,c)=>L.push([...a,...b,lay,c]),I=new THREE.Matrix4(),hex2aci=h=>{const v=parseInt(String(h||'#ffffff').slice(1),16),r=(v>>16)&255,g=(v>>8)&255,b=v&255;let best=7,bd=1e9;for(let i=1;i<=9;i++){const q=C.colorRGB(i),d=(q[0]-r)**2+(q[1]-g)**2+(q[2]-b)**2;if(d<bd){bd=d;best=i}}return best};
- const MAXL=1500000;let cut=false;
+ const MAXL=1500000,PL=[],INS=[],BKS=new Set();let cut=false;
  for(const o of doc.objects){const r=RT[o.id];if(!o.vis||!r||r.error)continue;const LO=LAY(o.p.layer);if(LO&&LO.vis===false)continue;const lay=o.p.layer||String(o.label).replace(/[^\w\-]/g,'_').slice(0,30)||'0',lc=LO?hex2aci(LO.c):7;
+  // líneas de WebCAD: polilínea con sus arcos (o CIRCLE / ARC); copias de bloque: INSERT con su definición en BLOCKS
+  if(o.type==='Linea'&&r.path){PL.push({P:r.path.pts,B:r.path.bul||[],closed:r.path.closed,z:r.path.z||0,lay,c:lc});continue}
+  if(o.type==='Insert'){const B=byId(o.p.bloque);if(B&&RT[B.id]&&!RT[B.id].error){INS.push({name:blkDxfName(B),x:+o.p.px||0,y:+o.p.py||0,z:+o.p.pz||0,s:+o.p.esc||1,rot:+o.p.rz||0,lay,c:lc});BKS.add(B.id);continue}}
   if(r.ann){const M=r.annM||r.M||I,z=r.annZ||0;for(const s2 of r.ann.L)push(ap(M,[s2.p[0],s2.p[1],z]),ap(M,[s2.p[3],s2.p[4],z]),lay,s2.c?hex2aci(s2.c):lc);
    for(const t of r.ann.T){const P=ap(M,[t.x,t.y,(t.z||0)+z]);T.push([P[0],P[1],P[2],t.h,(t.r||0)/D2R+Math.atan2(M.elements[1],M.elements[0])/D2R,t.s,lay,t.c?hex2aci(t.c):lc])}}
   if(r.shapes){for(const s2 of r.shapes)for(const Lp of [s2.outer,...s2.holes])for(let i=0;i<Lp.length;i++){const a=Lp[i],b=Lp[(i+1)%Lp.length];push(ap(r.M,[a[0],a[1],0]),ap(r.M,[b[0],b[1],0]),lay,3)}}
@@ -36,6 +39,20 @@ function exportDXF(withPlans){if(!cadFlatBudget(doc.objects.filter(o=>o.vis&&!RT
   else if(r.dxf){if(!withPlans)continue;const H=hidSet(o);for(const b of r.dxf.lb){const ln=r.dxf.lnames[b.l].n;if(H.has(ln))continue;const s2=b.pos,cc=b.c<256?b.c:7;for(let i=0;i<s2.length;i+=6){if(L.length>=MAXL){cut=true;break}push(ap(r.M,[s2[i],s2[i+1],s2[i+2]]),ap(r.M,[s2[i+3],s2[i+4],s2[i+5]]),ln,cc)}}
    if(withPlans)for(const t of r.dxf.texts){if(T.length>200000||H.has(r.dxf.lnames[t.l].n))continue;const P=ap(r.M,t.p);T.push([P[0],P[1],P[2],t.h*(r.scale||1),t.r/D2R,t.s,r.dxf.lnames[t.l].n,t.c<256?t.c:7])}}
   else if(r.polys){const mm=meshOf(C.materialize(r.polys),o.id,false),m=mm.children[1].geometry.attributes.position.array;for(let i=0;i<m.length;i+=6)push(ap(I,[m[i],m[i+1],m[i+2]]),ap(I,[m[i+3],m[i+4],m[i+5]]),lay,o.p.color?hex2aci(o.p.color):5);dispose(mm)}}
- if(!L.length&&!T.length)return say('No hay nada visible para exportar');const txt=C.writeDXF(L,T);offer('modelo.dxf',txt,'DXF');
+ if(!L.length&&!T.length&&!PL.length&&!INS.length)return say('No hay nada visible para exportar');const txt=C.writeDXF(L,T,{polys:PL,inserts:INS,blocks:[...BKS].map(id=>blkDxf(byId(id),hex2aci))});if(DXFCAP){DXFCAP(txt);return}offer('modelo.dxf',txt,'DXF');
  say(`DXF: ${L.length.toLocaleString('es-AR')} líneas, ${T.length.toLocaleString('es-AR')} textos, ${fmt(txt.length/1048576,1)} MB`+(cut?' · recortado a 1,5 millones de líneas: para el plano completo usá Descargar como DXF':''))}
 
+
+// nombre de bloque para DXF (único aunque dos bloques se llamen igual)
+function blkDxfName(B){const base=String(B.p.nombre||B.label||'Bloque').replace(/[<>\/\\":;?*|=',]/g,'_').slice(0,50)||'Bloque',same=doc.objects.filter(o=>o.type==='Block'&&String(o.p.nombre||o.label)===String(B.p.nombre||B.label));return same.length>1?base+'_'+B.id:base}
+// contenido de una definición de bloque, relativo a su punto base
+function blkDxf(B,hex2aci){const bx=+B.p.bx||0,by=+B.p.by||0,polys=[],lines=[],texts=[],v=new THREE.Vector3();
+ for(const id of String(B.p.miembros||'').split(/[,;\s]+/).filter(Boolean)){const m=byId(id),r=RT[id];if(!m||!r||r.error)continue;const LO=LAY(m.p.layer),lay=m.p.layer||'0',lc=LO?hex2aci(LO.c):7;
+  if(m.type==='Linea'&&r.path){polys.push({P:r.path.pts.map(q=>[q[0]-bx,q[1]-by]),B:r.path.bul||[],closed:r.path.closed,z:0,lay,c:lc});continue}
+  if(!r.ann)continue;const M=r.annM||r.M||new THREE.Matrix4();
+  for(const l of r.ann.L){v.set(l.p[0],l.p[1],0).applyMatrix4(M);const a=[v.x-bx,v.y-by,0];v.set(l.p[3],l.p[4],0).applyMatrix4(M);lines.push([...a,v.x-bx,v.y-by,0,lay,l.c?hex2aci(l.c):lc])}
+  for(const t of r.ann.T){v.set(t.x,t.y,0).applyMatrix4(M);texts.push([v.x-bx,v.y-by,0,t.h,(t.r||0)*180/Math.PI,t.s,lay,t.c?hex2aci(t.c):lc])}}
+ return {name:blkDxfName(B),polys,lines,texts}}
+
+// para pruebas: el texto del DXF sin descargarlo (App._dxfTexto se arma en 35-laminas-pdf.js, cuando App ya existe)
+let DXFCAP=null;function dxfTexto(){let t=null;DXFCAP=x=>{t=x};try{exportDXF(false)}finally{DXFCAP=null}return t}

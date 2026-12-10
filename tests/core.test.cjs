@@ -91,6 +91,16 @@ for(const c of [0,256,257,-3,NaN,1,7,250])t('color válido '+c,C.colorRGB(c).eve
  const g=C.buildGeom(P.join('\n'));t('zonas separadas detectadas',g.zones.length===2&&g.zones[0].frac>0.9,g.zones.length);t('encuadre en la zona principal',g.bbr[0]>5.9e6&&g.bbr[3]<6.1e6,g.bbr)}
 {const out=C.writeDXF([[0,0,0,1000,0,0,'A-MUROS',7],[1000,0,0,1000,500,0,'COTAS',5]],[[500,250,0,100,0,'NAVE 1\nlínea 2','TEXTOS',2]]);const g=C.buildGeom(out);
  t('DXF exportado se vuelve a leer',g.stats.LINE===2&&g.stats.TEXT===2&&g.texts[0].s==='NAVE 1',g.stats);t('DXF exportado conserva capas',g.lnames.some(x=>x.n==='A-MUROS')&&g.lnames.some(x=>x.n==='TEXTOS'))}
+{ // DXF con polilíneas con arcos, círculos, arcos sueltos, bloques e inserciones: se vuelve a leer con el mismo lector
+ const sq=[[0,0],[1000,0],[1000,500],[0,500]],out=C.writeDXF([],[],{polys:[{P:sq,B:[0,1,0,0],closed:true,z:0,lay:'MUROS',c:7},{P:[[2000,0],[1800,0]],B:[1,1],closed:true,lay:'EQUIPOS',c:3},{P:[[3000,0],[3100,100]],B:[Math.tan(Math.PI/8)],closed:false,lay:'EQUIPOS',c:3}],
+  blocks:[{name:'Bomba A',polys:[{P:[[0,0],[200,0],[200,100],[0,100]],B:[0,0,0,0],closed:true,lay:'EQUIPOS',c:2}],texts:[[100,50,0,20,0,'B','TEXTOS',2]]}],inserts:[{name:'Bomba A',x:5000,y:0,s:1,lay:'EQUIPOS',c:2},{name:'Bomba A',x:6000,y:0,s:2,rot:90,lay:'EQUIPOS',c:2}]});
+ t('DXF R12 con POLYLINE (comba 42), CIRCLE, ARC, BLOCK e INSERT',/\nPOLYLINE\n/.test(out)&&/\n42\n1\n/.test(out)&&/\nCIRCLE\n/.test(out)&&/\nARC\n/.test(out)&&/\nBLOCK\n8\n0\n2\nBomba A\n/.test(out)&&(out.match(/\nINSERT\n/g)||[]).length===2);
+ const g=C.buildGeom(out),xs=[],o0=g.off||[0,0,0];for(const b of g.lb)for(let i=0;i<b.pos.length;i+=3)xs.push([b.pos[i]+o0[0],b.pos[i+1]+o0[1]]);// el lector guarda las coordenadas respecto de g.off
+const inR=(x0,x1,y0,y1)=>xs.filter(p=>p[0]>=x0-1e-6&&p[0]<=x1+1e-6&&p[1]>=y0-1e-6&&p[1]<=y1+1e-6);
+ t('se relee: la polilínea curva su lado derecho (llega a x = 1250)',Math.abs(Math.max(...inR(0,1300,-1,501).map(p=>p[0]))-1250)<1,Math.max(...inR(0,1300,-1,501).map(p=>p[0])));
+ t('se relee: el círculo de radio 100 centrado en (1900,0)',inR(1790,2010,-110,110).every(p=>Math.abs(Math.hypot(p[0]-1900,p[1])-100)<1e-3)&&inR(1790,2010,-110,110).length>20);
+ t('se relee: las dos copias del bloque (la segunda girada 90° y al doble)',inR(5000,5200,0,100).length>=8&&inR(5800,6000,0,400).some(p=>Math.abs(p[0]-5800)<1e-6&&Math.abs(p[1]-400)<1e-6),inR(5800,6000,0,400).length);
+}
 { // DWG → DXF: los avisos de LibreDWG (código < 128) no descartan el DXF; sin salida sí es error; los archivos temporales se borran
  const mkLib=(code,write)=>{const files=new Map(),FS={writeFile:(n,d)=>files.set(n,d),readFile:n=>files.get(n),unlink:n=>files.delete(n),analyzePath:n=>({exists:files.has(n)})};
   return {files,wasmInstance:{FS,dwg_write_dxf:(i,o)=>{if(!files.has(i))throw new Error('sin entrada');if(write)files.set(o,new TextEncoder().encode('0\nSECTION\n0\nEOF\n'));return code}},dwg_write_dxf:()=>null}};

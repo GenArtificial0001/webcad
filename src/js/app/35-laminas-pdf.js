@@ -31,4 +31,4 @@ function sheetPdf(id){const o=byId(id),r=RT[id];if(!o||!r||!r.sheet)throw new Er
 async function pdfCmd(){let s=sel.map(byId).find(o=>o&&o.type==='Sheet');if(!s){const all=doc.objects.filter(o=>o.type==='Sheet');if(all.length===1)s=all[0];else if(!all.length){const id=sheetMake();if(!id)return;s=byId(id)}else return say('Seleccioná la lámina que querés exportar')}
  let R;try{R=sheetPdf(s.id)}catch(e){return say('No se pudo: '+e.message)}const bytes=new Uint8Array(R.pdf.length);for(let i=0;i<R.pdf.length;i++)bytes[i]=R.pdf.charCodeAt(i);
  const name=String(s.p.titulo||s.label).replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g,'_')+' 1-'+R.n+'.pdf';await offer(name,new Blob([bytes],{type:'application/pdf'}),'PDF');say(`PDF ${s.p.formato} a escala 1:${R.n}: ${R.lineas} líneas y ${R.textos} textos · imprimilo al 100 % (sin «ajustar a la página»)`)}
-Object.assign(App,{_lamina:{crear:sheetMake,pdf:id=>sheetPdf(id),ajuste:(b,f,o)=>sheetFit(b,f,o)}});
+Object.assign(App,{_dxfTexto:dxfTexto,_lamina:{crear:sheetMake,pdf:id=>sheetPdf(id),ajuste:(b,f,o)=>sheetFit(b,f,o)}});

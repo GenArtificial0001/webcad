@@ -74,7 +74,7 @@ Estado: ✅ está y tiene prueba · 🟡 parcial (ver nota) · ⬜ falta (requis
 | Función | Estado | Requisito / prueba |
 |---|---|---|
 | Abrir DWG, DXF, STEP, IGES, STL, GLB, FBX, OBJ, DAE, 3DS, 3MF, Rhino… | ✅ | navegador-dwg, core |
-| Exportar STEP, GLB, FBX, OBJ, DAE, 3DS, 3MF, STL, DXF, SVG… | ✅ | core «exportadores» |
+| Exportar STEP, GLB, FBX, OBJ, DAE, 3DS, 3MF, STL, DXF, SVG… | ✅ · v55 DXF con arcos, círculos y polilíneas con combas, y bloques como BLOCK + INSERT | core «exportadores», «DXF R12 con POLYLINE…», navegador-dxf-export |
 | Planos pesados en el celular | ✅ v40 (plano liviano) | navegador-celular |
 | Unidades configurables (mm, cm, m, pulgadas) y precisión | ✅ v51 unidad de trabajo y decimales; lo escrito se toma en esa unidad o con la suya (2.5m, 30cm); se guarda con el proyecto; v53: el panel Propiedades también | smoke «unidades…», navegador-unidades |
 | Deshacer / rehacer | ✅ (dentro de la sesión) | smoke |
