@@ -343,6 +343,9 @@ const frames=n=>{for(let i=0;i<n;i++){const q=raf.splice(0);for(const f of q){tr
   A.dibujar('line');A.entrada('#1,2');A.entrada('3');A.terminar();eq(lastO().p.pts,'1000,2000; 4000,2000','con metros, la línea escrita queda en mm');
   A.dibujar('line');A.entrada('#0,0');A.entrada('@50cm,0');A.terminar();eq(lastO().p.pts,'0,0; 500,0','una unidad pegada al número manda');
   A.unidades('in',3);eq(A._unidades.texto(25.4),'1 in','pulgadas');A.unidades('cm',1);eq(A._unidades.texto(1234),'123,4 cm','centímetros con 1 decimal');
+  A.unidades('m');eq([A._unidades.prop('2,5',true),A._unidades.prop('2.5',true),A._unidades.prop('1.250,5',true),A._unidades.prop('30cm',true),A._unidades.prop('45',false)],[2500,2500,1250500,300,45],'números del panel en metros');
+  eq(Number.isNaN(A._unidades.prop('30cm',false)),true,'una unidad en un campo que no es largo es inválida');
+  eq([['Box','length'],['Box','rz'],['Sheet','px'],['Hatch','esc'],['Hatch','ang'],['Insert','esc'],['Pipe','dens']].map(([T,k])=>A._unidades.esLargo(T,k)),[true,false,true,true,false,false,false],'qué campos son largos');
   A.unidades('mm');eq(A._unidades.estado().u,'mm','vuelve a mm');A.accion('unidades');frames(2)});
  await run('versiones',async()=>{const A=globalThis.App;
   // IndexedDB y recargar la página se verifican en Chrome real (tests/navegador-versiones.test.mjs); acá, que sin IndexedDB nada se rompa

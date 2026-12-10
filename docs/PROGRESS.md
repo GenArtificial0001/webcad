@@ -300,3 +300,16 @@ Punto 8 del plan: autoguardado con versiones. Con esto los 8 puntos de docs/PARI
 Pruebas: smoke «versiones» en las tres configuraciones (sin IndexedDB avisa y no rompe), `tests/navegador-versiones.test.mjs` en Chrome real (15 de 15: guardar con nombre, automática solo con cambios, antes de «Nuevo», restaurar y Ctrl+Z, versiones y restauración después de recargar, automática y «Nuevo» seguidos con la foto correcta, sin versiones vacías, borrar, diálogo y guardar desde el diálogo).
 
 Limitaciones: las versiones quedan en ese navegador y ese equipo (no se sincronizan entre la PC y el celular; sería un paso aparte con una base en la nube); si el navegador borra los datos del sitio, se pierden; al cerrar la pestaña de golpe la última automática puede no alcanzar a guardarse (queda la anterior).
+
+## Entrega v53 — 2026-12-10 / Claude (Opus 5.5)
+Primer punto del pedido «Próximos pasos de WebCAD»: el panel Propiedades en la unidad de trabajo.
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| CAD-015 | Implementado; verificado en Chrome real | `07-arbol-y-propiedades.js`: `isLenP` (un número es largo salvo que su etiqueta tenga °, Escala o Densidad, o el parámetro diga `nolen`), `lenShow`, `lenLabel`, `propNum` (coma o punto, miles con punto, sufijo de unidad); los campos de largo llevan `data-len`. `37-unidades.js` expone `prop` y `esLargo` para las pruebas. |
+
+Pruebas: smoke «unidades y precisión» ampliada (conversiones del panel y qué campos son largos), `tests/navegador-unidades.test.mjs` en Chrome real (15 de 15: largo en metros con la unidad en la etiqueta, 2,5 → 2500 mm, 30cm → 300 mm, expresiones en mm, ángulos sin convertir, valor inválido, Ctrl+Z).
+
+Limitaciones: la lista de puntos de una Línea («x,y; …») y las expresiones siguen en milímetros.
+
+Siguiente: elipse, chaflán 2D y empalme entre dos líneas distintas.

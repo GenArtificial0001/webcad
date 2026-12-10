@@ -1,4 +1,4 @@
-// Prueba en Chrome real (CAD-014): unidades de trabajo; con metros, lo escrito se toma en metros, el cursor muestra metros, la esquina del visor dice «m», y la unidad sigue después de recargar la página.
+// Prueba en Chrome real (CAD-014, CAD-015): unidades de trabajo; el panel Propiedades en la unidad elegida; con metros, lo escrito se toma en metros, el cursor muestra metros, la esquina del visor dice «m», y la unidad sigue después de recargar la página.
 // Sirve dist/index.html con un servidor propio. three.js sale de jsdelivr; con THREE_DIR=<carpeta de three.js> se usa una copia local.
 // Uso: node tests/navegador-unidades.test.mjs   (requiere Chrome o Chromium; CHROME_BIN para elegir el ejecutable)
 import { spawn, spawnSync } from 'child_process';
@@ -49,6 +49,18 @@ try {
   // «120cm» es un largo hacia el cursor: 1200 mm desde el punto anterior
   const P = L.split(';').map(q => q.split(',').map(Number)), d3 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]);
   t('«#-60,-60», «@2.5,0» y «120cm» quedan en milímetros', P[0].join() === '-60000,-60000' && P[1].join() === '-57500,-60000' && Math.abs(d3 - 1200) < 0.2, L);
+  // panel Propiedades en metros
+  const Bx = await ev(`App.add('Box',{length:1000,width:500,height:300,px:-60000,py:-61000},'Caja m')`); await ev(`App._sel(['${Bx}'])`); await sleep(200);
+  const fld = k => ev(`(()=>{const i=document.querySelector('#props [data-k="${k}"]');return i?{v:i.value,l:document.querySelector('label[for="'+i.id+'"]').textContent,len:i.dataset.len||''}:null})()`);
+  const put = (k, v) => ev(`(()=>{const i=document.querySelector('#props [data-k="${k}"]');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  const fl = await fld('length'); t('Propiedades muestra el largo en metros (1000 mm → 1) con la unidad en la etiqueta', fl && fl.v === '1' && /\(m\)/.test(fl.l) && fl.len === '1', JSON.stringify(fl));
+  await put('length', '2,5'); t('escribir 2,5 guarda 2500 mm', (await ev(`App.get('${Bx}').p.length`)) === 2500);
+  await put('width', '30cm'); t('con unidad pegada: 30cm → 300 mm', (await ev(`App.get('${Bx}').p.width`)) === 300);
+  await put('height', '=400'); t('las expresiones siguen en mm', (await ev(`App.get('${Bx}').p.height`)) === '=400');
+  const rz = await fld('rz'); await put('rz', '45'); t('los ángulos no se convierten', rz && rz.len === '' && !/\(m\)/.test(rz.l) && (await ev(`App.get('${Bx}').p.rz`)) === 45, JSON.stringify(rz));
+  await put('length', 'abc'); t('un valor inválido no cambia nada y vuelve a mostrarse en metros', (await ev(`App.get('${Bx}').p.length`)) === 2500 && (await fld('length')).v === '2,5');
+  await ev('App.undo()'); await sleep(150); t('Ctrl+Z deshace el último cambio del panel', (await ev(`App.get('${Bx}').p.rz`)) === 0);
+  await ev(`App._sel([])`);
   // persiste al recargar
   await sleep(1500); await ev('location.reload()').catch(() => { }); await sleep(800); await ready();
   t('después de recargar sigue en metros', JSON.stringify(await ev('App._unidades.estado()')) === '{"u":"m","dec":2}' && (await ev(`document.getElementById('axU').textContent`)) === 'm');
