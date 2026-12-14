@@ -6,20 +6,24 @@ cv.addEventListener('drop',e=>{importFiles([...e.dataTransfer.files])});
 /* ===== Lectura en segundo plano (Worker) =====
    Conversor DWG → DXF: LibreDWG (GNU, GPL) compilado a WebAssembly. Igual que FreeCAD: DWG → conversor → DXF → importador DXF.
    Primero se descarga y prepara el conversor (paso aparte); recién después se abre el DWG. */
-const LDW='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.0/';
+// 0.9.11: LibreDWG más nuevo (lee más DWG) y la base de JS (convert) que usa la recuperación de DWG dañados
+const LDW='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.11/';
 const WSRC=document.getElementById('core').textContent+`
 const LDW='${LDW}';let lib=null;
 async function initLib(wasm){const m=await import(LDW+'dist/libredwg-web.js');if(wasm&&m.createModule&&typeof m.LibreDwg.createByWasmInstance==='function'){const inst=await m.createModule({wasmBinary:wasm});return await m.LibreDwg.createByWasmInstance(inst)}return await m.LibreDwg.create(LDW+'wasm')}
-onmessage=async e=>{const d=e.data;let warn=0;try{
+onmessage=async e=>{const d=e.data;let warn=0,recov=null;try{
  if(d.cmd==='init'){if(!lib){postMessage({stage:'Iniciando LibreDWG…'});lib=await initLib(d.wasm)}postMessage({ready:true});return}
  let u8=new Uint8Array(d.buf),dxf=null;
  if(d.kind==='dwg'){if(!lib)throw new Error('El conversor DWG no está cargado');postMessage({stage:'Convirtiendo DWG a DXF…'});
-  let {out,code}=globalThis.Core.dwgToDxf(lib,u8);lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+globalThis.Core.dwgErrText(code)+'; código '+code+')':''));warn=code>0?code:0;if(warn)postMessage({stage:'LibreDWG avisó: '+globalThis.Core.dwgErrText(code)+'. Se lee todo lo que pudo convertir…'});
+  let {out,code}=globalThis.Core.dwgToDxf(lib,u8);
+  // error grave: LibreDWG igual leyó parte del archivo; se arma el DXF con lo que se pudo leer
+  if(!out&&code>=128){postMessage({stage:'El DWG tiene errores ('+globalThis.Core.dwgErrText(code)+'). Recuperando lo que se pudo leer…'});const R=globalThis.Core.dwgRecover(lib,u8);if(R){out=R.out;recov={code,n:R.n,skip:R.skip}}}
+  lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+globalThis.Core.dwgErrText(code)+'; código '+code+')':''));warn=code>0&&!recov?code:0;if(warn)postMessage({stage:'LibreDWG avisó: '+globalThis.Core.dwgErrText(code)+'. Se lee todo lo que pudo convertir…'});
   u8=typeof out==='string'?new TextEncoder().encode(out):(out.byteOffset===0&&out.buffer.byteLength===out.length?out:out.slice());out=null;dxf=u8;
   postMessage({stage:'DXF generado ('+(u8.length/1048576).toFixed(1)+' MB). Leyendo geometría…',size:u8.length})}
  const g=globalThis.Core.buildGeom(u8,n=>postMessage({stage:n<0?'Buscando contornos cerrados…':'Leyendo entidades: '+n.toLocaleString('es-AR')}));
  const tr=[...new Set([...g.lb,...g.fb].flatMap(b=>[b.pos.buffer,b.ei.buffer]))];const send=dxf&&dxf.length<200e6;
- try{postMessage({done:true,g,warn,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,warn,dxf:null},tr)}
+ try{postMessage({done:true,g,warn,recov,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,warn,recov,dxf:null},tr)}
 }catch(err){postMessage({error:String(err&&err.message||err)})}};`;
 const mkWorker=()=>new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})),{type:'module'});
 const conv={state:'none',w:null,p:null,err:''};
@@ -52,6 +56,8 @@ function prepareDWG(){if(conv.state==='ready'||conv.state==='loading')return con
    conv.state='ready';conv.once=true;updConv();convMsg('Conversor DWG listo')}
   catch(e){conv.state='error';conv.err=e.message;updConv();convMsg('No se pudo preparar el conversor: '+e.message);throw e}})();
  conv.p.catch(()=>{});return conv.p}
+// tipos que la recuperación no convierte (sombreados, imágenes…), para avisarlo
+function dwgSkipTxt(sk){const e=Object.entries(sk||{});return e.length?' (sin convertir: '+e.map(([k,v])=>v+' '+k).join(', ')+')':''}
 function runJob(w,kind,buf){return new Promise((res,rej)=>{
  w.onmessage=e=>{const d=e.data;if(d.stage){say(d.stage);stage(d.stage);return}w.terminate();d.error?rej(new Error(d.error)):res(d)};
  w.onerror=ev=>{ev.preventDefault();w.terminate();rej(new Error(ev.message||`al navegador no le alcanzó la memoria para leer este archivo (${fmt(buf.byteLength/1048576,0)} MB). Si es un DXF exportado con un plano adentro, abrí mejor el DWG o el DXF original`))};
@@ -74,7 +80,7 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
   const mb=f.size/1048576,t0=performance.now();if(mb>600)throw new Error(`el archivo pesa ${fmt(mb,0)} MB y supera lo que el navegador puede leer. Si es un DXF exportado con un plano adentro, abrí el DWG o el DXF original`);say(`Abriendo ${f.name} (${fmt(mb,1)} MB)…`);stage('leyendo el archivo',f.name);
   const buf=await f.arrayBuffer();const small=ext==='dxf'&&f.size<4e6?new TextDecoder().decode(new Uint8Array(buf)):null;
   let r;
-  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf));if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0?code:0}}
+  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf)),recov=null;if(!out&&code>=128){say('El DWG tiene errores ('+C.dwgErrText(code)+'). Recuperando lo que se pudo leer…');await new Promise(r=>setTimeout(r,50));const R=C.dwgRecover(mainLib,new Uint8Array(buf));if(R){out=R.out;recov={code,n:R.n,skip:R.skip}}}if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0&&!recov?code:0,recov}}
    else{const w=conv.w;conv.w=null;conv.state='none';conv.p=null;updConv();r=await runJob(w,'dwg',buf)}}
   else{let w=null;try{w=mkWorker()}catch{}r=w?await runJob(w,'dxf',buf):{g:C.buildGeom(new Uint8Array(buf))}}
   planPlace(f,ext,r,small,t0)}
@@ -85,7 +91,8 @@ function planPlace(f,ext,r,small,t0){
   if(small)doc.blobs[blob]=small;else if(r.dxf&&r.dxf.length<4e6)doc.blobs[blob]=decodeDXF(r.dxf);
   RAW.set(blob,ext==='dxf'?f:(r.dxf||null));
   const u=C.UNITS[g.units]||C.UNITS[0];const DH=g.wc&&Array.isArray(g.wc.hidden)?{hidden:g.wc.hidden}:C.defaultHidden(g);if((g.zones||[]).length>1)log(`El plano tiene ${g.zones.length} zonas de dibujo separadas; se muestra la principal (${fmt(g.zones[0].frac*100,1)} % de las líneas). Las demás están en Propiedades → Zonas del dibujo.`,1);if(DH.ignored)log(`El archivo marcaba ${DH.n} capas como apagadas, con la mayor parte del dibujo: se muestran todas (Propiedades → Capas para apagarlas).`,1);add('DXF',{blob,file:g.wc&&g.wc.file||f.name,scale:g.wc&&+g.wc.scale>0?+g.wc.scale:u[1],hidden:JSON.stringify(DH.hidden)},(g.wc&&g.wc.file||f.name).replace(/\.(dxf|dwg|wcplano)$/i,''));setMode(true);view('fit');stage(null);setTimeout(()=>pickIndex(g),1500);
-  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:''));if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
+  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:'')+(r.recov?` · DWG con errores (${C.dwgErrText(r.recov.code)}): se recuperaron ${r.recov.n.toLocaleString('es-AR')} objetos${dwgSkipTxt(r.recov.skip)}`:''));
+  if(r.recov)log(`${f.name}: el DWG tiene errores graves (${C.dwgErrText(r.recov.code)}; código ${r.recov.code}). WebCAD recuperó ${r.recov.n} objetos del espacio modelo${dwgSkipTxt(r.recov.skip)}. Revisá que esté todo; si falta algo, abrilo en AutoCAD o DWG TrueView, usá RECUPERAR (RECOVER) y guardalo de nuevo, o convertilo con ODA File Converter.`,1);if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
   if(g.trunc&&!g.lite)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])
  if(g.lite&&g.trunc)log(`${f.name}: al leer el plano original en la PC ya se llegó al máximo de segmentos que dibuja WebCAD; lo que quedó afuera allá tampoco está acá.`,1);
  if(g.lite)log(`${f.name}: plano liviano exportado desde la PC. El trazo se simplificó de ${g.lite.seg.toLocaleString('es-AR')} a ${g.nseg.toLocaleString('es-AR')} segmentos uniendo tramos de menos de ${fmt(g.lite.eps,4)} unidades del dibujo; a la vista no cambia.`,1)}
@@ -96,7 +103,7 @@ function convDialog(name,v,f){const go=()=>{modal(`<h2>Conversor DWG listo</h2><
 function decodeDXF(u8){let t=new TextDecoder('utf-8').decode(u8);if((t.match(/\uFFFD/g)||[]).length>20)t=new TextDecoder('windows-1252').decode(u8);return t}
 function dwgDialog(name,v,err){modal(`<h2>No se pudo abrir ${esc(name)}</h2>
  <p>El conversor integrado (LibreDWG) respondió: <code>${esc(err||'error desconocido')}</code>.${v&&v.name?` El archivo es de <b>${esc(v.name)}</b> (${esc(v.code)}).`:''} Puede ser que esta vista no permita descargar el conversor o que el archivo use objetos que LibreDWG todavía no soporta.</p>
- <p><b>Opciones gratuitas para convertir a DXF:</b></p><ul><li><b>ODA File Converter</b> (Windows, Mac, Linux): carpeta de entrada → salida “ACAD2018 DXF”.</li><li><b>LibreCAD</b> o <b>QCAD</b>: abrir el DWG → Guardar como → DXF.</li><li><b>LibreDWG</b> (línea de comandos): <code>dwg2dxf ${esc(name)}</code></li></ul><p>Después arrastrá el DXF a WebCAD.</p>`,[['Entendido']])}
+ <p><b>Opciones gratuitas para convertir a DXF:</b></p>${/DWG inválido|valores fuera de rango|falta una sección|falta una página/.test(err||'')?'<p><b>El archivo parece dañado.</b> En AutoCAD o en DWG TrueView (gratis, de Autodesk) usá <b>RECUPERAR</b> (<code>RECOVER</code>), guardalo y volvé a abrirlo acá.</p>':''}<ul><li><b>ODA File Converter</b> (Windows, Mac, Linux): carpeta de entrada → salida “ACAD2018 DXF”.</li><li><b>LibreCAD</b> o <b>QCAD</b>: abrir el DWG → Guardar como → DXF.</li><li><b>LibreDWG</b> (línea de comandos): <code>dwg2dxf ${esc(name)}</code></li></ul><p>Después arrastrá el DXF a WebCAD.</p>`,[['Entendido']])}
 let DLP=null;setTimeout(()=>{try{DLP=window.claude?window.claude.use('downloads'):null}catch{}},0);
 async function offer(filename,data,what){if(data instanceof Blob)data=new Uint8Array(await data.arrayBuffer());if(data==null)return say('El contenido ya no está disponible: volvé a abrir el archivo');
  let dl=null;try{if(!DLP&&window.claude)DLP=window.claude.use('downloads');dl=DLP?await DLP:null}catch{}

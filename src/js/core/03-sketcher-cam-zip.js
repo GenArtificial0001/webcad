@@ -73,6 +73,52 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
  const FS=W.FS,i='webcad_in.dwg',o='webcad_out.dxf',rm=f=>{try{if(FS.analyzePath(f,false).exists)FS.unlink(f)}catch(_){}};
  try{rm(o);FS.writeFile(i,u8);const code=W.dwg_write_dxf(i,o)|0;let out=null;try{if(FS.analyzePath(o,false).exists)out=FS.readFile(o)}catch(_){}
   return {out:out&&out.length?out:null,code}}finally{rm(i);rm(o)}}
+/* Recuperar un DWG con errores graves. LibreDWG igual lee lo que puede (dwg_read_data da los objetos sanos aunque el código
+   sea ≥ 128) y libredwg-web los pasa a una base de JS (convert); con eso armamos un DXF R12 (líneas, polilíneas con combas,
+   círculos, arcos, elipses y splines como polilíneas, textos, bloques e inserciones, cotas por su bloque). */
+function dwgRecover(lib,u8){if(!lib||typeof lib.dwg_read_data!=='function'||typeof lib.convert!=='function')return null;let data=null,db=null;
+ try{const ab=u8.byteOffset===0&&u8.byteLength===u8.buffer.byteLength?u8.buffer:u8.slice().buffer;data=lib.dwg_read_data(ab,0);if(!data)return null;db=lib.convert(data)}catch(e){return null}
+ finally{try{data&&lib.dwg_free(data)}catch(_){}}
+ if(!db)return null;const R=dwgDbToDxf(db);if(!R.n)return null;return {out:new TextEncoder().encode(R.text),n:R.n,skip:R.skip,tipos:R.tipos}}
+function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new Map(),tipos={},skip={};let n=0;
+ const clean=s=>String(s==null?'0':s).replace(/[\r\n]/g,' ')||'0',ci=e=>{const c=e&&e.colorIndex;return c===0?'0':c>=1&&c<=255?String(c):'256'};
+ const ext=e=>{const x=e&&e.extrusionDirection;return x&&(Math.abs(x.x||0)>1e-9||Math.abs(x.y||0)>1e-9||(x.z!=null&&x.z<0))?['210',f(x.x),'220',f(x.y),'230',f(x.z)]:[]};
+ const head=(T,e)=>['0',T,'8',clean(e.layer),'62',ci(e)];
+ const poly=(e,P,closed,z,B)=>{o.push(...head('POLYLINE',e),'66','1','10','0','20','0','30',f(z||0),'70',closed?'1':'0',...ext(e));for(let i=0;i<P.length;i++){o.push('0','VERTEX','8',clean(e.layer),'10',f(P[i][0]),'20',f(P[i][1]),'30',f(P[i][2]!=null?P[i][2]:z||0));if(B&&B[i])o.push('42',f(B[i]))}o.push('0','SEQEND','8',clean(e.layer))};
+ const txt=(e,s,p,h,rotRad)=>{String(s).split('\n').forEach((line,i)=>{if(!line.trim())return;const dy=-i*h*1.6;o.push(...head('TEXT',e),'10',f(p.x-dy*Math.sin(rotRad)),'20',f(p.y+dy*Math.cos(rotRad)),'30',f(p.z||0),'40',f(h||1),'1',line,'50',f(rotRad*180/Math.PI))})};
+ const mtextPlain=s=>String(s||'').replace(/\\P/g,'\n').replace(/\\[ACFHQTWfhpqtw][^;\\{}]*;/g,'').replace(/\\[LlOoKk]/g,'').replace(/\\S([^;]*);/g,(m,x)=>x.replace(/[#^\/]/,'/')).replace(/[{}]/g,'').replace(/\\~/g,' ').replace(/\\\\/g,'\\');
+ // B-spline por de Boor (con pesos si los hay)
+ const spl=e=>{const C=e.controlPoints||[],K=e.knots||[],p=e.degree||3,W=e.weights&&e.weights.length===C.length?e.weights:null;if(C.length<2||K.length!==C.length+p+1)return (e.fitPoints&&e.fitPoints.length>1?e.fitPoints:C).map(q=>[q.x,q.y,q.z||0]);
+  const t0=K[p],t1=K[C.length],N=Math.max(16,Math.min(400,C.length*8)),out=[];for(let s=0;s<=N;s++){const t=Math.min(t0+(t1-t0)*s/N,t1-1e-12);let k=p;while(k<C.length-1&&K[k+1]<=t)k++;
+   const d=[];for(let j=0;j<=p;j++){const q=C[k-p+j],w=W?W[k-p+j]:1;d.push([q.x*w,q.y*w,(q.z||0)*w,w])}
+   for(let r=1;r<=p;r++)for(let j=p;j>=r;j--){const i=k-p+j,a=(t-K[i])/((K[i+p-r+1]-K[i])||1);for(let c=0;c<4;c++)d[j][c]=(1-a)*d[j-1][c]+a*d[j][c]}const q=d[p];out.push([q[0]/q[3],q[1]/q[3],q[2]/q[3]])}return out};
+ const ent=e=>{const T=e.type;try{switch(T){
+  case 'LINE':o.push(...head('LINE',e),'10',f(e.startPoint.x),'20',f(e.startPoint.y),'30',f(e.startPoint.z),'11',f(e.endPoint.x),'21',f(e.endPoint.y),'31',f(e.endPoint.z));break;
+  case 'LWPOLYLINE':{const V=e.vertices||[];if(V.length<2)return false;// en el DWG, «cerrada» de una LWPOLYLINE es el bit 512 (en el DXF es el 1)
+   poly(e,V.map(v=>[v.x,v.y,e.elevation||0]),!!((e.flag||0)&512),e.elevation||0,V.map(v=>v.bulge||0));break}
+  case 'POLYLINE2D':{const V=(e.vertices||[]).filter(v=>!((v.flag||0)&16));if(V.length<2)return false;poly(e,V.map(v=>[v.x,v.y,e.elevation||0]),!!((e.flag||0)&1),e.elevation||0,V.map(v=>v.bulge||0));break}
+  case 'POLYLINE3D':{const V=e.vertices||[];if(V.length<2)return false;poly(Object.assign({},e,{extrusionDirection:null}),V.map(v=>[v.x,v.y,v.z||0]),!!((e.flag||0)&1),0,null);break}
+  case 'CIRCLE':o.push(...head('CIRCLE',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),...ext(e));break;
+  case 'ARC':o.push(...head('ARC',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),'50',f(e.startAngle*180/Math.PI),'51',f(e.endAngle*180/Math.PI),...ext(e));break;
+  case 'ELLIPSE':{const c=e.center,m=e.majorAxisEndPoint,r=e.axisRatio||1,a0=e.startAngle||0;let a1=e.endAngle;if(a1==null||Math.abs(a1-a0)<1e-9)a1=a0+2*Math.PI;if(a1<a0)a1+=2*Math.PI;
+   const L=Math.hypot(m.x,m.y,m.z||0),u=[m.x/L,m.y/L],v=[-u[1]*r*L,u[0]*r*L],N=Math.max(16,Math.ceil((a1-a0)/(Math.PI/32))),P=[];for(let i=0;i<=N;i++){const t=a0+(a1-a0)*i/N;P.push([c.x+m.x*Math.cos(t)+v[0]*Math.sin(t),c.y+m.y*Math.cos(t)+v[1]*Math.sin(t),c.z||0])}
+   const full=Math.abs(a1-a0-2*Math.PI)<1e-6;if(full)P.pop();poly(e,P,full,c.z||0,null);break}
+  case 'SPLINE':{const P=spl(e);if(P.length<2)return false;poly(Object.assign({},e,{extrusionDirection:null}),P,false,0,null);break}
+  case 'TEXT':case 'ATTRIB':{const p=e.startPoint||{x:0,y:0};txt(e,e.text,{x:p.x,y:p.y,z:e.elevation||0},e.textHeight,e.rotation||0);break}
+  case 'MTEXT':{const d=e.direction,rot=d&&(d.x||d.y)?Math.atan2(d.y,d.x):(e.rotation||0);txt(e,mtextPlain(e.text),e.insertionPoint,e.textHeight,rot);break}
+  case 'INSERT':o.push(...head('INSERT',e),'2',clean(e.name),'10',f(e.insertionPoint.x),'20',f(e.insertionPoint.y),'30',f(e.insertionPoint.z),'41',f(e.xScale??1),'42',f(e.yScale??1),'43',f(e.zScale??1),'50',f((e.rotation||0)*180/Math.PI),...ext(e));
+   for(const a of e.attribs||[])ent(Object.assign({},a,{type:'ATTRIB'}));break;
+  case 'DIMENSION':if(!e.name)return false;o.push(...head('INSERT',e),'2',clean(e.name),'10','0','20','0','30','0');break;
+  case 'SOLID':case '3DFACE':{const Q=[e.corner1,e.corner2,e.corner4||e.corner3,e.corner3].filter(Boolean);if(T==='SOLID')[Q[2],Q[3]]=[Q[3],Q[2]];poly(Object.assign({},e,{extrusionDirection:T==='SOLID'?e.extrusionDirection:null}),Q.map(q=>[q.x,q.y,q.z||0]),true,0,null);break}
+  case 'POINT':return false;
+  default:skip[T]=(skip[T]||0)+1;return false}}catch(err){skip[T]=(skip[T]||0)+1;return false}tipos[T]=(tipos[T]||0)+1;return true};
+ const L=(db.tables&&db.tables.LAYER&&db.tables.LAYER.entries)||[];for(const l of L)LY.set(clean(l.name),Math.abs(l.colorIndex)||7);if(!LY.has('0'))LY.set('0',7);
+ const head0=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70',String(db.header&&db.header.INSUNITS||4),'0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70',String(LY.size)];
+ for(const [k,c] of LY)head0.push('0','LAYER','2',k,'70','0','62',String(c),'6','CONTINUOUS');head0.push('0','ENDTAB','0','ENDSEC');
+ const BR=(db.tables&&db.tables.BLOCK_RECORD&&db.tables.BLOCK_RECORD.entries)||[];o.push('0','SECTION','2','BLOCKS');
+ for(const b of BR){if(/^\*(model|paper)_space/i.test(b.name||''))continue;const bp=b.basePoint||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(b.name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(b.name));for(const e of b.entities||[])ent(e);o.push('0','ENDBLK','8','0')}
+ o.push('0','ENDSEC','0','SECTION','2','ENTITIES');for(const e of db.entities||[]){if(e.isInPaperSpace)continue;if(ent(e))n++}o.push('0','ENDSEC','0','EOF');
+ return {text:head0.concat(o).join('\n')+'\n',n,tipos,skip}}
 /* Orgánico: piel continua a partir de un esqueleto (superficie implícita, como el modelado por metaballs / SDF).
    Cada elemento da una distancia con signo; se funden con una mínima suave y la piel se extrae con surface nets. */
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
@@ -193,5 +239,5 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={dwgRecover,dwgDbToDxf,polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);

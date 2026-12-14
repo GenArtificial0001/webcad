@@ -341,3 +341,16 @@ Pruebas: núcleo (4 casos: entidades R12 y relectura con el mismo lector: lado c
 Limitaciones: INSERT guarda solo el giro en Z (las copias giradas en X o Y salen sin ese giro); las capas y colores de las copias son los de la capa; el sombreado sale como líneas (no como HATCH).
 
 Pendiente de decidir (sin cambios): cómo abrir los DWG pesados en el celular.
+
+## Entrega v56 — 2026-12-14 / Claude (Opus 5.5)
+Defecto informado por el usuario: «No se pudo abrir PAP PLANTA GENERAL.dwg: LibreDWG no pudo convertir este archivo (valores fuera de rango, DWG inválido; código 2112)».
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DWG-005 | Implementado; verificado en Chrome real con un DWG dañado de prueba | Causa: el envoltorio `dwg_write_dxf` de libredwg-web descarta todo si `dwg_read_file` devuelve un código ≥ 128, aunque LibreDWG haya leído casi todos los objetos. `core/03-sketcher-cam-zip.js`: `dwgRecover` (lee con `dwg_read_data`, pasa a la base de JS con `convert`, libera con `dwg_free`) y `dwgDbToDxf` (DXF R12; LWPOLYLINE cerrada por el bit 512 del DWG; OCS con 210/220/230; splines por de Boor; MTEXT sin códigos; cotas por su bloque; espacio papel afuera; sombreados e imágenes contados como no convertidos). `09-importar-exportar.js`: se intenta la recuperación en el trabajador y en el hilo principal; mensaje y consola con lo recuperado y cómo reparar; diálogo de error con RECUPERAR si el archivo parece dañado; conversor 0.9.11. |
+
+Prueba de que la recuperación sirve: el DWG de ejemplo con 64 bytes alterados da error 2116 (DWG inválido, valores fuera de rango, clases no reconocidas), `dwg_write_dxf` no entrega nada, y la recuperación devuelve los 6 objetos del dibujo original. Fixture `tests/fixtures/libredwg-sample_2018-danado.dwg`.
+
+Pruebas: núcleo (8 casos nuevos), `tests/navegador-dwg.test.mjs` en Chrome real (9 de 9 localmente con libredwg-web compilado desde el código fuente 0.9.10; en el CI con la versión 0.9.11 de jsdelivr).
+
+Limitaciones: no se probó con «PAP PLANTA GENERAL.dwg» (el archivo no está en el entorno); si LibreDWG no llega a leer los objetos (por ejemplo, falta la sección de objetos) no hay nada que recuperar; los sombreados, imágenes y algunas entidades raras de un DWG dañado no se convierten (se avisa cuáles).

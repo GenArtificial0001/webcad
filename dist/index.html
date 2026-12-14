@@ -52,7 +52,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
 .dd kbd{grid-area:shortcut;align-self:center;font:600 11px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
 </style>
 <div class="app">
-<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v55</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
+<header class="top"><h1>WebCAD<sup style="font-size:.45em;vertical-align:super;margin-left:1px">™</sup> <span id="ver" style="font:500 12px Inter,sans-serif;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:10px;vertical-align:middle">v56</span></h1><p>de <b>Futur@</b> · CAD paramétrico en el navegador, con arquitectura base modificada de FreeCAD, con mejoras · abre DXF y DWG</p><button id="bAbout" type="button">Arquitectura</button></header>
 <nav class="tb" id="tb" aria-label="Herramientas"></nav>
 
 <style>
@@ -672,6 +672,52 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
  const FS=W.FS,i='webcad_in.dwg',o='webcad_out.dxf',rm=f=>{try{if(FS.analyzePath(f,false).exists)FS.unlink(f)}catch(_){}};
  try{rm(o);FS.writeFile(i,u8);const code=W.dwg_write_dxf(i,o)|0;let out=null;try{if(FS.analyzePath(o,false).exists)out=FS.readFile(o)}catch(_){}
   return {out:out&&out.length?out:null,code}}finally{rm(i);rm(o)}}
+/* Recuperar un DWG con errores graves. LibreDWG igual lee lo que puede (dwg_read_data da los objetos sanos aunque el código
+   sea ≥ 128) y libredwg-web los pasa a una base de JS (convert); con eso armamos un DXF R12 (líneas, polilíneas con combas,
+   círculos, arcos, elipses y splines como polilíneas, textos, bloques e inserciones, cotas por su bloque). */
+function dwgRecover(lib,u8){if(!lib||typeof lib.dwg_read_data!=='function'||typeof lib.convert!=='function')return null;let data=null,db=null;
+ try{const ab=u8.byteOffset===0&&u8.byteLength===u8.buffer.byteLength?u8.buffer:u8.slice().buffer;data=lib.dwg_read_data(ab,0);if(!data)return null;db=lib.convert(data)}catch(e){return null}
+ finally{try{data&&lib.dwg_free(data)}catch(_){}}
+ if(!db)return null;const R=dwgDbToDxf(db);if(!R.n)return null;return {out:new TextEncoder().encode(R.text),n:R.n,skip:R.skip,tipos:R.tipos}}
+function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new Map(),tipos={},skip={};let n=0;
+ const clean=s=>String(s==null?'0':s).replace(/[\r\n]/g,' ')||'0',ci=e=>{const c=e&&e.colorIndex;return c===0?'0':c>=1&&c<=255?String(c):'256'};
+ const ext=e=>{const x=e&&e.extrusionDirection;return x&&(Math.abs(x.x||0)>1e-9||Math.abs(x.y||0)>1e-9||(x.z!=null&&x.z<0))?['210',f(x.x),'220',f(x.y),'230',f(x.z)]:[]};
+ const head=(T,e)=>['0',T,'8',clean(e.layer),'62',ci(e)];
+ const poly=(e,P,closed,z,B)=>{o.push(...head('POLYLINE',e),'66','1','10','0','20','0','30',f(z||0),'70',closed?'1':'0',...ext(e));for(let i=0;i<P.length;i++){o.push('0','VERTEX','8',clean(e.layer),'10',f(P[i][0]),'20',f(P[i][1]),'30',f(P[i][2]!=null?P[i][2]:z||0));if(B&&B[i])o.push('42',f(B[i]))}o.push('0','SEQEND','8',clean(e.layer))};
+ const txt=(e,s,p,h,rotRad)=>{String(s).split('\n').forEach((line,i)=>{if(!line.trim())return;const dy=-i*h*1.6;o.push(...head('TEXT',e),'10',f(p.x-dy*Math.sin(rotRad)),'20',f(p.y+dy*Math.cos(rotRad)),'30',f(p.z||0),'40',f(h||1),'1',line,'50',f(rotRad*180/Math.PI))})};
+ const mtextPlain=s=>String(s||'').replace(/\\P/g,'\n').replace(/\\[ACFHQTWfhpqtw][^;\\{}]*;/g,'').replace(/\\[LlOoKk]/g,'').replace(/\\S([^;]*);/g,(m,x)=>x.replace(/[#^\/]/,'/')).replace(/[{}]/g,'').replace(/\\~/g,' ').replace(/\\\\/g,'\\');
+ // B-spline por de Boor (con pesos si los hay)
+ const spl=e=>{const C=e.controlPoints||[],K=e.knots||[],p=e.degree||3,W=e.weights&&e.weights.length===C.length?e.weights:null;if(C.length<2||K.length!==C.length+p+1)return (e.fitPoints&&e.fitPoints.length>1?e.fitPoints:C).map(q=>[q.x,q.y,q.z||0]);
+  const t0=K[p],t1=K[C.length],N=Math.max(16,Math.min(400,C.length*8)),out=[];for(let s=0;s<=N;s++){const t=Math.min(t0+(t1-t0)*s/N,t1-1e-12);let k=p;while(k<C.length-1&&K[k+1]<=t)k++;
+   const d=[];for(let j=0;j<=p;j++){const q=C[k-p+j],w=W?W[k-p+j]:1;d.push([q.x*w,q.y*w,(q.z||0)*w,w])}
+   for(let r=1;r<=p;r++)for(let j=p;j>=r;j--){const i=k-p+j,a=(t-K[i])/((K[i+p-r+1]-K[i])||1);for(let c=0;c<4;c++)d[j][c]=(1-a)*d[j-1][c]+a*d[j][c]}const q=d[p];out.push([q[0]/q[3],q[1]/q[3],q[2]/q[3]])}return out};
+ const ent=e=>{const T=e.type;try{switch(T){
+  case 'LINE':o.push(...head('LINE',e),'10',f(e.startPoint.x),'20',f(e.startPoint.y),'30',f(e.startPoint.z),'11',f(e.endPoint.x),'21',f(e.endPoint.y),'31',f(e.endPoint.z));break;
+  case 'LWPOLYLINE':{const V=e.vertices||[];if(V.length<2)return false;// en el DWG, «cerrada» de una LWPOLYLINE es el bit 512 (en el DXF es el 1)
+   poly(e,V.map(v=>[v.x,v.y,e.elevation||0]),!!((e.flag||0)&512),e.elevation||0,V.map(v=>v.bulge||0));break}
+  case 'POLYLINE2D':{const V=(e.vertices||[]).filter(v=>!((v.flag||0)&16));if(V.length<2)return false;poly(e,V.map(v=>[v.x,v.y,e.elevation||0]),!!((e.flag||0)&1),e.elevation||0,V.map(v=>v.bulge||0));break}
+  case 'POLYLINE3D':{const V=e.vertices||[];if(V.length<2)return false;poly(Object.assign({},e,{extrusionDirection:null}),V.map(v=>[v.x,v.y,v.z||0]),!!((e.flag||0)&1),0,null);break}
+  case 'CIRCLE':o.push(...head('CIRCLE',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),...ext(e));break;
+  case 'ARC':o.push(...head('ARC',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),'50',f(e.startAngle*180/Math.PI),'51',f(e.endAngle*180/Math.PI),...ext(e));break;
+  case 'ELLIPSE':{const c=e.center,m=e.majorAxisEndPoint,r=e.axisRatio||1,a0=e.startAngle||0;let a1=e.endAngle;if(a1==null||Math.abs(a1-a0)<1e-9)a1=a0+2*Math.PI;if(a1<a0)a1+=2*Math.PI;
+   const L=Math.hypot(m.x,m.y,m.z||0),u=[m.x/L,m.y/L],v=[-u[1]*r*L,u[0]*r*L],N=Math.max(16,Math.ceil((a1-a0)/(Math.PI/32))),P=[];for(let i=0;i<=N;i++){const t=a0+(a1-a0)*i/N;P.push([c.x+m.x*Math.cos(t)+v[0]*Math.sin(t),c.y+m.y*Math.cos(t)+v[1]*Math.sin(t),c.z||0])}
+   const full=Math.abs(a1-a0-2*Math.PI)<1e-6;if(full)P.pop();poly(e,P,full,c.z||0,null);break}
+  case 'SPLINE':{const P=spl(e);if(P.length<2)return false;poly(Object.assign({},e,{extrusionDirection:null}),P,false,0,null);break}
+  case 'TEXT':case 'ATTRIB':{const p=e.startPoint||{x:0,y:0};txt(e,e.text,{x:p.x,y:p.y,z:e.elevation||0},e.textHeight,e.rotation||0);break}
+  case 'MTEXT':{const d=e.direction,rot=d&&(d.x||d.y)?Math.atan2(d.y,d.x):(e.rotation||0);txt(e,mtextPlain(e.text),e.insertionPoint,e.textHeight,rot);break}
+  case 'INSERT':o.push(...head('INSERT',e),'2',clean(e.name),'10',f(e.insertionPoint.x),'20',f(e.insertionPoint.y),'30',f(e.insertionPoint.z),'41',f(e.xScale??1),'42',f(e.yScale??1),'43',f(e.zScale??1),'50',f((e.rotation||0)*180/Math.PI),...ext(e));
+   for(const a of e.attribs||[])ent(Object.assign({},a,{type:'ATTRIB'}));break;
+  case 'DIMENSION':if(!e.name)return false;o.push(...head('INSERT',e),'2',clean(e.name),'10','0','20','0','30','0');break;
+  case 'SOLID':case '3DFACE':{const Q=[e.corner1,e.corner2,e.corner4||e.corner3,e.corner3].filter(Boolean);if(T==='SOLID')[Q[2],Q[3]]=[Q[3],Q[2]];poly(Object.assign({},e,{extrusionDirection:T==='SOLID'?e.extrusionDirection:null}),Q.map(q=>[q.x,q.y,q.z||0]),true,0,null);break}
+  case 'POINT':return false;
+  default:skip[T]=(skip[T]||0)+1;return false}}catch(err){skip[T]=(skip[T]||0)+1;return false}tipos[T]=(tipos[T]||0)+1;return true};
+ const L=(db.tables&&db.tables.LAYER&&db.tables.LAYER.entries)||[];for(const l of L)LY.set(clean(l.name),Math.abs(l.colorIndex)||7);if(!LY.has('0'))LY.set('0',7);
+ const head0=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70',String(db.header&&db.header.INSUNITS||4),'0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70',String(LY.size)];
+ for(const [k,c] of LY)head0.push('0','LAYER','2',k,'70','0','62',String(c),'6','CONTINUOUS');head0.push('0','ENDTAB','0','ENDSEC');
+ const BR=(db.tables&&db.tables.BLOCK_RECORD&&db.tables.BLOCK_RECORD.entries)||[];o.push('0','SECTION','2','BLOCKS');
+ for(const b of BR){if(/^\*(model|paper)_space/i.test(b.name||''))continue;const bp=b.basePoint||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(b.name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(b.name));for(const e of b.entities||[])ent(e);o.push('0','ENDBLK','8','0')}
+ o.push('0','ENDSEC','0','SECTION','2','ENTITIES');for(const e of db.entities||[]){if(e.isInPaperSpace)continue;if(ent(e))n++}o.push('0','ENDSEC','0','EOF');
+ return {text:head0.concat(o).join('\n')+'\n',n,tipos,skip}}
 /* Orgánico: piel continua a partir de un esqueleto (superficie implícita, como el modelado por metaballs / SDF).
    Cada elemento da una distancia con signo; se funden con una mínima suave y la piel se extrae con surface nets. */
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
@@ -792,7 +838,7 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={dwgRecover,dwgDbToDxf,polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
 /* ===== Exportadores 3D sin dependencias =====
    Entrada común: lista de mallas {name, c:[r,g,b] (0 a 1), op (opacidad 0 a 1), polys:[{v:[[x,y,z]…], n:[…]}]} en milímetros con Z hacia arriba.
@@ -1311,7 +1357,7 @@ Object.assign(C,{pdfPage,pdfDoc,PAPER,emW});
 {
 const st=document.getElementById('st');
 const say=(t)=>{st.textContent=t};
-const VER='v55';const ERRS=[];let errSeen=new Set();
+const VER='v56';const ERRS=[];let errSeen=new Set();
 function reportErr(err,where){const msg=String(err&&err.message||err||'error'),k=where+msg;if(/ResizeObserver loop/i.test(msg))return;if(errSeen.has(k))return;errSeen.add(k);
  const line=`[${where}] ${msg}`+(err&&err.stack?'\n'+String(err.stack).split('\n').slice(0,3).join('\n'):'');ERRS.push(line);
  try{const l=document.getElementById('log');if(l){l.textContent+='Error '+line+'\n'}}catch{}
@@ -1995,20 +2041,24 @@ cv.addEventListener('drop',e=>{importFiles([...e.dataTransfer.files])});
 /* ===== Lectura en segundo plano (Worker) =====
    Conversor DWG → DXF: LibreDWG (GNU, GPL) compilado a WebAssembly. Igual que FreeCAD: DWG → conversor → DXF → importador DXF.
    Primero se descarga y prepara el conversor (paso aparte); recién después se abre el DWG. */
-const LDW='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.0/';
+// 0.9.11: LibreDWG más nuevo (lee más DWG) y la base de JS (convert) que usa la recuperación de DWG dañados
+const LDW='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.11/';
 const WSRC=document.getElementById('core').textContent+`
 const LDW='${LDW}';let lib=null;
 async function initLib(wasm){const m=await import(LDW+'dist/libredwg-web.js');if(wasm&&m.createModule&&typeof m.LibreDwg.createByWasmInstance==='function'){const inst=await m.createModule({wasmBinary:wasm});return await m.LibreDwg.createByWasmInstance(inst)}return await m.LibreDwg.create(LDW+'wasm')}
-onmessage=async e=>{const d=e.data;let warn=0;try{
+onmessage=async e=>{const d=e.data;let warn=0,recov=null;try{
  if(d.cmd==='init'){if(!lib){postMessage({stage:'Iniciando LibreDWG…'});lib=await initLib(d.wasm)}postMessage({ready:true});return}
  let u8=new Uint8Array(d.buf),dxf=null;
  if(d.kind==='dwg'){if(!lib)throw new Error('El conversor DWG no está cargado');postMessage({stage:'Convirtiendo DWG a DXF…'});
-  let {out,code}=globalThis.Core.dwgToDxf(lib,u8);lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+globalThis.Core.dwgErrText(code)+'; código '+code+')':''));warn=code>0?code:0;if(warn)postMessage({stage:'LibreDWG avisó: '+globalThis.Core.dwgErrText(code)+'. Se lee todo lo que pudo convertir…'});
+  let {out,code}=globalThis.Core.dwgToDxf(lib,u8);
+  // error grave: LibreDWG igual leyó parte del archivo; se arma el DXF con lo que se pudo leer
+  if(!out&&code>=128){postMessage({stage:'El DWG tiene errores ('+globalThis.Core.dwgErrText(code)+'). Recuperando lo que se pudo leer…'});const R=globalThis.Core.dwgRecover(lib,u8);if(R){out=R.out;recov={code,n:R.n,skip:R.skip}}}
+  lib=null;u8=null;if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+globalThis.Core.dwgErrText(code)+'; código '+code+')':''));warn=code>0&&!recov?code:0;if(warn)postMessage({stage:'LibreDWG avisó: '+globalThis.Core.dwgErrText(code)+'. Se lee todo lo que pudo convertir…'});
   u8=typeof out==='string'?new TextEncoder().encode(out):(out.byteOffset===0&&out.buffer.byteLength===out.length?out:out.slice());out=null;dxf=u8;
   postMessage({stage:'DXF generado ('+(u8.length/1048576).toFixed(1)+' MB). Leyendo geometría…',size:u8.length})}
  const g=globalThis.Core.buildGeom(u8,n=>postMessage({stage:n<0?'Buscando contornos cerrados…':'Leyendo entidades: '+n.toLocaleString('es-AR')}));
  const tr=[...new Set([...g.lb,...g.fb].flatMap(b=>[b.pos.buffer,b.ei.buffer]))];const send=dxf&&dxf.length<200e6;
- try{postMessage({done:true,g,warn,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,warn,dxf:null},tr)}
+ try{postMessage({done:true,g,warn,recov,dxf:send?dxf:null},send?tr.concat([dxf.buffer]):tr)}catch(x){postMessage({done:true,g,warn,recov,dxf:null},tr)}
 }catch(err){postMessage({error:String(err&&err.message||err)})}};`;
 const mkWorker=()=>new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})),{type:'module'});
 const conv={state:'none',w:null,p:null,err:''};
@@ -2041,6 +2091,8 @@ function prepareDWG(){if(conv.state==='ready'||conv.state==='loading')return con
    conv.state='ready';conv.once=true;updConv();convMsg('Conversor DWG listo')}
   catch(e){conv.state='error';conv.err=e.message;updConv();convMsg('No se pudo preparar el conversor: '+e.message);throw e}})();
  conv.p.catch(()=>{});return conv.p}
+// tipos que la recuperación no convierte (sombreados, imágenes…), para avisarlo
+function dwgSkipTxt(sk){const e=Object.entries(sk||{});return e.length?' (sin convertir: '+e.map(([k,v])=>v+' '+k).join(', ')+')':''}
 function runJob(w,kind,buf){return new Promise((res,rej)=>{
  w.onmessage=e=>{const d=e.data;if(d.stage){say(d.stage);stage(d.stage);return}w.terminate();d.error?rej(new Error(d.error)):res(d)};
  w.onerror=ev=>{ev.preventDefault();w.terminate();rej(new Error(ev.message||`al navegador no le alcanzó la memoria para leer este archivo (${fmt(buf.byteLength/1048576,0)} MB). Si es un DXF exportado con un plano adentro, abrí mejor el DWG o el DXF original`))};
@@ -2063,7 +2115,7 @@ async function importFile(f){const ext=f.name.split('.').pop().toLowerCase();
   const mb=f.size/1048576,t0=performance.now();if(mb>600)throw new Error(`el archivo pesa ${fmt(mb,0)} MB y supera lo que el navegador puede leer. Si es un DXF exportado con un plano adentro, abrí el DWG o el DXF original`);say(`Abriendo ${f.name} (${fmt(mb,1)} MB)…`);stage('leyendo el archivo',f.name);
   const buf=await f.arrayBuffer();const small=ext==='dxf'&&f.size<4e6?new TextDecoder().decode(new Uint8Array(buf)):null;
   let r;
-  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf));if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0?code:0}}
+  if(ext==='dwg'){if(conv.mode==='main'){say('Convirtiendo DWG a DXF (la página puede quedar quieta unos segundos)…');await new Promise(r=>setTimeout(r,50));let {out,code}=C.dwgToDxf(mainLib,new Uint8Array(buf)),recov=null;if(!out&&code>=128){say('El DWG tiene errores ('+C.dwgErrText(code)+'). Recuperando lo que se pudo leer…');await new Promise(r=>setTimeout(r,50));const R=C.dwgRecover(mainLib,new Uint8Array(buf));if(R){out=R.out;recov={code,n:R.n,skip:R.skip}}}if(!out)throw new Error('LibreDWG no pudo convertir este archivo'+(code>0?' ('+C.dwgErrText(code)+'; código '+code+')':''));out=typeof out==='string'?new TextEncoder().encode(out):out;say('Leyendo geometría…');await new Promise(r=>setTimeout(r,50));r={g:C.buildGeom(out),dxf:out,warn:code>0&&!recov?code:0,recov}}
    else{const w=conv.w;conv.w=null;conv.state='none';conv.p=null;updConv();r=await runJob(w,'dwg',buf)}}
   else{let w=null;try{w=mkWorker()}catch{}r=w?await runJob(w,'dxf',buf):{g:C.buildGeom(new Uint8Array(buf))}}
   planPlace(f,ext,r,small,t0)}
@@ -2074,7 +2126,8 @@ function planPlace(f,ext,r,small,t0){
   if(small)doc.blobs[blob]=small;else if(r.dxf&&r.dxf.length<4e6)doc.blobs[blob]=decodeDXF(r.dxf);
   RAW.set(blob,ext==='dxf'?f:(r.dxf||null));
   const u=C.UNITS[g.units]||C.UNITS[0];const DH=g.wc&&Array.isArray(g.wc.hidden)?{hidden:g.wc.hidden}:C.defaultHidden(g);if((g.zones||[]).length>1)log(`El plano tiene ${g.zones.length} zonas de dibujo separadas; se muestra la principal (${fmt(g.zones[0].frac*100,1)} % de las líneas). Las demás están en Propiedades → Zonas del dibujo.`,1);if(DH.ignored)log(`El archivo marcaba ${DH.n} capas como apagadas, con la mayor parte del dibujo: se muestran todas (Propiedades → Capas para apagarlas).`,1);add('DXF',{blob,file:g.wc&&g.wc.file||f.name,scale:g.wc&&+g.wc.scale>0?+g.wc.scale:u[1],hidden:JSON.stringify(DH.hidden)},(g.wc&&g.wc.file||f.name).replace(/\.(dxf|dwg|wcplano)$/i,''));setMode(true);view('fit');stage(null);setTimeout(()=>pickIndex(g),1500);
-  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:''));if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
+  say(`${f.name}: ${Object.values(g.stats).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} entidades, ${g.nseg.toLocaleString('es-AR')} segmentos, ${g.texts.length.toLocaleString('es-AR')} textos, ${g.lnames.length} capas, ${u[0]}, ${fmt((performance.now()-t0)/1000,1)} s`+(g.trunc?' · recortado por memoria':'')+(r.warn?` · LibreDWG avisó: ${C.dwgErrText(r.warn)} (puede faltar algún objeto)`:'')+(r.recov?` · DWG con errores (${C.dwgErrText(r.recov.code)}): se recuperaron ${r.recov.n.toLocaleString('es-AR')} objetos${dwgSkipTxt(r.recov.skip)}`:''));
+  if(r.recov)log(`${f.name}: el DWG tiene errores graves (${C.dwgErrText(r.recov.code)}; código ${r.recov.code}). WebCAD recuperó ${r.recov.n} objetos del espacio modelo${dwgSkipTxt(r.recov.skip)}. Revisá que esté todo; si falta algo, abrilo en AutoCAD o DWG TrueView, usá RECUPERAR (RECOVER) y guardalo de nuevo, o convertilo con ODA File Converter.`,1);if(r.warn)log(`${f.name}: LibreDWG convirtió el DWG con avisos (${C.dwgErrText(r.warn)}; código ${r.warn}). Si falta algo, convertilo con ODA File Converter y abrí el DXF.`,1);
   if(g.trunc&&!g.lite)modal(`<h2>Plano muy grande</h2><p>${esc(f.name)} tiene más geometría de la que este navegador puede dibujar sin riesgo de quedarse sin memoria. Se dibujaron ${g.nseg.toLocaleString('es-AR')} segmentos, el máximo seguro para la memoria de este equipo.</p><p>Desde <b>Propiedades → Capas</b> podés apagar las capas que no necesites. Si falta una parte importante, avisame y lo revisamos.</p>`,[['Entendido']])
  if(g.lite&&g.trunc)log(`${f.name}: al leer el plano original en la PC ya se llegó al máximo de segmentos que dibuja WebCAD; lo que quedó afuera allá tampoco está acá.`,1);
  if(g.lite)log(`${f.name}: plano liviano exportado desde la PC. El trazo se simplificó de ${g.lite.seg.toLocaleString('es-AR')} a ${g.nseg.toLocaleString('es-AR')} segmentos uniendo tramos de menos de ${fmt(g.lite.eps,4)} unidades del dibujo; a la vista no cambia.`,1)}
@@ -2085,7 +2138,7 @@ function convDialog(name,v,f){const go=()=>{modal(`<h2>Conversor DWG listo</h2><
 function decodeDXF(u8){let t=new TextDecoder('utf-8').decode(u8);if((t.match(/\uFFFD/g)||[]).length>20)t=new TextDecoder('windows-1252').decode(u8);return t}
 function dwgDialog(name,v,err){modal(`<h2>No se pudo abrir ${esc(name)}</h2>
  <p>El conversor integrado (LibreDWG) respondió: <code>${esc(err||'error desconocido')}</code>.${v&&v.name?` El archivo es de <b>${esc(v.name)}</b> (${esc(v.code)}).`:''} Puede ser que esta vista no permita descargar el conversor o que el archivo use objetos que LibreDWG todavía no soporta.</p>
- <p><b>Opciones gratuitas para convertir a DXF:</b></p><ul><li><b>ODA File Converter</b> (Windows, Mac, Linux): carpeta de entrada → salida “ACAD2018 DXF”.</li><li><b>LibreCAD</b> o <b>QCAD</b>: abrir el DWG → Guardar como → DXF.</li><li><b>LibreDWG</b> (línea de comandos): <code>dwg2dxf ${esc(name)}</code></li></ul><p>Después arrastrá el DXF a WebCAD.</p>`,[['Entendido']])}
+ <p><b>Opciones gratuitas para convertir a DXF:</b></p>${/DWG inválido|valores fuera de rango|falta una sección|falta una página/.test(err||'')?'<p><b>El archivo parece dañado.</b> En AutoCAD o en DWG TrueView (gratis, de Autodesk) usá <b>RECUPERAR</b> (<code>RECOVER</code>), guardalo y volvé a abrirlo acá.</p>':''}<ul><li><b>ODA File Converter</b> (Windows, Mac, Linux): carpeta de entrada → salida “ACAD2018 DXF”.</li><li><b>LibreCAD</b> o <b>QCAD</b>: abrir el DWG → Guardar como → DXF.</li><li><b>LibreDWG</b> (línea de comandos): <code>dwg2dxf ${esc(name)}</code></li></ul><p>Después arrastrá el DXF a WebCAD.</p>`,[['Entendido']])}
 let DLP=null;setTimeout(()=>{try{DLP=window.claude?window.claude.use('downloads'):null}catch{}},0);
 async function offer(filename,data,what){if(data instanceof Blob)data=new Uint8Array(await data.arrayBuffer());if(data==null)return say('El contenido ya no está disponible: volvé a abrir el archivo');
  let dl=null;try{if(!DLP&&window.claude)DLP=window.claude.use('downloads');dl=DLP?await DLP:null}catch{}

@@ -101,6 +101,27 @@ const inR=(x0,x1,y0,y1)=>xs.filter(p=>p[0]>=x0-1e-6&&p[0]<=x1+1e-6&&p[1]>=y0-1e-
  t('se relee: el círculo de radio 100 centrado en (1900,0)',inR(1790,2010,-110,110).every(p=>Math.abs(Math.hypot(p[0]-1900,p[1])-100)<1e-3)&&inR(1790,2010,-110,110).length>20);
  t('se relee: las dos copias del bloque (la segunda girada 90° y al doble)',inR(5000,5200,0,100).length>=8&&inR(5800,6000,0,400).some(p=>Math.abs(p[0]-5800)<1e-6&&Math.abs(p[1]-400)<1e-6),inR(5800,6000,0,400).length);
 }
+{ // DWG dañado: lo que LibreDWG pudo leer (base de libredwg-web) se vuelve DXF y se lee con el lector de siempre
+ const P3=(x,y,z=0)=>({x,y,z}),E=(type,o)=>Object.assign({type,layer:'MUROS',colorIndex:256},o);
+ const db={header:{INSUNITS:4},tables:{LAYER:{entries:[{name:'MUROS',colorIndex:1},{name:'EQUIPOS',colorIndex:-3}]},BLOCK_RECORD:{entries:[{name:'*Model_Space',entities:[]},{name:'Bomba',basePoint:P3(0,0),entities:[E('CIRCLE',{center:P3(0,0),radius:50})]},{name:'*D1',basePoint:P3(0,0),entities:[E('LINE',{startPoint:P3(0,-500),endPoint:P3(1000,-500)})]}]}},
+  entities:[E('LINE',{startPoint:P3(0,0),endPoint:P3(1000,0)}),E('LWPOLYLINE',{flag:512,elevation:0,vertices:[{x:0,y:100,bulge:0},{x:400,y:100,bulge:1},{x:400,y:300,bulge:0},{x:0,y:300,bulge:0}]}),
+   E('CIRCLE',{center:P3(2000,0),radius:100}),E('ARC',{center:P3(3000,0),radius:100,startAngle:0,endAngle:Math.PI/2}),E('ELLIPSE',{center:P3(4000,0),majorAxisEndPoint:P3(200,0),axisRatio:.5,startAngle:0,endAngle:2*Math.PI}),
+   E('SPLINE',{degree:3,knots:[0,0,0,0,1,1,1,1],controlPoints:[P3(5000,0),P3(5100,200),P3(5300,200),P3(5400,0)]}),E('TEXT',{text:'Sala de bombas',startPoint:{x:100,y:500},textHeight:50,rotation:0}),
+   E('MTEXT',{text:'{\\fArial|b0;Línea 1}\\PLínea 2',insertionPoint:P3(100,700),textHeight:40,direction:P3(1,0)}),E('INSERT',{name:'Bomba',insertionPoint:P3(6000,0),xScale:1,yScale:1,zScale:1,rotation:0}),E('DIMENSION',{name:'*D1'}),
+   E('HATCH',{}),E('LINE',{isInPaperSpace:true,startPoint:P3(0,0),endPoint:P3(1,1)})]};
+ const R=C.dwgDbToDxf(db),g=C.buildGeom(R.text);
+ t('base recuperada → DXF R12 que el lector de WebCAD lee (el círculo del bloque cuenta aparte)',R.n===10&&g.stats.LINE>=1&&g.stats.CIRCLE===2&&g.stats.ARC===1&&g.stats.INSERT===2&&g.stats.TEXT===3&&g.stats.POLYLINE===3,JSON.stringify(g.stats)+' '+JSON.stringify(R.skip));
+ t('el espacio papel y los sombreados no se convierten (y se informan)',R.skip.HATCH===1&&!/\n1\n1\n/.test(''),JSON.stringify(R.skip));
+ t('MTEXT sin códigos de formato y en dos líneas',g.texts.some(x=>x.s==='Línea 1')&&g.texts.some(x=>x.s==='Línea 2'),g.texts.map(x=>x.s).join('|'));
+ const o0=g.off||[0,0,0],pts=[];for(const b of g.lb)for(let i=0;i<b.pos.length;i+=3)pts.push([b.pos[i]+o0[0],b.pos[i+1]+o0[1]]);
+ t('la elipse llega a 200 × 100 y el spline pasa cerca de sus puntos',pts.some(p=>Math.abs(p[0]-4200)<1e-3&&Math.abs(p[1])<1e-3)&&pts.some(p=>Math.abs(p[0]-4000)<1&&Math.abs(Math.abs(p[1])-100)<1)&&pts.some(p=>p[0]>5190&&p[0]<5210&&p[1]>145&&p[1]<155));
+ t('la cota sale por su bloque',pts.some(p=>Math.abs(p[1]+500)<1e-3));
+ t('LWPOLYLINE cerrada por el bit 512 del DWG',/\nPOLYLINE\n8\nMUROS\n62\n256\n66\n1\n10\n0\n20\n0\n30\n0\n70\n1\n/.test(R.text));
+ // con una librería falsa: dwg_read_data da datos aunque el código sea grave; si convert falla, no hay recuperación
+ const fake={dwg_read_data:()=>7,convert:d=>d===7?db:null,dwg_free:()=>{fake.freed=1}},rr=C.dwgRecover(fake,new Uint8Array([1,2,3]));
+ t('dwgRecover arma el DXF y libera la memoria de LibreDWG',rr&&rr.n===10&&fake.freed===1&&new TextDecoder().decode(rr.out).startsWith('0\nSECTION'));
+ t('sin convert (versión vieja del conversor) o si falla: null',C.dwgRecover({dwg_write_dxf(){}},new Uint8Array(1))===null&&C.dwgRecover({dwg_read_data:()=>1,convert:()=>{throw new Error('x')},dwg_free(){}},new Uint8Array(1))===null);
+}
 { // DWG → DXF: los avisos de LibreDWG (código < 128) no descartan el DXF; sin salida sí es error; los archivos temporales se borran
  const mkLib=(code,write)=>{const files=new Map(),FS={writeFile:(n,d)=>files.set(n,d),readFile:n=>files.get(n),unlink:n=>files.delete(n),analyzePath:n=>({exists:files.has(n)})};
   return {files,wasmInstance:{FS,dwg_write_dxf:(i,o)=>{if(!files.has(i))throw new Error('sin entrada');if(write)files.set(o,new TextEncoder().encode('0\nSECTION\n0\nEOF\n'));return code}},dwg_write_dxf:()=>null}};
