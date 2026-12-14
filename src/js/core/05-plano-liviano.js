@@ -39,6 +39,8 @@ function unpackGeom(u8){if(new TextDecoder().decode(u8.subarray(0,8))!==MAGIC)th
  for(const m of H.meta){const pos=new Float32Array(ab,base+o,m.np);o+=m.np*4;const ei=new Uint32Array(ab,base+o,m.ne);o+=m.ne*4;g[m.k].push({l:m.l,c:m.c,pos,ei})}
  if(o>u8.length)throw new Error('el plano liviano está incompleto');return g}
 // memoria aproximada para abrir un archivo (MB), medida con un DWG de 50 MB: LibreDWG + DXF de 327 MB + geometría ≈ 2,3–2,5 GB
+// recuperar un DWG dañado: LibreDWG lee todo, libredwg-web arma su base de JS y de ahí sale el DXF (medido: 50 MB → unos 3,5 GB)
+function recoverCostMB(bytes){return Math.round(bytes/1048576*65+300)}
 function openCostMB(ext,bytes){const mb=bytes/1048576;return Math.round(ext==='dwg'?mb*48+150:ext==='dxf'?mb*7+100:ext==='wcplano'?mb*14+80:mb*4)}
 
 /* ===== Referencias 3D: vértices, puntos medios de arista y centros de cara de una pieza =====
@@ -70,5 +72,5 @@ function faceFrame(o,n){const L=Math.hypot(...n)||1,z=n.map(v=>v/L);let x=Math.a
  const R=[[x[0],y[0],z[0]],[x[1],y[1],z[1]],[x[2],y[2],z[2]]],D=180/Math.PI,ry=Math.asin(Math.max(-1,Math.min(1,-R[2][0]))),rx=Math.atan2(R[2][1],R[2][2]),rz=Math.atan2(R[1][0],R[0][0]),r=v=>Math.round(v*1e6)/1e6;
  return {px:r(o[0]),py:r(o[1]),pz:r(o[2]),rx:r(rx*D),ry:r(ry*D),rz:r(rz*D)}}
 Object.assign(C,{snapCands,faceFrame});
-Object.assign(C,{geomThin,packGeom,unpackGeom,openCostMB,WCPLANO:MAGIC});
+Object.assign(C,{geomThin,packGeom,unpackGeom,openCostMB,recoverCostMB,WCPLANO:MAGIC});
 })(typeof window!=='undefined'?window:globalThis);

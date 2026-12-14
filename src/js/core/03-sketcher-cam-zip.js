@@ -79,8 +79,10 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
 function dwgRecover(lib,u8){if(!lib||typeof lib.dwg_read_data!=='function'||typeof lib.convert!=='function')return null;let data=null,db=null;
  try{const ab=u8.byteOffset===0&&u8.byteLength===u8.buffer.byteLength?u8.buffer:u8.slice().buffer;data=lib.dwg_read_data(ab,0);if(!data)return null;db=lib.convert(data)}catch(e){return null}
  finally{try{data&&lib.dwg_free(data)}catch(_){}}
- if(!db)return null;const R=dwgDbToDxf(db);if(!R.n)return null;return {out:new TextEncoder().encode(R.text),n:R.n,skip:R.skip,tipos:R.tipos}}
-function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new Map(),tipos={},skip={};let n=0;
+ if(!db)return null;const R=dwgDbToDxf(db,true);db=null;if(!R.n)return null;return {out:R.bytes,n:R.n,skip:R.skip,tipos:R.tipos}}
+// sale en trozos ya codificados: un plano de 900 mil entidades armado como un solo arreglo de cadenas no entra en memoria
+function dwgDbToDxf(db,asBytes){const f=x=>(+(+x||0).toFixed(6)).toString(),LY=new Map(),tipos={},skip={},enc=new TextEncoder(),chunks=[];let n=0,o=[],bytes=0;
+ const flush=()=>{if(!o.length)return;const b=enc.encode(o.join('\n')+'\n');chunks.push(b);bytes+=b.length;o=[]},chk=()=>{if(o.length>=200000)flush()};
  const clean=s=>String(s==null?'0':s).replace(/[\r\n]/g,' ')||'0',ci=e=>{const c=e&&e.colorIndex;return c===0?'0':c>=1&&c<=255?String(c):'256'};
  const ext=e=>{const x=e&&e.extrusionDirection;return x&&(Math.abs(x.x||0)>1e-9||Math.abs(x.y||0)>1e-9||(x.z!=null&&x.z<0))?['210',f(x.x),'220',f(x.y),'230',f(x.z)]:[]};
  const head=(T,e)=>['0',T,'8',clean(e.layer),'62',ci(e)];
@@ -89,7 +91,7 @@ function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new 
  const mtextPlain=s=>String(s||'').replace(/\\P/g,'\n').replace(/\\[ACFHQTWfhpqtw][^;\\{}]*;/g,'').replace(/\\[LlOoKk]/g,'').replace(/\\S([^;]*);/g,(m,x)=>x.replace(/[#^\/]/,'/')).replace(/[{}]/g,'').replace(/\\~/g,' ').replace(/\\\\/g,'\\');
  // B-spline por de Boor (con pesos si los hay)
  const spl=e=>{const C=e.controlPoints||[],K=e.knots||[],p=e.degree||3,W=e.weights&&e.weights.length===C.length?e.weights:null;if(C.length<2||K.length!==C.length+p+1)return (e.fitPoints&&e.fitPoints.length>1?e.fitPoints:C).map(q=>[q.x,q.y,q.z||0]);
-  const t0=K[p],t1=K[C.length],N=Math.max(16,Math.min(400,C.length*8)),out=[];for(let s=0;s<=N;s++){const t=Math.min(t0+(t1-t0)*s/N,t1-1e-12);let k=p;while(k<C.length-1&&K[k+1]<=t)k++;
+  const t0=K[p],t1=K[C.length],N=Math.max(8,Math.min(64,C.length*3)),out=[];for(let s=0;s<=N;s++){const t=Math.min(t0+(t1-t0)*s/N,t1-1e-12);let k=p;while(k<C.length-1&&K[k+1]<=t)k++;
    const d=[];for(let j=0;j<=p;j++){const q=C[k-p+j],w=W?W[k-p+j]:1;d.push([q.x*w,q.y*w,(q.z||0)*w,w])}
    for(let r=1;r<=p;r++)for(let j=p;j>=r;j--){const i=k-p+j,a=(t-K[i])/((K[i+p-r+1]-K[i])||1);for(let c=0;c<4;c++)d[j][c]=(1-a)*d[j-1][c]+a*d[j][c]}const q=d[p];out.push([q[0]/q[3],q[1]/q[3],q[2]/q[3]])}return out};
  const ent=e=>{const T=e.type;try{switch(T){
@@ -101,7 +103,7 @@ function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new 
   case 'CIRCLE':o.push(...head('CIRCLE',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),...ext(e));break;
   case 'ARC':o.push(...head('ARC',e),'10',f(e.center.x),'20',f(e.center.y),'30',f(e.center.z),'40',f(e.radius),'50',f(e.startAngle*180/Math.PI),'51',f(e.endAngle*180/Math.PI),...ext(e));break;
   case 'ELLIPSE':{const c=e.center,m=e.majorAxisEndPoint,r=e.axisRatio||1,a0=e.startAngle||0;let a1=e.endAngle;if(a1==null||Math.abs(a1-a0)<1e-9)a1=a0+2*Math.PI;if(a1<a0)a1+=2*Math.PI;
-   const L=Math.hypot(m.x,m.y,m.z||0),u=[m.x/L,m.y/L],v=[-u[1]*r*L,u[0]*r*L],N=Math.max(16,Math.ceil((a1-a0)/(Math.PI/32))),P=[];for(let i=0;i<=N;i++){const t=a0+(a1-a0)*i/N;P.push([c.x+m.x*Math.cos(t)+v[0]*Math.sin(t),c.y+m.y*Math.cos(t)+v[1]*Math.sin(t),c.z||0])}
+   const L=Math.hypot(m.x,m.y,m.z||0),u=[m.x/L,m.y/L],v=[-u[1]*r*L,u[0]*r*L],N=Math.max(8,Math.min(64,Math.ceil((a1-a0)/(Math.PI/32)))),P=[];for(let i=0;i<=N;i++){const t=a0+(a1-a0)*i/N;P.push([c.x+m.x*Math.cos(t)+v[0]*Math.sin(t),c.y+m.y*Math.cos(t)+v[1]*Math.sin(t),c.z||0])}
    const full=Math.abs(a1-a0-2*Math.PI)<1e-6;if(full)P.pop();poly(e,P,full,c.z||0,null);break}
   case 'SPLINE':{const P=spl(e);if(P.length<2)return false;poly(Object.assign({},e,{extrusionDirection:null}),P,false,0,null);break}
   case 'TEXT':case 'ATTRIB':{const p=e.startPoint||{x:0,y:0};txt(e,e.text,{x:p.x,y:p.y,z:e.elevation||0},e.textHeight,e.rotation||0);break}
@@ -111,14 +113,16 @@ function dwgDbToDxf(db){const f=x=>(+(+x||0).toFixed(6)).toString(),o=[],LY=new 
   case 'DIMENSION':if(!e.name)return false;o.push(...head('INSERT',e),'2',clean(e.name),'10','0','20','0','30','0');break;
   case 'SOLID':case '3DFACE':{const Q=[e.corner1,e.corner2,e.corner4||e.corner3,e.corner3].filter(Boolean);if(T==='SOLID')[Q[2],Q[3]]=[Q[3],Q[2]];poly(Object.assign({},e,{extrusionDirection:T==='SOLID'?e.extrusionDirection:null}),Q.map(q=>[q.x,q.y,q.z||0]),true,0,null);break}
   case 'POINT':return false;
-  default:skip[T]=(skip[T]||0)+1;return false}}catch(err){skip[T]=(skip[T]||0)+1;return false}tipos[T]=(tipos[T]||0)+1;return true};
+  default:skip[T]=(skip[T]||0)+1;return false}}catch(err){skip[T]=(skip[T]||0)+1;return false}tipos[T]=(tipos[T]||0)+1;chk();return true};
  const L=(db.tables&&db.tables.LAYER&&db.tables.LAYER.entries)||[];for(const l of L)LY.set(clean(l.name),Math.abs(l.colorIndex)||7);if(!LY.has('0'))LY.set('0',7);
  const head0=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70',String(db.header&&db.header.INSUNITS||4),'0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70',String(LY.size)];
  for(const [k,c] of LY)head0.push('0','LAYER','2',k,'70','0','62',String(c),'6','CONTINUOUS');head0.push('0','ENDTAB','0','ENDSEC');
  const BR=(db.tables&&db.tables.BLOCK_RECORD&&db.tables.BLOCK_RECORD.entries)||[];o.push('0','SECTION','2','BLOCKS');
- for(const b of BR){if(/^\*(model|paper)_space/i.test(b.name||''))continue;const bp=b.basePoint||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(b.name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(b.name));for(const e of b.entities||[])ent(e);o.push('0','ENDBLK','8','0')}
- o.push('0','ENDSEC','0','SECTION','2','ENTITIES');for(const e of db.entities||[]){if(e.isInPaperSpace)continue;if(ent(e))n++}o.push('0','ENDSEC','0','EOF');
- return {text:head0.concat(o).join('\n')+'\n',n,tipos,skip}}
+ for(const b of BR){if(/^\*(model|paper)_space/i.test(b.name||''))continue;const bp=b.basePoint||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(b.name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(b.name));for(const e of b.entities||[])ent(e);b.entities=null;o.push('0','ENDBLK','8','0')}
+ o.push('0','ENDSEC','0','SECTION','2','ENTITIES');const EN=db.entities||[];db.entities=null;for(let i=0;i<EN.length;i++){const e=EN[i];EN[i]=null;if(e.isInPaperSpace)continue;if(ent(e))n++}o.push('0','ENDSEC','0','EOF');flush();
+ const hb=enc.encode(head0.join('\n')+'\n');chunks.unshift(hb);bytes+=hb.length;
+ if(asBytes){const out=new Uint8Array(bytes);let k=0;while(chunks.length){const c=chunks.shift();out.set(c,k);k+=c.length}return {bytes:out,n,tipos,skip}}
+ const dec=new TextDecoder();return {text:chunks.map(c=>dec.decode(c)).join(''),n,tipos,skip}}
 /* Orgánico: piel continua a partir de un esqueleto (superficie implícita, como el modelado por metaballs / SDF).
    Cada elemento da una distancia con signo; se funden con una mínima suave y la piel se extrae con surface nets. */
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);

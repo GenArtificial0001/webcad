@@ -67,7 +67,14 @@ try {
   t('la segunda vez abre directo, sin preguntar ni descargar', d3 === d2 + 1 && !/es un DWG/.test(m2) && wasmHits === 1 && e3.fromCache === true, `descargas ${wasmHits} · ${JSON.stringify(e3)} · ${(await ev(`document.getElementById('st').textContent`)).slice(0, 120)}`);
   // un DWG dañado (LibreDWG da error grave, como el 2112 de un plano real): se recupera lo que se pudo leer
   const BAD = path.join(root, 'tests/fixtures/libredwg-sample_2018-danado.dwg');
-  if (!LD || LL) { const d4 = await dxfCount(); await pick(BAD); let d5 = d4, st = ''; for (let k = 0; k < 200 && d5 === d4; k++) { await sleep(250); d5 = await dxfCount(); st = await ev(`document.getElementById('st').textContent`) }
+  if (!LD || LL) {
+    // con poca memoria disponible no se arriesga: explica y ofrece intentarlo igual
+    await ev('App._dwgRecBudget=1'); const d40 = await dxfCount(); await pick(BAD); let mh = ''; for (let k = 0; k < 120 && !/tiene errores/.test(mh); k++) { await sleep(250); mh = await modalText() }
+    t('un DWG dañado que no entra en la memoria: aviso con RECUPERAR, sin cerrar la página', /tiene errores/.test(mh) && /RECUPERAR/.test(mh) && /Intentar recuperar igual/.test(mh) && (await dxfCount()) === d40, mh.replace(/\s+/g, ' ').slice(0, 160));
+    await ev(`[...document.querySelectorAll('#modal button')].find(b=>/Intentar recuperar igual/.test(b.textContent)).click()`); await ev('App._dwgRecBudget=0');
+    let d41 = d40; for (let k = 0; k < 200 && d41 === d40; k++) { await sleep(250); d41 = await dxfCount() }
+    t('«Intentar recuperar igual» lo abre', d41 === d40 + 1, (await ev(`document.getElementById('st').textContent`)).slice(0, 160));
+    const d4 = await dxfCount(); await pick(BAD); let d5 = d4, st = ''; for (let k = 0; k < 200 && d5 === d4; k++) { await sleep(250); d5 = await dxfCount(); st = await ev(`document.getElementById('st').textContent`) }
     const lg = await ev(`(document.getElementById('log')||{}).textContent||''`);
     t('un DWG con error grave se abre igual con lo que LibreDWG pudo leer (6 objetos)', d5 === d4 + 1 && /se recuperaron 6 objetos/.test(st), st.slice(0, 200));
     t('el aviso dice que el DWG tiene errores y cómo repararlo', /RECUPERAR|RECOVER/.test(lg) || /recuper/.test(st), lg.slice(-200));
