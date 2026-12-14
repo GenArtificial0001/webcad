@@ -365,3 +365,14 @@ Defecto informado por el usuario: con v56, abrir un DWG cerró la pestaña de Ch
 Pruebas: núcleo (2 casos nuevos: mismos datos en bytes y en texto, costo de memoria), `tests/navegador-dwg.test.mjs` en Chrome real (11 de 11: con presupuesto chico avisa sin cerrar la página y «Intentar recuperar igual» lo abre).
 
 Limitaciones: no se tiene «PAP PLANTA GENERAL.dwg»; con el plano grande de 50,7 MB la conversión normal (sin errores) no cambió.
+
+## Entrega v58 — 2026-12-14 / Claude (Opus 5.5)
+Defecto informado por el usuario: con v57 el DWG «PAP PLANTA GENERAL» (código 2112) siguió cerrando Chrome («Out of Memory»).
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DWG-005 | Corregido; medido con el DWG real de 50,7 MB del usuario y verificado en Chrome real | `convert()` de libredwg-web arma la base entera en JavaScript (927 mil entidades contando bloques) antes de escribir nada. Ahora `dwgStreamToDxf` usa la clase `LibreDwgConverter` del mismo paquete (`lib/converter/converter.js`, misma versión 0.9.0) para recorrer los bloques y el espacio modelo y convertir cada entidad, que se escribe y se suelta enseguida (incluye las entidades «huérfanas» que el conversor también junta). El escritor de DXF (`dwgDxfW`) es el mismo para los dos caminos. Si esa clase no se puede cargar, se usa `convert()` como antes. Medido, solo la recuperación: 1.865 MB contra 2.804 MB, los mismos 25.603 objetos y 162 MB de DXF. En Chrome real, forzando la recuperación del plano de 50 MB (`App._dwgForzarRecuperacion`, solo para pruebas): abre, pico de 3,5 GB para todo el navegador. La estimación previa baja a 36 MB de memoria por MB de DWG + 300 (antes 65 + 300). |
+
+Pruebas: núcleo 258/0; `tests/navegador-dwg.test.mjs` 12 de 12 en Chrome real (nuevo: la recuperación va objeto por objeto).
+
+Limitaciones: sigue sin tenerse «PAP PLANTA GENERAL.dwg»; la primera recuperación descarga los módulos de `lib/` de libredwg-web desde jsdelivr (después quedan en la caché del navegador).

@@ -76,13 +76,21 @@ function dwgToDxf(lib,u8){const W=lib&&lib.wasmInstance;
 /* Recuperar un DWG con errores graves. LibreDWG igual lee lo que puede (dwg_read_data da los objetos sanos aunque el código
    sea ≥ 128) y libredwg-web los pasa a una base de JS (convert); con eso armamos un DXF R12 (líneas, polilíneas con combas,
    círculos, arcos, elipses y splines como polilíneas, textos, bloques e inserciones, cotas por su bloque). */
-function dwgRecover(lib,u8){if(!lib||typeof lib.dwg_read_data!=='function'||typeof lib.convert!=='function')return null;let data=null,db=null;
- try{const ab=u8.byteOffset===0&&u8.byteLength===u8.buffer.byteLength?u8.buffer:u8.slice().buffer;data=lib.dwg_read_data(ab,0);if(!data)return null;db=lib.convert(data)}catch(e){return null}
- finally{try{data&&lib.dwg_free(data)}catch(_){}}
- if(!db)return null;const R=dwgDbToDxf(db,true);db=null;if(!R.n)return null;return {out:R.bytes,n:R.n,skip:R.skip,tipos:R.tipos}}
-// sale en trozos ya codificados: un plano de 900 mil entidades armado como un solo arreglo de cadenas no entra en memoria
-function dwgDbToDxf(db,asBytes){const f=x=>(+(+x||0).toFixed(6)).toString(),LY=new Map(),tipos={},skip={},enc=new TextEncoder(),chunks=[];let n=0,o=[],bytes=0;
- const flush=()=>{if(!o.length)return;const b=enc.encode(o.join('\n')+'\n');chunks.push(b);bytes+=b.length;o=[]},chk=()=>{if(o.length>=200000)flush()};
+/* Recuperar un DWG con errores graves (LibreDWG no escribe el DXF): se lee lo que se pudo y se arma un DXF R12 propio.
+   Con la clase de conversión de libredwg-web (Conv) se recorre objeto por objeto y cada entidad se escribe y se suelta:
+   la memoria queda cerca de la lectura del DWG. Sin Conv, se usa convert(), que arma la base entera en JavaScript
+   (con un plano de 50 MB: 2,5 GB más, y la pestaña puede cerrarse). */
+function dwgRecover(lib,u8,Conv){if(!lib||typeof lib.dwg_read_data!=='function')return null;let data=null,R=null;
+ const stream=typeof Conv==='function'&&typeof lib.dwg_get_num_objects==='function';if(!stream&&typeof lib.convert!=='function')return null;
+ try{const ab=u8.byteOffset===0&&u8.byteLength===u8.buffer.byteLength?u8.buffer:u8.slice().buffer;data=lib.dwg_read_data(ab,0);if(!data)return null;
+  if(stream){try{R=dwgStreamToDxf(lib,data,Conv)}catch(e){R=null}}
+  if(!R&&typeof lib.convert==='function'){let db=lib.convert(data);R=dwgDbToDxf(db,true);db=null;R.modo='base'}}
+ catch(e){return null}finally{try{data&&lib.dwg_free(data)}catch(_){}}
+ if(!R||!R.n)return null;return {out:R.bytes,n:R.n,skip:R.skip,tipos:R.tipos,modo:R.modo||'objeto por objeto'}}
+// escritor de DXF R12 en trozos ya codificados (un plano de 900 mil entidades armado como un solo arreglo de cadenas no entra en memoria);
+// BLOCKS y ENTITIES se juntan por separado y se unen al final
+function dwgDxfW(){const f=x=>(+(+x||0).toFixed(6)).toString(),LY=new Map(),tipos={},skip={},enc=new TextEncoder(),S={B:{c:[],n:0},E:{c:[],n:0}};let o=[],cur=S.B;
+ const flush=()=>{if(!o.length)return;const b=enc.encode(o.join('\n')+'\n');cur.c.push(b);cur.n+=b.length;o=[]},chk=()=>{if(o.length>=200000)flush()};
  const clean=s=>String(s==null?'0':s).replace(/[\r\n]/g,' ')||'0',ci=e=>{const c=e&&e.colorIndex;return c===0?'0':c>=1&&c<=255?String(c):'256'};
  const ext=e=>{const x=e&&e.extrusionDirection;return x&&(Math.abs(x.x||0)>1e-9||Math.abs(x.y||0)>1e-9||(x.z!=null&&x.z<0))?['210',f(x.x),'220',f(x.y),'230',f(x.z)]:[]};
  const head=(T,e)=>['0',T,'8',clean(e.layer),'62',ci(e)];
@@ -114,15 +122,47 @@ function dwgDbToDxf(db,asBytes){const f=x=>(+(+x||0).toFixed(6)).toString(),LY=n
   case 'SOLID':case '3DFACE':{const Q=[e.corner1,e.corner2,e.corner4||e.corner3,e.corner3].filter(Boolean);if(T==='SOLID')[Q[2],Q[3]]=[Q[3],Q[2]];poly(Object.assign({},e,{extrusionDirection:T==='SOLID'?e.extrusionDirection:null}),Q.map(q=>[q.x,q.y,q.z||0]),true,0,null);break}
   case 'POINT':return false;
   default:skip[T]=(skip[T]||0)+1;return false}}catch(err){skip[T]=(skip[T]||0)+1;return false}tipos[T]=(tipos[T]||0)+1;chk();return true};
- const L=(db.tables&&db.tables.LAYER&&db.tables.LAYER.entries)||[];for(const l of L)LY.set(clean(l.name),Math.abs(l.colorIndex)||7);if(!LY.has('0'))LY.set('0',7);
- const head0=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70',String(db.header&&db.header.INSUNITS||4),'0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70',String(LY.size)];
- for(const [k,c] of LY)head0.push('0','LAYER','2',k,'70','0','62',String(c),'6','CONTINUOUS');head0.push('0','ENDTAB','0','ENDSEC');
- const BR=(db.tables&&db.tables.BLOCK_RECORD&&db.tables.BLOCK_RECORD.entries)||[];o.push('0','SECTION','2','BLOCKS');
- for(const b of BR){if(/^\*(model|paper)_space/i.test(b.name||''))continue;const bp=b.basePoint||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(b.name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(b.name));for(const e of b.entities||[])ent(e);b.entities=null;o.push('0','ENDBLK','8','0')}
- o.push('0','ENDSEC','0','SECTION','2','ENTITIES');const EN=db.entities||[];db.entities=null;for(let i=0;i<EN.length;i++){const e=EN[i];EN[i]=null;if(e.isInPaperSpace)continue;if(ent(e))n++}o.push('0','ENDSEC','0','EOF');flush();
- const hb=enc.encode(head0.join('\n')+'\n');chunks.unshift(hb);bytes+=hb.length;
- if(asBytes){const out=new Uint8Array(bytes);let k=0;while(chunks.length){const c=chunks.shift();out.set(c,k);k+=c.length}return {bytes:out,n,tipos,skip}}
- const dec=new TextDecoder();return {text:chunks.map(c=>dec.decode(c)).join(''),n,tipos,skip}}
+ return {ent,f,clean,tipos,skip,
+  layer(name,c){const k=clean(name);if(!LY.has(k))LY.set(k,Math.abs(c)||7)},
+  block(name,bp){bp=bp||{x:0,y:0,z:0};o.push('0','BLOCK','8','0','2',clean(name),'70','0','10',f(bp.x),'20',f(bp.y),'30',f(bp.z),'3',clean(name))},
+  endBlock(){o.push('0','ENDBLK','8','0');chk()},
+  entities(){flush();cur=S.E},
+  finish(asBytes,insunits){flush();if(!LY.has('0'))LY.set('0',7);
+   const h=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70',String(insunits||4),'0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70',String(LY.size)];
+   for(const [k,c] of LY)h.push('0','LAYER','2',k,'70','0','62',String(c),'6','CONTINUOUS');h.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','BLOCKS');
+   const parts=[enc.encode(h.join('\n')+'\n'),...S.B.c,enc.encode('0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'),...S.E.c,enc.encode('0\nENDSEC\n0\nEOF\n')];S.B.c=[];S.E.c=[];
+   if(asBytes){let len=0;for(const p of parts)len+=p.length;const out=new Uint8Array(len);let k=0;while(parts.length){const c=parts.shift();out.set(c,k);k+=c.length}return out}
+   const dec=new TextDecoder();return parts.map(c=>dec.decode(c)).join('')}}}
+// a partir de la base de JavaScript de libredwg-web (convert)
+function dwgDbToDxf(db,asBytes){const W=dwgDxfW();let n=0;
+ for(const l of (db.tables&&db.tables.LAYER&&db.tables.LAYER.entries)||[])W.layer(l.name,l.colorIndex);
+ for(const b of (db.tables&&db.tables.BLOCK_RECORD&&db.tables.BLOCK_RECORD.entries)||[]){if(/^\*(model|paper)_space/i.test(b.name||''))continue;W.block(b.name,b.basePoint);for(const e of b.entities||[])W.ent(e);b.entities=null;W.endBlock()}
+ W.entities();const EN=db.entities||[];db.entities=null;for(let i=0;i<EN.length;i++){const e=EN[i];EN[i]=null;if(!e||e.isInPaperSpace||e.type==='ATTRIB')continue;if(W.ent(e))n++}
+ const r=W.finish(asBytes,db.header&&db.header.INSUNITS);return asBytes?{bytes:r,n,tipos:W.tipos,skip:W.skip}:{text:r,n,tipos:W.tipos,skip:W.skip}}
+// objeto por objeto, con la clase de conversión de libredwg-web (la misma que usa convert, sin guardar la base):
+// cada entidad se convierte, se escribe y se suelta
+function dwgStreamToDxf(lib,data,Conv){const W=dwgDxfW(),cv=new Conv(lib),ec=cv.entityConverter;if(!ec||typeof ec.convert!=='function')throw new Error('libredwg-web sin conversor de entidades');
+ if(typeof lib.prepareStringDecoder==='function')lib.prepareStringDecoder(data);if(ec.clear)ec.clear();
+ cv.orphanEntitiesByBlock=null;cv.ownerlessOrphanIndices=null;cv.orphanIndexDataPtr=data;cv.layerPlotFlagSupported=true;
+ const hd={};try{cv.convertHeader(data,hd)}catch(_){}try{const cl=[];cv.convertClasses(data,cl);ec.setClasses&&ec.setClasses(cl)}catch(_){}
+ const N=lib.dwg_get_num_objects(data),T=lib.dwg_object_get_fixedtype.bind(lib),tio=o=>{try{return cv.safeObjectTio?cv.safeObjectTio(o):lib.dwg_object_to_object_tio(o)}catch(_){return 0}};
+ const TY={LAYER:51,LTYPE:57,BLOCK_HEADER:49};// Dwg_Object_Type
+ const BH=[];for(let i=0;i<N;i++){const ob=lib.dwg_get_object(data,i);if(!ob)continue;const t=T(ob);if(t!==TY.LAYER&&t!==TY.LTYPE&&t!==TY.BLOCK_HEADER)continue;const ti=tio(ob);if(!ti)continue;
+  try{if(t===TY.LAYER){const l=cv.convertLayer(ti,ob);ec.layers.set(l.handle,l.name);W.layer(l.name,l.colorIndex)}else if(t===TY.LTYPE){const l=cv.convertLineType(ti,ob);ec.ltypes.set(l.handle,l.name)}else BH.push(i)}catch(_){}}
+ let ensured=false;const orphans=(ob,model)=>{try{if(!ensured){ensured=true;cv.ensureOrphanEntityIndex&&cv.ensureOrphanEntityIndex(data)}}catch(_){return []}
+  const a=(cv.orphanEntitiesByBlock&&cv.orphanEntitiesByBlock.get(ob))||[],b=model&&cv.ownerlessOrphanIndices||[];return a.length&&b.length?a.concat(b):a.length?a:b};
+ // una pasada por cada bloque: qué entidades tiene, en el orden del DWG; el espacio modelo va al final (sección ENTITIES)
+ const blocks=[];let model=null;for(const i of BH){const ob=lib.dwg_get_object(data,i),ti=tio(ob);let name='',bp=null;
+  try{const c=cv.getCommonTableEntryAttrs(ti,ob);name=c.name;const bk=lib.dwg_entity_block_header_get_block(ti);if(bk&&bk.name)name=bk.name;bp=lib.dwg_dynapi_entity_data(ti,'base_pt')}catch(_){}
+  if(/^\*paper_space/i.test(name||''))continue;const B={ob,ti,name,bp,model:/^\*model_space/i.test(name||'')};if(B.model)model=B;else blocks.push(B)}
+ let n=0,cnt=0;const walk=(B,emit)=>{const seen=new Set(),O=orphans(B.ob,B.model),track=O.length>0;let k=0;
+  const one=ptr=>{let e;try{e=ptr?ec.convert(ptr):null}catch(_){e=null}if(!e)return;if(track){if(seen.has(e.handle))return;seen.add(e.handle)}k++;if(!(++cnt%50000)&&typeof postMessage==='function'&&typeof window==='undefined')try{postMessage({stage:'Recuperando objetos: '+cnt.toLocaleString('es-AR')})}catch(_){}emit(e)};
+  try{let nx=lib.get_first_owned_entity(B.ob);while(nx){one(nx);nx=lib.get_next_owned_entity(B.ob,nx)}}catch(_){}
+  if(!k)try{const no=lib.dwg_dynapi_entity_data(B.ti,'num_owned'),ep=lib.dwg_dynapi_entity_data(B.ti,'entities');if(ep&&no){const R=lib.dwg_ptr_to_object_ref_ptr_array(ep,no);for(let j=0;j<no;j++)one(lib.dwg_ref_get_object(R[j]))}}catch(_){}
+  for(const j of O)one(lib.dwg_get_object(data,j))};
+ for(const B of blocks){W.block(B.name,B.bp);walk(B,e=>{W.ent(e)});W.endBlock()}
+ W.entities();if(model)walk(model,e=>{if(!e.isInPaperSpace&&W.ent(e))n++});
+ const bytes=W.finish(true,hd.INSUNITS);return {bytes,n,tipos:W.tipos,skip:W.skip}}
 /* Orgánico: piel continua a partir de un esqueleto (superficie implícita, como el modelado por metaballs / SDF).
    Cada elemento da una distancia con signo; se funden con una mínima suave y la piel se extrae con surface nets. */
 function orgRot(rot){if(!rot)return null;const [x,y,z]=rot.map(v=>(+v||0)*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
@@ -243,5 +283,5 @@ function ppPlan(t,p,n,h,ex={}){const R=rotZYX(p.rx,p.ry,p.rz),pos=[+p.px||0,+p.p
   case 'Pad':{const k=ex.skN,o=ex.skO;if(!k)return null;const dot=n[0]*k[0]+n[1]*k[1]+n[2]*k[2];if(Math.abs(dot)<.995)return null;const dist=(h[0]-o[0])*k[0]+(h[1]-o[1])*k[1]+(h[2]-o[2])*k[2],eps=1e-3;
    const far=p.mode==='rev'?dist<-eps&&dot<0:p.mode==='sym'?Math.abs(dist)>eps:dist>eps&&dot>0;return far?{label:'Longitud',f:d=>({length:r3(+p.length+(p.mode==='sym'?2*d:d))})}:null}}
  return null}
-G.Core={dwgRecover,dwgDbToDxf,polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
+G.Core={dwgRecover,dwgDbToDxf,dwgStreamToDxf,polys,outward,ppPlan,rotZYX,joinChains,MODEL_FMT,modelUnit,meshTris,upBox,organic,orgHand,dwgToDxf,dwgErrText,defaultHidden,lum,skNew,skSolve,skLoops,skRad,roundLoop,offsetLoop,wallShapes,gcode,nest,colorRGB,EPS,mkPoly,flipP,union,repeatUnion,repeatCompact,isCompact,reviveCompact,materialize,triangleCount,subtract,intersect,xform,volume,area,bbox,orient,box,cone,sphere,torus,buildGeom,shapesFrom,sarea,writeDXF,dwgVersion,UNITS,zip,aci};
 })(typeof window!=='undefined'?window:globalThis);
