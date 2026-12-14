@@ -4,3 +4,4 @@ node_modules/
 *.zip
 .DS_Store
 !tests/fixtures/libredwg-sample_2018.dwg
+!tests/fixtures/libredwg-sample_2018-danado.dwg
