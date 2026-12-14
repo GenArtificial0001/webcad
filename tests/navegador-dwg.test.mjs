@@ -29,7 +29,7 @@ const ev = async expr => { const r = await send('Runtime.evaluate', { expression
 const mouse = (type, x, y, buttons = 0) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
 const shot = async f => { const r = await send('Page.captureScreenshot', { format: 'png' }); if (SHOTS) fs.writeFileSync(path.join(SHOTS, f), Buffer.from(r.data, 'base64')) };
 let ok = 0, bad = 0; const t = (n, c, i = '') => { console.log((c ? '✓ ' : '✗ ') + n + (i !== '' ? '  ' + i : '')); c ? ok++ : bad++ };
-const DWG = path.join(root, 'tests/fixtures/libredwg-sample_2018.dwg'), LD = process.env.LIBREDWG_DIR; let wasmHits = 0;
+const DWG = path.join(root, 'tests/fixtures/libredwg-sample_2018.dwg'), LD = process.env.LIBREDWG_DIR; let wasmHits = 0, libHits = 0;
 if (!fs.existsSync(DWG) || fs.readFileSync(DWG).subarray(0, 6).toString() !== 'AC1032') { console.log('Falta el DWG de prueba o no es AutoCAD 2018: ' + DWG); process.exit(1) }
 // con LIBREDWG_LIB=<carpeta con lib/ (libredwg-web compilado) y wasm/> se sirve la librería completa (con convert), como la de jsdelivr
 const LL = process.env.LIBREDWG_LIB, SHIM_LIB = `export * from 'https://cdn.jsdelivr.net/__ldwlib/lib/index.js';`;
@@ -41,6 +41,8 @@ try {
     else if (d.method === 'Fetch.requestPaused') { const u = d.params.request.url; let body = null, type = 'text/javascript';
       if (/libredwg-web\.wasm$/.test(u)) { wasmHits++; if (LD) { body = fs.readFileSync(path.join(LD, 'libredwg-web.wasm')); type = 'application/wasm' } }
       else if (LL && /__ldwlib\//.test(u)) body = fs.readFileSync(path.join(LL, u.split('__ldwlib/')[1]));
+      // la clase de conversión (recuperar objeto por objeto) sale de lib/ del mismo paquete
+      else if (LL && /@mlightcad\/libredwg-web@[^/]+\/lib\//.test(u)) { libHits++; body = fs.readFileSync(path.join(LL, 'lib', u.split(/\/lib\//)[1].split('?')[0])) }
       else if (LD && /\/dist\/libredwg-web\.js$/.test(u)) body = Buffer.from(LL ? SHIM_LIB : SHIM); else if (LD && /__local_libredwg\/libredwg-web\.js$/.test(u)) body = fs.readFileSync(path.join(LD, 'libredwg-web.js'));
       if (body) send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Access-Control-Allow-Origin', value: '*' }], body: body.toString('base64') }).catch(() => { });
       else send('Fetch.continueRequest', { requestId: d.params.requestId }).catch(() => { }) } };
@@ -77,6 +79,8 @@ try {
     const d4 = await dxfCount(); await pick(BAD); let d5 = d4, st = ''; for (let k = 0; k < 200 && d5 === d4; k++) { await sleep(250); d5 = await dxfCount(); st = await ev(`document.getElementById('st').textContent`) }
     const lg = await ev(`(document.getElementById('log')||{}).textContent||''`);
     t('un DWG con error grave se abre igual con lo que LibreDWG pudo leer (6 objetos)', d5 === d4 + 1 && /se recuperaron 6 objetos/.test(st), st.slice(0, 200));
+    const rec = await ev('App._dwgRecuperado||null');
+    t('la recuperación va objeto por objeto (sin armar la base entera en memoria)', rec && rec.modo === 'objeto por objeto', JSON.stringify(rec) + (LL ? ' · lib/ servida ' + libHits + ' veces' : ''));
     t('el aviso dice que el DWG tiene errores y cómo repararlo', /RECUPERAR|RECOVER/.test(lg) || /recuper/.test(st), lg.slice(-200));
     await shot('dwg-2-recuperado.png') } else console.log('(sin LIBREDWG_LIB la copia local no tiene convert: la recuperación se prueba en el CI con jsdelivr)');
   const errs = logs.filter(l => /EXC|Error/.test(l) && !/Open dwg file with error code/.test(l)); t('sin errores en la consola', !errs.length, errs.slice(0, 3).join(' | '));

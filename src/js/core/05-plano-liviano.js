@@ -40,7 +40,7 @@ function unpackGeom(u8){if(new TextDecoder().decode(u8.subarray(0,8))!==MAGIC)th
  if(o>u8.length)throw new Error('el plano liviano está incompleto');return g}
 // memoria aproximada para abrir un archivo (MB), medida con un DWG de 50 MB: LibreDWG + DXF de 327 MB + geometría ≈ 2,3–2,5 GB
 // recuperar un DWG dañado: LibreDWG lee todo, libredwg-web arma su base de JS y de ahí sale el DXF (medido: 50 MB → unos 3,5 GB)
-function recoverCostMB(bytes){return Math.round(bytes/1048576*65+300)}
+function recoverCostMB(bytes,stream){return Math.round(bytes/1048576*(stream?36:65)+300)}
 function openCostMB(ext,bytes){const mb=bytes/1048576;return Math.round(ext==='dwg'?mb*48+150:ext==='dxf'?mb*7+100:ext==='wcplano'?mb*14+80:mb*4)}
 
 /* ===== Referencias 3D: vértices, puntos medios de arista y centros de cara de una pieza =====

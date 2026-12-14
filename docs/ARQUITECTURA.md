@@ -27,7 +27,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | --- | --- | --- |
 | `01-geometria-csg.js` | Polígonos, booleanas por árbol BSP, primitivas | `Mod/Part` (con mallas en lugar de B-rep) |
 | `02-lector-dxf.js` | Lector DXF por partes, bloques, textos, rayados, capas, zonas, colores, escritor DXF | `Mod/Draft/importDXF.py` |
-| `03-sketcher-cam-zip.js` | Solver de restricciones, contornos, redondeos, muros, G-code, ZIP | `Mod/Sketcher`, `Mod/CAM` |
+| `03-sketcher-cam-zip.js` | Solver de restricciones, contornos, redondeos, muros, G-code, ZIP; DWG → DXF y recuperación de DWG dañados (`dwgRecover`, recorrido objeto por objeto `dwgStreamToDxf`, escritor DXF R12 en trozos `dwgDxfW`) | `Mod/Sketcher`, `Mod/CAM` |
 
 ## Aplicación (`src/js/app/`)
 
@@ -42,7 +42,7 @@ Los archivos de `js/core/` y de `js/app/` son partes de un mismo bloque: compart
 | `06-elementos-del-plano.js` | Índice espacial, resaltado y selección de elementos | `Gui/Selection` |
 | `07-arbol-y-propiedades.js` | Árbol del modelo y editor de propiedades | `Gui/TreeView`, `PropertyEditor` |
 | `08-comandos.js` | Comandos de la barra | `Gui/Command` |
-| `09-importar-exportar.js` | Apertura de archivos, conversor DWG (LibreDWG), exportación | `Mod/Import` |
+| `09-importar-exportar.js` | Apertura de archivos, conversor DWG (LibreDWG en un proceso aparte; para recuperar, la clase `LibreDwgConverter` de `lib/` del mismo paquete), aviso de memoria antes de recuperar, exportación | `Mod/Import` |
 | `10-plano-2d.js` | Lámina con vistas, cotas y rótulo | `Mod/TechDraw` |
 | `11-dialogos-consola.js` | Ventanas, consola, guardado | Consola Python |
 | `12-editor-sketch.js` | Editor de Sketch con restricciones | `Mod/Sketcher` (Gui) |
