@@ -103,22 +103,25 @@ const inR=(x0,x1,y0,y1)=>xs.filter(p=>p[0]>=x0-1e-6&&p[0]<=x1+1e-6&&p[1]>=y0-1e-
 }
 { // DWG dañado: lo que LibreDWG pudo leer (base de libredwg-web) se vuelve DXF y se lee con el lector de siempre
  const P3=(x,y,z=0)=>({x,y,z}),E=(type,o)=>Object.assign({type,layer:'MUROS',colorIndex:256},o);
- const db={header:{INSUNITS:4},tables:{LAYER:{entries:[{name:'MUROS',colorIndex:1},{name:'EQUIPOS',colorIndex:-3}]},BLOCK_RECORD:{entries:[{name:'*Model_Space',entities:[]},{name:'Bomba',basePoint:P3(0,0),entities:[E('CIRCLE',{center:P3(0,0),radius:50})]},{name:'*D1',basePoint:P3(0,0),entities:[E('LINE',{startPoint:P3(0,-500),endPoint:P3(1000,-500)})]}]}},
+ // dwgDbToDxf va soltando lo que escribe (para no duplicar la memoria): cada uso necesita su propia base
+ const mkdb=()=>({header:{INSUNITS:4},tables:{LAYER:{entries:[{name:'MUROS',colorIndex:1},{name:'EQUIPOS',colorIndex:-3}]},BLOCK_RECORD:{entries:[{name:'*Model_Space',entities:[]},{name:'Bomba',basePoint:P3(0,0),entities:[E('CIRCLE',{center:P3(0,0),radius:50})]},{name:'*D1',basePoint:P3(0,0),entities:[E('LINE',{startPoint:P3(0,-500),endPoint:P3(1000,-500)})]}]}},
   entities:[E('LINE',{startPoint:P3(0,0),endPoint:P3(1000,0)}),E('LWPOLYLINE',{flag:512,elevation:0,vertices:[{x:0,y:100,bulge:0},{x:400,y:100,bulge:1},{x:400,y:300,bulge:0},{x:0,y:300,bulge:0}]}),
    E('CIRCLE',{center:P3(2000,0),radius:100}),E('ARC',{center:P3(3000,0),radius:100,startAngle:0,endAngle:Math.PI/2}),E('ELLIPSE',{center:P3(4000,0),majorAxisEndPoint:P3(200,0),axisRatio:.5,startAngle:0,endAngle:2*Math.PI}),
    E('SPLINE',{degree:3,knots:[0,0,0,0,1,1,1,1],controlPoints:[P3(5000,0),P3(5100,200),P3(5300,200),P3(5400,0)]}),E('TEXT',{text:'Sala de bombas',startPoint:{x:100,y:500},textHeight:50,rotation:0}),
    E('MTEXT',{text:'{\\fArial|b0;Línea 1}\\PLínea 2',insertionPoint:P3(100,700),textHeight:40,direction:P3(1,0)}),E('INSERT',{name:'Bomba',insertionPoint:P3(6000,0),xScale:1,yScale:1,zScale:1,rotation:0}),E('DIMENSION',{name:'*D1'}),
-   E('HATCH',{}),E('LINE',{isInPaperSpace:true,startPoint:P3(0,0),endPoint:P3(1,1)})]};
- const R=C.dwgDbToDxf(db),g=C.buildGeom(R.text);
+   E('HATCH',{}),E('LINE',{isInPaperSpace:true,startPoint:P3(0,0),endPoint:P3(1,1)})]});
+ const db=mkdb(),R=C.dwgDbToDxf(db),g=C.buildGeom(R.text);
  t('base recuperada → DXF R12 que el lector de WebCAD lee (el círculo del bloque cuenta aparte)',R.n===10&&g.stats.LINE>=1&&g.stats.CIRCLE===2&&g.stats.ARC===1&&g.stats.INSERT===2&&g.stats.TEXT===3&&g.stats.POLYLINE===3,JSON.stringify(g.stats)+' '+JSON.stringify(R.skip));
  t('el espacio papel y los sombreados no se convierten (y se informan)',R.skip.HATCH===1&&!/\n1\n1\n/.test(''),JSON.stringify(R.skip));
  t('MTEXT sin códigos de formato y en dos líneas',g.texts.some(x=>x.s==='Línea 1')&&g.texts.some(x=>x.s==='Línea 2'),g.texts.map(x=>x.s).join('|'));
  const o0=g.off||[0,0,0],pts=[];for(const b of g.lb)for(let i=0;i<b.pos.length;i+=3)pts.push([b.pos[i]+o0[0],b.pos[i+1]+o0[1]]);
  t('la elipse llega a 200 × 100 y el spline pasa cerca de sus puntos',pts.some(p=>Math.abs(p[0]-4200)<1e-3&&Math.abs(p[1])<1e-3)&&pts.some(p=>Math.abs(p[0]-4000)<1&&Math.abs(Math.abs(p[1])-100)<1)&&pts.some(p=>p[0]>5190&&p[0]<5210&&p[1]>145&&p[1]<155));
  t('la cota sale por su bloque',pts.some(p=>Math.abs(p[1]+500)<1e-3));
+ t('en bytes da lo mismo que en texto',new TextDecoder().decode(C.dwgDbToDxf(mkdb(),true).bytes)===C.dwgDbToDxf(mkdb()).text);
+ t('memoria para recuperar: 50 MB → unos 3,5 GB',Math.abs(C.recoverCostMB(50*1048576)-3550)<1&&C.recoverCostMB(20000)<400);
  t('LWPOLYLINE cerrada por el bit 512 del DWG',/\nPOLYLINE\n8\nMUROS\n62\n256\n66\n1\n10\n0\n20\n0\n30\n0\n70\n1\n/.test(R.text));
  // con una librería falsa: dwg_read_data da datos aunque el código sea grave; si convert falla, no hay recuperación
- const fake={dwg_read_data:()=>7,convert:d=>d===7?db:null,dwg_free:()=>{fake.freed=1}},rr=C.dwgRecover(fake,new Uint8Array([1,2,3]));
+ const fake={dwg_read_data:()=>7,convert:d=>d===7?mkdb():null,dwg_free:()=>{fake.freed=1}},rr=C.dwgRecover(fake,new Uint8Array([1,2,3]));
  t('dwgRecover arma el DXF y libera la memoria de LibreDWG',rr&&rr.n===10&&fake.freed===1&&new TextDecoder().decode(rr.out).startsWith('0\nSECTION'));
  t('sin convert (versión vieja del conversor) o si falla: null',C.dwgRecover({dwg_write_dxf(){}},new Uint8Array(1))===null&&C.dwgRecover({dwg_read_data:()=>1,convert:()=>{throw new Error('x')},dwg_free(){}},new Uint8Array(1))===null);
 }

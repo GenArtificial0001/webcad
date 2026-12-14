@@ -354,3 +354,14 @@ Prueba de que la recuperación sirve: el DWG de ejemplo con 64 bytes alterados d
 Pruebas: núcleo (8 casos nuevos), `tests/navegador-dwg.test.mjs` en Chrome real (9 de 9 localmente con libredwg-web compilado desde el código fuente 0.9.10; en el CI con la versión 0.9.11 de jsdelivr).
 
 Limitaciones: no se probó con «PAP PLANTA GENERAL.dwg» (el archivo no está en el entorno); si LibreDWG no llega a leer los objetos (por ejemplo, falta la sección de objetos) no hay nada que recuperar; los sombreados, imágenes y algunas entidades raras de un DWG dañado no se convierten (se avisa cuáles).
+
+## Entrega v57 — 2026-12-14 / Claude (Opus 5.5)
+Defecto informado por el usuario: con v56, abrir un DWG cerró la pestaña de Chrome («Aw, Snap! · Out of Memory»); «en otras versiones lo levantaba».
+
+| ID | Estado | Implementación / evidencia |
+|---|---|---|
+| DWG-005 | Corregido; verificado en Chrome real y midiendo memoria con el DWG real de 50,7 MB del usuario | Causa medida: la recuperación de v56 armaba el DXF como un solo arreglo de cadenas (unas 15 por vértice); con el plano de 50,7 MB (927 mil entidades contando bloques) pasó de 6 GB y el proceso murió. Ahora `dwgDbToDxf` escribe en trozos ya codificados, suelta lo escrito, limita las muestras de splines y elipses (máx. 64), y `dwgRecover` devuelve bytes. Medido con el mismo plano forzando la recuperación: pico de unos 4,1 GB con todo en un proceso (lectura 1,5 GB, base de JS 2,5 GB, DXF de 165 MB, geometría de 8 millones de segmentos). `recoverCostMB` (50 MB → 3,5 GB) y `recBudgetMB` (PC hasta 3,2 GB; celular su presupuesto): si no alcanza, `recHeavyDialog` explica y ofrece «Intentar recuperar igual». El conversor vuelve a 0.9.0 (con 0.9.11 no hay forma de medir acá; la 0.9.0 es la que abría los planos del usuario). |
+
+Pruebas: núcleo (2 casos nuevos: mismos datos en bytes y en texto, costo de memoria), `tests/navegador-dwg.test.mjs` en Chrome real (11 de 11: con presupuesto chico avisa sin cerrar la página y «Intentar recuperar igual» lo abre).
+
+Limitaciones: no se tiene «PAP PLANTA GENERAL.dwg»; con el plano grande de 50,7 MB la conversión normal (sin errores) no cambió.
